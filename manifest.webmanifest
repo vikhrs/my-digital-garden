@@ -9,10 +9,10 @@
   "theme_color": "#0b0705",
   "icons": [
     {
-      "src": "assets/icons/arevchat-icon.jpg",
-      "sizes": "1024x1024",
+      "src": "assets/icons/arevchat-icon.jpg?v=e9667017",
+      "sizes": "1254x1254",
       "type": "image/jpeg",
-      "purpose": "any"
+      "purpose": "any maskable"
     }
   ]
 }
