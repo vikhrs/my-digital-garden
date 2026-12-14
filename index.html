@@ -503,11 +503,11 @@ function av(u,sz){const a=u===SYSU?BOT_AV:(users()[u]||{}).avatar,n=(nickOf(u)[0
 function updateMeAv(){$('#meAv').innerHTML=av(me,36)}
 
 function uiAsk(text,yes,no){return new Promise(res=>{const d=document.createElement('div');d.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:10000;display:flex;align-items:center;justify-content:center;padding:20px';d.innerHTML='<div style="background:var(--bg,#fff);color:var(--text,#000);border-radius:18px;max-width:340px;width:100%;padding:18px;box-shadow:0 10px 40px rgba(0,0,0,.4)"><div style="font-size:15px;line-height:1.4;white-space:pre-line;margin-bottom:14px"></div><button class="btn" data-y="1">'+(yes||'OK')+'</button><button class="btn ghost" data-n="1" style="margin-top:8px">'+(no||'Cancel')+'</button></div>';d.firstChild.firstChild.textContent=text;const f=v=>{d.remove();res(v)};d.onclick=e=>{if(e.target===d)f(false);else if(e.target.dataset&&e.target.dataset.y)f(true);else if(e.target.dataset&&e.target.dataset.n)f(false)};document.body.appendChild(d)})}
-function uiAlert(text){return new Promise(res=>{const d=document.createElement('div');d.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:10000;display:flex;align-items:center;justify-content:center;padding:20px';d.innerHTML='<div style="background:var(--bg,#fff);color:var(--text,#000);border-radius:18px;max-width:340px;width:100%;padding:18px"><div style="font-size:15px;line-height:1.4;white-space:pre-line;margin-bottom:14px"></div><button class="btn">OK</button></div>';d.firstChild.firstChild.textContent=text;d.onclick=e=>{if(e.target===d||e.target.tagName==='BUTTON'){d.remove();res()}};document.body.appendChild(d)})}
+function uiAlert(text,buttonLabel='OK'){return new Promise(res=>{const d=document.createElement('div');d.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:10000;display:flex;align-items:center;justify-content:center;padding:20px';d.innerHTML='<div style="background:var(--bg,#fff);color:var(--text,#000);border-radius:18px;max-width:340px;width:100%;padding:18px"><div style="font-size:15px;line-height:1.4;white-space:pre-line;margin-bottom:14px"></div><button class="btn">OK</button></div>';d.firstChild.firstChild.textContent=text;d.querySelector('button').textContent=buttonLabel;d.onclick=e=>{if(e.target===d||e.target.tagName==='BUTTON'){d.remove();res()}};document.body.appendChild(d)})}
 function mirrorEnsure(u){const db=users();if(!db[u]){db[u]={nick:u,salt:'',hash:'peer:',peer:true,t:Date.now()};saveUsers(db)}const k=ckey(me,u),i=chatIdx();if(!i.includes(k)){i.push(k);saveIdx(i)}return k}
 function mirrorRedraw(k){if(view==='chat'&&chat===k)drawMsgs();else if(view==='chats')drawChatList()}
 function mirrorOwn(o){try{const k=mirrorEnsure(o.to);if(addMsg(k,{id:o.id,from:me,to:o.to,text:o.text,t:o.ts||Date.now(),ok:true,rp:o.rp,fw:o.fw}))mirrorRedraw(k)}catch(e){}}
-function mirrorOwnCall(o){try{const k=mirrorEnsure(o.to);if(addMsg(k,{id:'c'+o.id,from:me,kind:'call',dir:'out',st:o.st,dur:o.dur||0,video:!!o.video,t:o.ts||Date.now(),s:true,ok:true}))mirrorRedraw(k)}catch(e){}}
+function mirrorOwnCall(o){try{const k=mirrorEnsure(o.to);if(addMsg(k,{id:'c'+o.id,from:me,kind:'call',dir:'out',outcome:o.outcome,st:o.st,dur:o.dur||0,video:!!o.video,t:o.ts||Date.now(),s:true,ok:true}))mirrorRedraw(k)}catch(e){}}
 async function mirrorOwnMedia(o,url,evId){try{const u=o.to,k0=ckey(me,u);if(msgs(k0).some(x=>x.id===o.id))return;const r=await sbFileFetch(url);if(!r.ok)throw 0;const buf=new Uint8Array(await r.arrayBuffer()),pt=await famDec(buf,o.to);const mid='m'+o.id;await idbPut(mid,new Blob([pt],{type:o.mime||'application/octet-stream'}));const k=mirrorEnsure(u);if(addMsg(k,{id:o.id,from:me,to:u,text:'',kind:o.kind,mid,dur:o.dur||0,name:o.name,t:o.ts||Date.now(),ok:true,rp:o.rp,fw:o.fw}))mirrorRedraw(k)}catch(e){if(evId)delete seen[evId]}}
 function editMsgSheet(id){const {m}=findMsg(id);if(!m||m.from!==me||!m.text)return;if(m.fav||m.sys){toast('The welcome message cannot be changed');return}openSheet(`<div class="bar" style="justify-content:space-between"><b>Edit message</b><button class="ibtn" data-act="close">${ic('close')}</button></div><textarea id="edTxt" maxlength="800" style="min-height:90px"></textarea><button class="btn" data-act="editSave" data-id="${id}">Save</button>`);setTimeout(()=>{const x=$('#edTxt');if(x){x.value=m.text;x.focus()}},60)}
 async function editSave(id){{const q0=findMsg(id).m;if(q0&&(q0.fav||q0.sys)){toast('The welcome message cannot be changed');return}}const x=$('#edTxt'),v=x?x.value.trim().slice(0,800):'';if(!v){toast('The message can’t be empty');return}const {a,m}=findMsg(id);if(!m||m.from!==me)return;if(v!==m.text){const et=await encText(peerFor(),v),sg=await signPayload({t:'edit',from:me,to:peerFor(),id,et});m.text=v;m.ed=true;saveMsgs(chat,a);drawMsgs();sendEvt({t:'edit',from:me,to:peerFor(),id,et,sg})}closeSheet()}
@@ -762,8 +762,8 @@ async function downloadArevAttachment(mid,name){
 }
 function msgHTML(m){
 if(m.sys){const x=m.sys,h=s=>hlQ(String(s||''));return `<div class="bubble sysm" data-id="${m.id||''}"><div style="font-weight:800;font-size:15px;margin-bottom:8px">${x.dev?'🔐 ':'👋 '}${h(x.title)}</div>${x.dev?`<div style="line-height:1.6">📱 <b>${X('Device:')}</b> ${h(devClean(x.dev))}${(x.cur||/this device|это устройство/i.test(x.dev||''))?esc(t('devThis')):''}<br>🌍 <b>${X('Location:')}</b> ${h(geoFmt(x.place))}<br>🕒 <b>${X('Time:')}</b> ${h(x.when)}</div><div class="sub" style="margin-top:8px">${X('If this wasn’t you, open Settings → Devices and tap “Sign out” on the unfamiliar device.')}</div>`:`<div style="line-height:1.5">${h(x.text)}</div>`}<div class="mtimes">${hhmm(m.t)}</div></div>`}
-if(m.kind==='call'){const o=m.dir==='out',miss=!o&&m.st==='missed';const label=o?(m.video?t('outVid'):t('outCall')):(miss?t('missedCall'):(m.video?t('inVid'):t('inCall')));
-const sub=hhmm(m.t)+(m.dur?' · '+fmtDur(m.dur):'')+(o&&m.st==='missed'?' · '+t('noAnswer'):'');
+if(m.kind==='call'){const o=m.dir==='out',miss=!o&&m.st==='missed'&&!['declined','busy'].includes(m.outcome);const label=o?(m.video?t('outVid'):t('outCall')):(miss?t('missedCall'):(m.video?t('inVid'):t('inCall')));
+const sub=hhmm(m.t)+(m.dur?' · '+fmtDur(m.dur):'')+(m.outcome&&m.st==='missed'&&arevOutcomeLabel(m.outcome)?' · '+arevOutcomeLabel(m.outcome):(o&&m.st==='missed'?' · '+t('noAnswer'):''));
 return `<div class="callmsg ${miss?'miss':''}"><span class="cic">${ic(m.video?'cam':'phone')}</span><div><b>${label}</b><small>${sub}</small></div></div>`}
 const rx=m.rx||{},g={};Object.values(rx).forEach(e=>{g[e]=(g[e]||0)+1});
 const chips=Object.keys(g).map(e=>`<span class="rxc ${rx[me]===e?'on':''}" data-rx="${e}" data-mid2="${m.id}">${e}${g[e]>1?' '+g[e]:''}</span>`).join('');
@@ -1111,7 +1111,7 @@ else if(o.t==='del'&&o.to===me){const k=ckey(me,o.from),a=msgs(k);if(a.some(x=>x
 else if(o.t==='dev'&&o.user===me){devMerge(o)}
 else if(o.t==='chatdel'&&o.to===me){const k=ckey(me,o.from);wipeChat(k);if(view==='chat'&&chat===k){toast('The other person deleted the chat');go('chats')}else if(view==='chats')drawChatList();try{updateNavBadge()}catch(e){}}
 else if(o.t==='callrec'&&o.to===me){const u=o.from,db=users();if(!db[u])db[u]={nick:o.nick||u,salt:'',hash:'peer:',peer:true,t:Date.now()};saveUsers(db);const k=ckey(me,u),i=chatIdx();if(!i.includes(k)){i.push(k);saveIdx(i)}
-if(addMsg(k,{id:'c'+o.id,from:u,kind:'call',dir:'in',st:o.st,dur:o.dur||0,video:!!o.video,t:o.ts||Date.now(),s:vold||undefined})){if(view==='chat'&&chat===k&&!document.hidden){drawMsgs();markRead(k)}else{if(view==='chats')drawChatList();updateNavBadge();if(o.st==='missed'&&!old)notifyLocal(t('missedCall'),nickOf(u),'missed-'+u)}}}
+if(addMsg(k,{id:'c'+o.id,from:u,kind:'call',dir:'in',outcome:o.outcome,st:o.st,dur:o.dur||0,video:!!o.video,t:o.ts||Date.now(),s:vold||undefined})){if(view==='chat'&&chat===k&&!document.hidden){drawMsgs();markRead(k)}else{if(view==='chats')drawChatList();updateNavBadge();if(o.st==='missed'&&!old&&!['busy','declined'].includes(o.outcome))notifyLocal(t('missedCall'),nickOf(u),'missed-'+u)}}}
 else if(o.t==='media'&&o.to===me&&j.attachment&&j.attachment.url){recvMedia(o,j.attachment.url,j.id,old)}
 else if(o.t==='csig'&&o.to===me){onSig(o)}
 else if(o.t==='turn'&&o.user&&Array.isArray(o.cfg)){localStorage['psTurn_'+me]=JSON.stringify(o.cfg)}
@@ -1483,7 +1483,8 @@ function rbWav(){if(rbUrl)return rbUrl;const sr=16000,tn=4.0,gp=0.2,n=Math.round
 for(let i=0;i<n;i++){const t=i/sr;let x=0;for(const [f,s0] of mel){const lt=t-s0;if(lt>=0&&lt<1.2){x+=(Math.sin(2*Math.PI*f*lt)+.3*Math.sin(2*Math.PI*f*2*lt)*Math.exp(-lt*8))*Math.exp(-lt*5)*Math.min(1,lt/.004)*.26}}x=Math.max(-1,Math.min(1,x));v.setInt16(44+i*2,Math.round(x*32767),true)}rbUrl=URL.createObjectURL(new Blob([b],{type:'audio/wav'}));return rbUrl}
 function rbStop(){if(rbEl){try{rbEl.pause()}catch(e){}rbEl=null}}
 function rbStart(){rbStop();const fb=()=>{if(rbEl===el&&!ringTimer){const p=()=>beep(425,1,.5);p();ringTimer=setInterval(p,3500)}};let el;try{el=rbEl=new Audio(rbWav());el.loop=true;el.volume=1;const pr=el.play();if(pr&&pr.catch)pr.catch(fb)}catch(e){el=rbEl;fb()}}
-function ringStart(kind){ringStop();rbStart();if(kind==='in'){try{if(navigator.vibrate)navigator.vibrate([400,200,400,900])}catch(e){}}}
+function ringStart(kind){ringStop();if(kind==='out'){const pulse=()=>beep(425,1,.42);pulse();ringTimer=setInterval(pulse,4000);return}
+rbStart();if(kind==='in'){try{if(navigator.vibrate)navigator.vibrate([400,200,400,900])}catch(e){}}}
 function ringStop(){clearInterval(ringTimer);ringTimer=null;rbStop();try{if(navigator.vibrate)navigator.vibrate(0)}catch(e){}}
 addEventListener('pointerdown',()=>{try{audioCtx()}catch(e){}},{once:true});
 
@@ -1520,20 +1521,51 @@ pc.onconnectionstatechange=()=>{const x=pc.connectionState;if(x==='connected')on
 pc.oniceconnectionstatechange=()=>{if(pc.iceConnectionState==='disconnected'){clearTimeout(c.dt);c.dt=setTimeout(()=>{if(call===c&&pc.iceConnectionState!=='connected'&&pc.iceConnectionState!=='completed')endCall()},8000)}};
 localStream.getTracks().forEach(tr=>pc.addTrack(tr,localStream));return pc}
 function onCallUp(c){if(c.up)return;c.up=true;clearTimeout(callTimer);ringStop();if(cs&&!cs.answered){cs.answered=true;cs.t1=Date.now()}const st=$('#cSt');if(st)st.textContent=t('connected');setTimeout(()=>limitBitrate(c),1200)}
+const arevOutcomeLabels={
+  declined:['Вызов отклонён','Call declined'],
+  busy:['Собеседник занят','Line busy'],
+  no_answer:['Собеседник не ответил','No answer'],
+  connection:['Не удалось соединиться','Could not connect']
+};
+function arevOutcomeLabel(kind){const a=arevOutcomeLabels[kind];return a?a[arevDownloadWord('ru','en')==='ru'?0:1]:''}
+function arevShowCallOutcome(c,kind){
+  const label=arevOutcomeLabel(kind);if(!label)return;
+  void uiAlert(label+' · '+nickOf(c.u),arevDownloadWord('Понятно','OK'));
+}
+function arevFinishOutgoing(cid,kind,remote=false){
+  const c=call;
+  if(!c||!c.outgoing||c.cid!==cid)return false;
+  if(c.remoteAnswered||c.up){
+    if(remote){c.remoteEnded=true;endCall()}
+    else {endCall();arevShowCallOutcome(c,'connection')}
+    return true;
+  }
+  c.outcome=kind;
+  if(cs?.id===cid)cs.outcome=kind;
+  if(remote)c.remoteEnded=true;
+  endCall();
+  arevShowCallOutcome(c,kind);
+  return true;
+}
 async function startCall(video){const u=peerOf(chat);if(call)return;if(u===SYSU){toast('You can’t call the ArevChat bot');return}if(!canMessage(u)){toast('You can’t call this user');return}if(!fam){toast(t('netNoLib'));return}if(users()[u]?.bot){toast(t('botNoCall'));return}
 try{await getMedia(video)}catch(e){toast(t('noMedia'));return}
-const c=callObj(uid(),u,video);call=c;window.__pc={cid:c.cid,video:!!video};pushRemote(u,'ArevChat · '+t('callFrom')+' '+nickOf(me),t('openApp'),5);showCall(u,'out');ringStart('out');
-try{const pc=newPC(c),off=await pc.createOffer();await pc.setLocalDescription(off);await pub({t:'csig',from:me,to:u,cid:c.cid,k:'offer',d:await zipS(off.sdp),video:!!video,nick:nickOf(me),ts:Date.now()});c.ready=true;flushOut(c)}catch(e){toast(t('netNoLib'));endCall();return}
-cs={id:c.cid,u,video:!!video,answered:false,t0:Date.now()};callTimer=setTimeout(()=>{toast(t('noAnswer'));endCall()},45000)}
+const c=callObj(uid(),u,video);call=c;c.outgoing=true;window.__pc={cid:c.cid,video:!!video};pushRemote(u,'ArevChat · '+t('callFrom')+' '+nickOf(me),t('openApp'),5);showCall(u,'out');ringStart('out');
+cs={id:c.cid,u,video:!!video,answered:false,t0:Date.now()};
+callTimer=setTimeout(()=>arevFinishOutgoing(c.cid,'no_answer'),45000);
+try{const pc=newPC(c),off=await pc.createOffer();await pc.setLocalDescription(off);await pub({t:'csig',from:me,to:u,cid:c.cid,k:'offer',d:await zipS(off.sdp),video:!!video,nick:nickOf(me),ts:Date.now()});if(call===c){c.ready=true;flushOut(c)}}catch(e){if(call===c){toast(t('netNoLib'));endCall()}return}}
 async function onSig(o){if(Date.now()-(o.ts||0)>60000)return;
 if(o.k==='offer'){if(call||pendingCall){sendSig(o.from,o.cid,'busy');return}
 const u=o.from,db=users();if(!db[u]){db[u]={nick:o.nick||u,salt:'',hash:'peer:',peer:true,t:Date.now()};saveUsers(db)}
 let sdp;try{sdp=await unzipS(o.d)}catch(e){return}
 const c={cid:o.cid,u,video:!!o.video,nick:o.nick,sdp,cq:earlyIce[o.cid]||[],close(){sendSig(u,o.cid,'decline')}};delete earlyIce[o.cid];pendingCall=c;incomingCall(c)}
-else if(o.k==='answer'){if(call&&call.cid===o.cid&&!call.remoteSet){try{await call.pc.setRemoteDescription({type:'answer',sdp:await unzipS(o.d)});call.remoteSet=true;ringStop();const st=$('#cSt');if(st)st.textContent=t('connecting');await addIce(call,call.q.splice(0))}catch(e){}}}
+else if(o.k==='answer'){if(call&&call.cid===o.cid&&!call.remoteSet){try{await call.pc.setRemoteDescription({type:'answer',sdp:await unzipS(o.d)});call.remoteSet=true;call.remoteAnswered=true;ringStop();const st=$('#cSt');if(st)st.textContent=t('connecting');await addIce(call,call.q.splice(0))}catch(e){}}}
 else if(o.k==='ice'){const arr=Array.isArray(o.d)?o.d:[];if(call&&call.cid===o.cid)addIce(call,arr);else if(pendingCall&&pendingCall.cid===o.cid)pendingCall.cq=pendingCall.cq.concat(arr);else earlyIce[o.cid]=(earlyIce[o.cid]||[]).concat(arr)}
 else if(o.k==='cam'){if(call&&call.cid===o.cid){call.remoteCam=!!o.d;showRemote(call.video&&!!o.d)}}
-else if(o.k==='end'||o.k==='decline'||o.k==='busy'){if(pendingCall&&pendingCall.cid===o.cid){pendingCall=null;ringStop();closeSheet();return}if(call&&call.cid===o.cid){call.remoteEnded=true;if(o.k==='busy')toast(t('busyT'));endCall()}}}
+else if(o.k==='end'||o.k==='decline'||o.k==='busy'){if(pendingCall&&pendingCall.cid===o.cid){pendingCall=null;ringStop();closeSheet();return}if(call&&call.cid===o.cid&&call.u===o.from){
+  if(o.k==='decline'&&arevFinishOutgoing(o.cid,'declined',true))return;
+  if(o.k==='busy'&&arevFinishOutgoing(o.cid,'busy',true))return;
+  call.remoteEnded=true;endCall();
+}}}
 function incomingCall(c){const u=c.u;notifyLocal(t('callFrom')+' '+(c.nick||u),c.video?t('callVid'):t('callAud'),'call',true);ringStart('in');
 openSheet(`<div style="text-align:center;padding:10px">${av(u,72)}<h3>${esc(c.nick||nickOf(u))}</h3><div class="sub">${c.video?t('callVid'):t('callAud')}</div><button class="btn" data-act="callYes">${t('nbAccept')}</button><button class="btn ghost" data-act="callNo">${t('nbDecline')}</button></div>`)}
 async function acceptCall(){ringStop();const p=pendingCall;pendingCall=null;closeSheet();if(!p)return;
@@ -1544,8 +1576,8 @@ callTimer=setTimeout(()=>{if(!c.up){toast(t('callFail'));endCall()}},30000)}
 function declineCall(){ringStop();const c=pendingCall;pendingCall=null;closeSheet();if(c)c.close()}
 function endCall(){ringStop();clearTimeout(callTimer);
 if(cs){const x=cs;cs=null;const dur=x.answered?Math.max(1,Math.round((Date.now()-x.t1)/1000)):0,st=x.answered?'done':'missed',k=ckey(me,x.u);
-addMsg(k,{id:'c'+x.id,from:me,kind:'call',dir:'out',st,dur,video:x.video,t:x.t0,s:true,ok:true});const i=chatIdx();if(!i.includes(k)){i.push(k);saveIdx(i)}
-sendEvt({t:'callrec',id:x.id,from:me,to:x.u,video:x.video,st,dur,ts:x.t0,nick:nickOf(me)});if(view==='chat'&&chat===k)drawMsgs();else if(view==='chats')drawChatList()}
+addMsg(k,{id:'c'+x.id,from:me,kind:'call',dir:'out',outcome:x.outcome,st,dur,video:x.video,t:x.t0,s:true,ok:true});const i=chatIdx();if(!i.includes(k)){i.push(k);saveIdx(i)}
+sendEvt({t:'callrec',id:x.id,from:me,to:x.u,video:x.video,st,outcome:x.outcome,dur,ts:x.t0,nick:nickOf(me)});if(view==='chat'&&chat===k)drawMsgs();else if(view==='chats')drawChatList()}
 if(localStream){localStream.getTracks().forEach(x=>x.stop());localStream=null}
 const c=call;call=null;if(c){try{c.close()}catch{}}$('#call').style.display='none';$('#callAv').style.display='none';$('#rv').srcObject=null;$('#lv').srcObject=null;restoreCallAudioSession();callRoute('off')}
 function toggleMute(){if(!localStream)return;isMuted=!isMuted;localStream.getAudioTracks().forEach(x=>x.enabled=!isMuted);$('#muteB').innerHTML=ic(isMuted?'micoff':'mic');$('#muteB').style.background=isMuted?'#e5384f':'#333';toast(isMuted?t('micOff'):t('micOn'))}
