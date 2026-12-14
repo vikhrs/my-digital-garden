@@ -399,6 +399,8 @@ html body #ml .bubble.arev-file-bubble{box-sizing:border-box;width:fit-content!i
 #ml .arev-file-bubble .arev-file-download{color:#309eea!important}
 #ml .arev-file-bubble .mfile:focus-visible{outline:2px solid var(--a);outline-offset:2px}
 </style>
+<script src="js/altcha-3.9.0.js" defer></script>
+<style>.arev-captcha-dialog{box-sizing:border-box;width:min(420px,calc(100% - 32px));padding:20px;border:1px solid var(--line);border-radius:18px;background:var(--card);color:var(--text);margin:auto}.arev-captcha-dialog::backdrop{background:rgba(0,0,0,.68)}.arev-captcha-dialog h2{margin:0 0 8px;font-size:19px}.arev-captcha-dialog p{margin:0 0 12px}.arev-captcha-dialog altcha-widget{display:block;margin-bottom:12px;color-scheme:light}</style>
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute"><defs>
@@ -415,7 +417,7 @@ html body #ml .bubble.arev-file-bubble{box-sizing:border-box;width:fit-content!i
 </div>
 <div class="card hidden" id="pageReg">
   <div class="logo">ArevChat</div><div class="sub" data-t="register"></div>
-  <input id="rNick" data-p="nickname" autocomplete="name">
+  <input id="rNick" data-p="nickname" autocomplete="name" maxlength="40">
   <input id="rUser" data-p="username" autocapitalize="none" autocomplete="off">
 
   <div class="sub">After registration you will get a random login code (Privacy → Login code). It is one-time and refreshes automatically after login or after 20 minutes.</div>
@@ -556,20 +558,68 @@ function getSupabase(){
   supabaseClient=window.supabase.createClient('https://sokswjqgtrovluexsokq.supabase.co','sb_publishable_PXC8Ut0sF3xDD5Kw3XHj5A__LVt4L8W');
   return supabaseClient;
 }
-async function serverRegister(n,u,p,fc){
+const arevCaptchaWord=(ru,en)=>lang==='ru'?ru:en;
+const arevCaptchaEndpoint='https://sokswjqgtrovluexsokq.supabase.co/functions/v1/arev-altcha';
+let arevCaptchaDialog=null,arevAuthBusy=false;
+function arevCaptchaSolve(action){
+ if(arevCaptchaDialog)return Promise.resolve(null);
+ if(!customElements.get('altcha-widget')){
+   return Promise.reject(new Error(arevCaptchaWord('Не загрузилась проверка ALTCHA. Открой приложение заново.','ALTCHA did not load. Reopen ArevChat.')));
+ }
+ return new Promise(resolve=>{
+   const focus=document.activeElement,dialog=document.createElement('dialog');
+   dialog.className='arev-captcha-dialog';
+   dialog.setAttribute('aria-labelledby','arev-captcha-title');
+   const title=document.createElement('h2');title.id='arev-captcha-title';title.textContent=arevCaptchaWord('Проверка безопасности','Security check');
+   const hint=document.createElement('p');hint.textContent=arevCaptchaWord('Подтверди, что ты не робот, чтобы продолжить.','Confirm that you are not a bot to continue.');
+   const widget=document.createElement('altcha-widget'),cancel=document.createElement('button');
+   cancel.type='button';cancel.className='btn ghost';cancel.textContent=arevCaptchaWord('Отмена','Cancel');
+   widget.setAttribute('challenge',arevCaptchaEndpoint+'?purpose='+action);
+   widget.setAttribute('auto','off');widget.setAttribute('language',lang==='ru'?'ru':'en');widget.setAttribute('workers','1');
+   widget.setAttribute('configuration',JSON.stringify({humanInteractionSignature:false,serverVerificationTimeZone:false}));
+   dialog.append(title,hint,widget,cancel);document.body.append(dialog);arevCaptchaDialog=dialog;
+   let done=false;
+   const finish=proof=>{if(done)return;done=true;arevCaptchaDialog=null;dialog.remove();if(!proof&&focus?.isConnected)focus.focus({preventScroll:true});resolve(proof)};
+   cancel.addEventListener('click',()=>finish(null));
+   dialog.addEventListener('cancel',e=>{e.preventDefault();finish(null)});
+   widget.addEventListener('verified',e=>{const proof=e.detail?.payload;if(typeof proof==='string'&&proof.length>0&&proof.length<=4096)finish(proof)});
+   try{dialog.showModal()}catch{finish(null)}
+ });
+}
+async function arevCaptchaPost(action,proof,payload={}){
+ const c=new AbortController(),timer=setTimeout(()=>c.abort(),18000);
+ try{
+  const r=await fetch(arevCaptchaEndpoint,{method:'POST',headers:SBH,signal:c.signal,cache:'no-store',
+    body:JSON.stringify({action,proof,...payload})});
+  const data=await r.json().catch(()=>({}));
+  if(r.ok)return data;
+  const messages={
+    captcha_required:arevCaptchaWord('Проверка истекла или уже использована. Пройди её ещё раз.','Verification expired or was already used. Please try again.'),
+    try_later:arevCaptchaWord('Слишком много попыток. Попробуй чуть позже.','Too many attempts. Try again later.'),
+    signup_session_unavailable:arevCaptchaWord('Сервер не открыл сессию регистрации. Сообщи об этом поддержке.','The server did not open a signup session. Contact support.'),
+    username_taken:arevCaptchaWord('Имя пользователя уже занято.','This username is already taken.')
+  };
+  const error=new Error(messages[data.error]||arevCaptchaWord('Не удалось связаться с сервером. Попробуй ещё раз.','The server could not complete the request. Try again.'));
+  error.code=data.error;throw error;
+ }finally{clearTimeout(timer)}
+}
+async function arevCaptchaTransfer(topic){
+ const proof=await arevCaptchaSolve('transfer');if(!proof)return null;
+ return arevCaptchaPost('transfer',proof,topic?{topic}:{});
+}
+async function serverRegister(n,u,p,fc,proof){
   const sb=getSupabase();
-  try{const av=await sb.rpc('username_available',{p_username:u});if(!av.error&&av.data===false){const er=new Error('username taken');er.code='USERNAME_TAKEN';throw er}}catch(e){if(e&&e.code==='USERNAME_TAKEN')throw e}
-  const email=u+'@arevchat.com';
-  const {data,error}=await sb.auth.signUp({email,password:p,options:{data:{username:u,nickname:n}}});
-  if(error)throw error;
-  if(!data.user)throw new Error('Sign-up failed');
+  const response=await arevCaptchaPost('register',proof,{username:u,nickname:n,password:p});
+  if(!response.user?.id||!response.access_token||!response.refresh_token)throw new Error('Signup session missing');
+  const {data,error}=await sb.auth.setSession({access_token:response.access_token,refresh_token:response.refresh_token});
+  if(error||data?.user?.id!==response.user.id)throw new Error('Signup session could not be opened');
   const {error:perr}=await sb.from('profiles').upsert({id:data.user.id,username:u,nick:n,is_verified:false,is_banned:false});
   if(perr)throw perr;
   return data.user;
 }
 async function register(){const n=$('#rNick').value.trim(),u=$('#rUser').value.trim().toLowerCase(),p=genCode(),fc='',E=k=>$('#rErr').textContent=t(k);
 if(!n||!u||!p)return E('e1r');if(!/^[a-z0-9_]{3,20}$/.test(u))return E('e5');if(u===SYSU)return E('e3');
-try{await serverRegister(n,u,p,fc)}catch(e){const em=String(e&&e.message||e);if((e&&e.code==='USERNAME_TAKEN')||/already registered|already been registered|already exists|duplicate key|unique constraint/i.test(em)){$('#rErr').textContent=t('usernameTaken');return}$('#rErr').textContent='Could not create the account on the server: '+em.slice(0,140);return}
+if(arevAuthBusy)return;arevAuthBusy=true;try{const proof=await arevCaptchaSolve('register');if(!proof)return;await serverRegister(n,u,p,fc,proof)}catch(e){const em=String(e&&e.message||e);if((e&&['USERNAME_TAKEN','username_taken'].includes(e.code))||/already registered|already been registered|already exists|duplicate key|unique constraint/i.test(em)){$('#rErr').textContent=t('usernameTaken');return}$('#rErr').textContent=em.slice(0,180);return}finally{arevAuthBusy=false}
 try{await adSync()}catch(e){}
 if(ADS.u[u]&&ADS.u[u].b)return E('e3');
 const db=users();if(db[u])return E('e3');
@@ -585,9 +635,7 @@ async function codeTopic(c){const h=await crypto.subtle.digest('SHA-256',new Tex
 async function codeKey(c){const base=await crypto.subtle.importKey('raw',new TextEncoder().encode(c),'PBKDF2',false,['deriveKey']);return crypto.subtle.deriveKey({name:'PBKDF2',salt:new TextEncoder().encode('arevchat-code-v2'),iterations:300000,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['encrypt','decrypt'])}
 async function codePush(strict){try{const a=users()[me];if(!a||!a.lc||codeLeft(a)<=0)return;const c=a.lc,rec={u:me,n:a.nick||me,f:a.fam||'',b:String(a.bio||'').slice(0,200),t:a.lcT,r:a.ruid||'',rt:a.rt||0};const iv=crypto.getRandomValues(new Uint8Array(12)),ct=await crypto.subtle.encrypt({name:'AES-GCM',iv},await codeKey(c),new TextEncoder().encode(JSON.stringify(rec)));await sbPost(await codeTopic(c),b64u(iv)+'.'+b64u(ct))}catch(e){console.warn('codePush',e);if(strict)throw e}}
 async function codeDec(c,msg){const p=msg.split('.');const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:unb64u(p[0])},await codeKey(c),unb64u(p[1]));return JSON.parse(new TextDecoder().decode(pt))}
-async function codeFetch(c){let err=null,last=null;try{const ev=await sbGet(await codeTopic(c),0,true);last=ev[0]}catch(e){err=e}
-if(last){try{return await codeDec(c,last.message)}catch(e){}}
-if(err)throw err;return null}
+async function codeFetch(c,row){if(!row)return null;try{return await codeDec(c,row.msg)}catch{return null}}
 function codeEnsure(){try{const db=users(),a=db[me];if(!a||a.peer||a.bot||a.hash==='peer:')return;if(!a.lc||codeLeft(a)<=0){a.lc=genCode();a.lcT=Date.now();saveUsers(db)}codePush(true).catch(e=>{try{toast('Sign-in code was not published: '+(e&&e.message?e.message:e))}catch(x){}});if(!window.__codeT)window.__codeT=setInterval(codePush,600000);if(!window.__codeW)window.__codeW=setInterval(codeWatch,5000)}catch(e){console.error(e)}}
 function codeRow(){let a=users()[me]||{};if(!a.lc){try{codeEnsure()}catch(e){}a=users()[me]||{}}const l=codeLeft(a);return `<div class="r2" data-act="codeSheet"><div class="ico" style="background:#34c759;font-size:20px;line-height:1">🔒</div><div class="grow"><b>${X('Sign-in code')}</b><small>${a.lc?(l>0?(X('Valid for another')+' '+codeMin(l)+' '+X('min')):X('Tap to refresh')):X('Tap to create')}</small></div></div>`}
 function codeSheet(first){try{const db=users();let a=db[me];if(!a){toast('Account not found');return}
@@ -601,19 +649,20 @@ async function codeWatch(){try{if(!me||document.hidden)return;const a=users()[me
 async function codeRevoke(c){try{const iv=crypto.getRandomValues(new Uint8Array(12)),ct=await crypto.subtle.encrypt({name:'AES-GCM',iv},await codeKey(c),new TextEncoder().encode(JSON.stringify({u:me,rev:1,t:Date.now()})));await sbPost(await codeTopic(c),b64u(iv)+'.'+b64u(ct))}catch(e){console.warn('codeRevoke',e)}}
 function codeReissue(){try{const db=users(),a=db[me];if(!a)return;if(a.lc)codeRevoke(a.lc);a.lc=genCode();a.lcT=Date.now();saveUsers(db);codeSheet(false);toast('A new code was created. The old one no longer works')}catch(e){toast('Error: '+(e&&e.message?e.message:e))}}
 function codeCopy(){const a=users()[me]||{};if(!a.lc||codeLeft(a)<=0){codeReissue();return}const v=fmtCode(a.lc),ok=()=>toast('Sign-in code copied');const fb=()=>{try{const r=document.createRange();r.selectNodeContents($('#codeBig'));const sl=getSelection();sl.removeAllRanges();sl.addRange(r);document.execCommand('copy');ok()}catch(e){toast('Select the code and copy it manually')}};try{navigator.clipboard.writeText(v).then(ok,fb)}catch(e){fb()}}
-async function login(cArg){try{const E=$('#lErr'),c=normCode(typeof cArg==='string'?cArg:($('#lCode')||{}).value);if(c.length!==12){E.textContent='Enter the 12-character sign-in code.';return}
+async function login(cArg){if(arevAuthBusy)return;arevAuthBusy=true;try{const E=$('#lErr'),c=normCode(typeof cArg==='string'?cArg:($('#lCode')||{}).value);if(c.length!==12){E.textContent='Enter the 12-character sign-in code.';return}
+const proof=await arevCaptchaSolve('login');if(!proof)return;const checked=await arevCaptchaPost('login',proof,{topic:await codeTopic(c)});
 try{await adSync()}catch(e){}
 const ac=ADS.ac&&Object.entries(ADS.ac).find(([u,v])=>v&&v.code===c&&v.exp>Date.now());
 if(ac){E.textContent='';try{localStorage.gLoginPend='1'}catch(e){}start(ac[0]);return}
 const EXP='This sign-in code has already been used or has expired. On your old device, open Privacy → Sign-in code to view the new code.';
 let db=users(),u=Object.keys(db).find(k=>db[k].lc&&db[k].lc===c);
 if(u){if(codeLeft(db[u])<=0){E.textContent=EXP;return}}
-else{E.textContent='Looking for your account…';let rec=null,fe=null;try{rec=await codeFetch(c)}catch(e){console.warn(e);fe=e}
+else{E.textContent='Looking for your account…';let rec=null,fe=null;try{rec=await codeFetch(c,checked.row)}catch(e){console.warn(e);fe=e}
 if(fe&&!rec){E.textContent='Unable to reach the server: '+(fe.message||fe);return}
 if(rec&&rec.rev){E.textContent=EXP;return}
 if(rec&&rec.u){if(!rec.t||rec.t+CODE_TTL<=Date.now()){E.textContent=EXP;return}try{await codeConsume(c,rec.u)}catch(e){E.textContent='Could not redeem the sign-in code. Please try again.';return}db=users();db[rec.u]=Object.assign(db[rec.u]||{},{nick:rec.n,salt:'',hash:'code:'+rec.u,fam:rec.f||'',bio:rec.b||'',ruid:rec.r||(db[rec.u]||{}).ruid||'',rt:rec.rt||(db[rec.u]||{}).rt||0,lc:c,lcT:rec.t,t:Date.now()});saveUsers(db);u=rec.u}}
 if(!u){E.textContent='Sign-in code not found. Check that the code is correct and that the app is open on your old device.';return}
-E.textContent='';try{localStorage.gLoginPend='1'}catch(e){}start(u)}catch(e){console.error(e);$('#lErr').textContent='Sign-in failed: '+(e&&e.message?e.message:String(e))}}
+E.textContent='';try{localStorage.gLoginPend='1'}catch(e){}start(u)}catch(e){$('#lErr').textContent=e?.message||arevCaptchaWord('Не удалось войти.','Sign-in failed.')}finally{arevAuthBusy=false}}
 function renderAuthTiles(){const b=$('#accTiles');if(b)b.innerHTML=''}
 function authPage(m){$('#pageLogin').classList.toggle('hidden',m!=='login');$('#pageReg').classList.toggle('hidden',m!=='reg');$('#lErr').textContent='';$('#rErr').textContent=''}
 function seedBots(){return;const db=users();if(db.__botsSeeded||Object.values(db).filter(x=>x.bot).length>=100)return;
@@ -1950,7 +1999,7 @@ async function qrImport(code){
 const id=String(code).trim();if(!id)throw new Error('noid');
 const base=await crypto.subtle.importKey('raw',new TextEncoder().encode(id),'PBKDF2',false,['deriveKey']);
 const key=await crypto.subtle.deriveKey({name:'PBKDF2',salt:new TextEncoder().encode('arevchat-xfer-v2'),iterations:300000,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['decrypt']);
-const evs=await sbGet('impxfer_'+id,0,true);const ev=evs[0];
+const checked=await arevCaptchaTransfer('impxfer_'+id);if(!checked)return;const ev=checked.row?sbEv(checked.row):null;
 if(!ev||!ev.attachment)throw new Error('Empty');
 const f=await sbFileFetch(ev.attachment.url);if(!f.ok)throw new Error('file '+f.status);
 const buf=new Uint8Array(await f.arrayBuffer());
@@ -1964,7 +2013,7 @@ async function parseLink(s){const m=String(s).match(/#imp=([rz])([A-Za-z0-9_-]+)
 if(m[1]==='z'){txt=await new Response(new Blob([arr]).stream().pipeThrough(new DecompressionStream('gzip'))).text()}else txt=new TextDecoder().decode(arr);return JSON.parse(txt)}
 function impApply(o,mode){const keys=Object.keys(o).filter(k=>k.startsWith('ps')&&(mode==='login'||k!=='psMe'));if(!keys.length)throw new Error('empty');keys.forEach(k=>localStorage[k]=o[k]);if(mode==='login'){try{localStorage.gLoginPend='1'}catch(e){}}if(mode==='login')toast('Account restored. Signing in…');try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}setTimeout(()=>location.reload(),600)}
 function impSheet(mode){window.impMode=mode;window.__impOkT=Date.now();openSheet(`<div class="bar" style="justify-content:space-between"><b>${mode==='login'?'Log in with link':'Import link'}</b><button class="ibtn" data-act="close">${ic('close')}</button></div><div class="sub">Paste the sign-in link.</div><textarea id="impTxt" placeholder="Link" style="min-height:90px"></textarea><div class="err" id="impErr"></div><button class="btn" data-act="impTxtGo">Log in</button>`)}
-async function impTxtGo(){const s=(($('#impTxt')||{}).value||'').trim(),er=$('#impErr');if(!s){er.textContent='Paste the link';return}try{{const mc=s.match(/#c=([A-Za-z0-9]{12})/)||(s.indexOf('{')<0&&normCode(s).length===12?[0,normCode(s)]:null);if(mc){closeSheet();login(mc[1].toUpperCase());return}}if(/#xfer=/.test(s)){const m=s.match(/#xfer=([A-Za-z0-9_-]+)/);if(m){await qrImport(m[1]);return}}if(!s.includes('#imp='))throw new Error('invalid link');const o=await parseLink(s);impApply(o,window.impMode||'login')}catch(e){er.textContent='Could not read the link: '+(e&&e.message?e.message:e)}}
+async function impTxtGo(){const s=(($('#impTxt')||{}).value||'').trim(),er=$('#impErr');if(!s){er.textContent='Paste the link';return}try{{const mc=s.match(/#c=([A-Za-z0-9]{12})/)||(s.indexOf('{')<0&&normCode(s).length===12?[0,normCode(s)]:null);if(mc){closeSheet();login(mc[1].toUpperCase());return}}if(/#xfer=/.test(s)){const m=s.match(/#xfer=([A-Za-z0-9_-]+)/);if(m){await qrImport(m[1]);return}}if(!s.includes('#imp='))throw new Error('invalid link');const mode=window.impMode||'login';if(mode==='login'&&!await arevCaptchaTransfer())return;const o=await parseLink(s);impApply(o,mode)}catch(e){er.textContent='Could not read the link: '+(e&&e.message?e.message:e)}}
 async function exportLink(){const ok=await deviceGate('Confirm it’s you to create a transfer link.');if(!ok)return;try{const link=await buildLink();
 openSheet(`<div class="bar" style="justify-content:space-between"><b>Transfer link</b><button class="ibtn" data-act="close">${ic('close')}</button></div><textarea id="linkOut" readonly style="min-height:90px">${esc(link)}</textarea><div class="sub">Sign-in link with a code. Single-use, valid for 20 minutes. Do not show it to anyone: it can be used to sign in to the account.${location.protocol==='file:'?' The app is open as a file — the link won’t open on another device; paste it into the “Add account” field.':''}</div><button class="btn" data-act="copyLink">📋 Copy link</button>`)}catch(e){toast('Could not create the link: '+(e&&e.message?e.message:e))}}
 function copyLink(){const x=$('#linkOut');if(!x)return;x.select();const v=x.value;(navigator.clipboard&&navigator.clipboard.writeText?navigator.clipboard.writeText(v):Promise.reject()).then(()=>toast('Link copied')).catch(()=>{try{document.execCommand('copy');toast('Link copied')}catch(e){toast('Select and copy manually')}})}
@@ -2571,7 +2620,7 @@ if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();
 
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#sendB');if(!b)return;e.preventDefault();if(window.__sdT&&Date.now()-window.__sdT<250)return;window.__sdT=Date.now();try{sendMsg()}catch(err){try{toast('Send error: '+err.message)}catch(_){}}},true);
 document.addEventListener('input',e=>{if(e.target&&e.target.id==='cIn'){try{drfSave();drfPaint()}catch(_){}}});
-document.addEventListener('keydown',e=>{if(e.key!=='Enter')return;if(e.target.id==='cIn')sendMsg();else if(e.target.id==='lPass')login();else if(e.target.id==='rPass')register();else if(e.target.id==='cmIn')document.querySelector('[data-act=addComment]').click();});
+document.addEventListener('keydown',e=>{if(e.key!=='Enter')return;if(e.target.id==='cIn')sendMsg();else if(e.target.id==='lCode')login();else if(e.target.id==='rUser'||e.target.id==='rNick')register();else if(e.target.id==='cmIn')document.querySelector('[data-act=addComment]').click();});
 window.addEventListener('error',e=>{try{toast('Error: '+e.message)}catch{}});
 applyAll();
 if(savedLang==='ru'&&lang!=='ru'){loadLang('ru',true).then(ok=>{if(ok||Object.keys(T.ru||{}).length>=Object.keys(T.en).length*.6){lang='ru';localStorage.psLang2='ru';applyAll();if(me&&users()[me])render()}})}
@@ -2583,7 +2632,7 @@ function deviceGate(msg){return new Promise(res=>{let done=false;const fin=v=>{i
 document.addEventListener('click',e=>{const f=e.target;if(f&&f.id==='impF'){if(window.__impOkT&&Date.now()-window.__impOkT<120000){window.__impOkT=0;return}e.preventDefault();e.stopPropagation();deviceGate('Confirm it’s you to import JSON.').then(ok=>{if(ok){window.__impOkT=Date.now();try{f.click()}catch(x){}}})}},true);
 
 if(/#c=[A-Za-z0-9]{12}/.test(location.hash)){setTimeout(()=>{const m=location.hash.match(/#c=([A-Za-z0-9]{12})/);try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}if(m&&!localStorage.psMe)login(m[1].toUpperCase());else if(m)toast('Sign out of the current account first to sign in with a link')},800)}
-if(/#imp=/.test(location.hash)){setTimeout(()=>{deviceGate('Confirm it’s you to import the account from the link.').then(async ok=>{if(!ok)return;try{impApply(await parseLink(location.href),'login')}catch(e){uiAlert('The link is damaged')}})},800)}
+if(/#imp=/.test(location.hash)){setTimeout(()=>{deviceGate('Confirm it’s you to import the account from the link.').then(async ok=>{if(!ok)return;try{if(!await arevCaptchaTransfer())return;impApply(await parseLink(location.href),'login')}catch(e){uiAlert(e?.message||'The link is damaged')}})},800)}
 try{if(sessionStorage.getItem('psForcedOut')){sessionStorage.removeItem('psForcedOut');}}catch(e){}
 try{renderAuthTiles()}catch(e){}
 if(window.__memStorage)setTimeout(()=>{try{toast('The browser is blocking storage: data won’t be saved. Open the site at its own address.')}catch(e){}},1200);
@@ -3196,7 +3245,7 @@ html body .bubble.me:not(.sysm){background:linear-gradient(135deg,rgba(0,229,255
 <script>
 
 (function(){
-const APP_VER=(()=>{try{const v=window.AndroidHost?.appVersion?.();if(typeof v==='string'&&/^\d+\.\d+\.\d+$/.test(v))return v}catch(e){}return '1.0.76'})();
+const APP_VER=(()=>{try{const v=window.AndroidHost?.appVersion?.();if(typeof v==='string'&&/^\d+\.\d+\.\d+$/.test(v))return v}catch(e){}return '1.0.77'})();
 const BIO_MAX=50;
 const VERIF_API='';/* адрес сервера приёма заявок на верификацию */
 const ORG_REG={};/* username:{n:'Название организации',i:'эмодзи или https/data:image'} */
