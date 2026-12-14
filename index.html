@@ -389,6 +389,16 @@ html,body{overscroll-behavior:none!important;overflow:hidden!important}
 .arev-file-meta{font-size:.77em;opacity:.72;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .arev-file-download{display:grid;place-items:center;flex:none;width:32px;height:32px;border-radius:50%;color:#57b9ff;background:#2798ec22}
 </style>
+<style id="arev-compact-chat">
+#ml .bubble.arev-text-bubble{box-sizing:border-box;width:fit-content!important;max-width:80%;padding:5px 9px!important;overflow-wrap:anywhere;line-height:1.35}
+#ml .arev-text-bubble .arev-text-meta{display:inline-block;white-space:nowrap;line-height:1.15;font-size:10px;margin:0;margin-inline-start:6px;vertical-align:baseline}
+#ml .arev-text-meta .tick{display:inline;font-size:inherit}
+html body #ml .bubble.arev-file-bubble{box-sizing:border-box;width:fit-content!important;max-width:85%;background:transparent!important;border:0!important;box-shadow:none!important;border-radius:0!important;padding:0!important;color:var(--text)!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+#ml .arev-file-bubble .mfile.arev-file-card{max-width:100%;margin-bottom:0}
+#ml .arev-file-bubble .arev-file-badge{color:#fff!important}
+#ml .arev-file-bubble .arev-file-download{color:#309eea!important}
+#ml .arev-file-bubble .mfile:focus-visible{outline:2px solid var(--a);outline-offset:2px}
+</style>
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute"><defs>
@@ -776,8 +786,8 @@ const sub=hhmm(m.t)+(m.dur?' · '+fmtDur(m.dur):'')+(m.outcome&&m.st==='missed'&
 return `<div class="callmsg ${miss?'miss':''}"><span class="cic">${ic(m.video?'cam':'phone')}</span><div><b>${label}</b><small>${sub}</small></div></div>`}
 const rx=m.rx||{},g={};Object.values(rx).forEach(e=>{g[e]=(g[e]||0)+1});
 const chips=Object.keys(g).map(e=>`<span class="rxc ${rx[me]===e?'on':''}" data-rx="${e}" data-mid2="${m.id}">${e}${g[e]>1?' '+g[e]:''}</span>`).join('');
-const own=m.from===me;const MKD=!!(m.mid&&['image','photo','video','circle','voice'].includes(m.kind)&&!m.text);const TK=own?(m.rd?'✓✓':(!m.err&&(m.dl||m.ok)?'✓':'•••')):'';const st=MKD?`<div class="mtimes mk">${hhmm(m.t)}${m.ed?' · edited':''}${own?` <span class="tick ${m.rd?'rd':''}">${TK}</span>`:''}</div>`:`<div class="mtimes">${hhmm(m.t)}${m.ed?' · edited':''}</div>`;
-return `<div class="bubble ${own?'me':''} ${m.pin?'pinned':''}" data-id="${m.id||''}" ${m.mid&&m.kind!=='file'?`data-mid="${m.mid}" data-kind="${m.kind}" data-dur="${m.dur||0}"`:''}>${m.pin?'📌 ':''}${fwQ(m)}${m.mid?(m.kind==='file'?arevFileCard(m):(m.kind==='circle'?`<div class="cwrap" data-cir="${m.mid}"><div class="mph"></div></div>`:'<div class="mph"></div>')):''}${m.text?`<span class="mtx">${hlQ(m.text)}</span>`:''}${own&&!MKD?`<span class="tick ${m.rd?'rd':''}">${m.rd?'✓✓':(!m.err&&(m.dl||m.ok)?'✓':'•••')}</span>`:''}${st}${chips?`<div class="rxs">${chips}</div>`:''}</div>`}
+const own=m.from===me;const plain=!!m.text&&!m.mid,isFile=!!m.mid&&m.kind==='file';const MKD=!!(m.mid&&['image','photo','video','circle','voice'].includes(m.kind)&&!m.text);const TK=own?(m.rd?'✓✓':(!m.err&&(m.dl||m.ok)?'✓':'•••')):'';const st=MKD?`<div class="mtimes mk">${hhmm(m.t)}${m.ed?' · edited':''}${own?` <span class="tick ${m.rd?'rd':''}">${TK}</span>`:''}</div>`:plain?`<span class="mtimes arev-text-meta">${hhmm(m.t)}${m.ed?' · edited':''}${own?` <span class="tick ${m.rd?'rd':''}">${TK}</span>`:''}</span>`:`<div class="mtimes">${hhmm(m.t)}${m.ed?' · edited':''}</div>`;
+return `<div class="bubble ${own?'me':''} ${m.pin?'pinned':''} ${plain?'arev-text-bubble':isFile?'arev-file-bubble':''}" data-id="${m.id||''}" ${m.mid&&m.kind!=='file'?`data-mid="${m.mid}" data-kind="${m.kind}" data-dur="${m.dur||0}"`:''}>${m.pin?'📌 ':''}${fwQ(m)}${m.mid?(m.kind==='file'?arevFileCard(m):(m.kind==='circle'?`<div class="cwrap" data-cir="${m.mid}"><div class="mph"></div></div>`:'<div class="mph"></div>')):''}${m.text?`<span class="mtx">${hlQ(m.text)}</span>`:''}${own&&!MKD&&!plain?`<span class="tick ${m.rd?'rd':''}">${m.rd?'✓✓':(!m.err&&(m.dl||m.ok)?'✓':'•••')}</span>`:''}${st}${chips?`<div class="rxs">${chips}</div>`:''}</div>`}
 function drawMsgs(){const ml=$('#ml');if(!ml)return;let list=msgs(chat).filter(m=>!m.del&&(m.text||m.mid||m.kind||m.sys||m.fw||m.url||m.sch));if(window.__cq){const q=window.__cq.toLowerCase();list=list.filter(m=>[m.text,m.name,m.sys&&m.sys.title,m.sys&&m.sys.text,m.sys&&m.sys.dev,m.sys&&m.sys.place&&geoFmt(m.sys.place),m.sys&&m.sys.when].filter(Boolean).join(' ').toLowerCase().includes(q))}
 const first=!ml.dataset.init,near=first||window.__fb||ml.scrollHeight-ml.scrollTop-ml.clientHeight<160;ml.dataset.init='1';
 const pend=schedList().filter(s=>s.chat===chat&&!s.sent).sort((a,b)=>a.when-b.when).map(s=>`<div class="bubble me sched" data-act="schedView" data-sid="${s.id}" style="opacity:.85;border:1px dashed var(--a);cursor:pointer"><div>${s.kind==='text'?esc(s.text):((SK[s.kind]||SK.text)[0]+' '+(SK[s.kind]||SK.text)[1])}</div><div style="font-size:11px;opacity:.85;text-align:right">🕒 ${X('in')} <span class="cd" data-when="${s.when}">${fmtCd(s.when-Date.now())}</span></div></div>`).join('');
@@ -3213,7 +3223,11 @@ const UID_RE=/^\d{7,9}$/;
 const dFmt=(y,m,d)=>new Date(y,m,d).toLocaleDateString(R()?'ru-RU':({hy:'hy-AM',el:'el-GR',ar:'ar'}[lang]||'en-GB'),{day:'numeric',month:'long',year:'numeric'}).replace(/\s*г\.$/,'');
 const fmtReg=ts=>{const d=new Date(+ts);return isNaN(d)?'':dFmt(d.getFullYear(),d.getMonth(),d.getDate())};
 const fmtBd=b=>{const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(b||'');return m?dFmt(+m[1],+m[2]-1,+m[3]):''};
-function infoRows(d){const r=[];if(d&&UID_RE.test(String(d.uid||'')))r.push([t('pfId'),d.uid]);if(d&&d.reg){const x=fmtReg(d.reg);if(x)r.push([t('pfReg'),x])}const b=fmtBd(d&&d.bd);if(b)r.push([t('pfBd'),b]);if(d&&d.loc)r.push([t('pfLoc'),d.loc]);return r}
+// These are display values only. Keep the actual IDs and dates for sync and account management.
+const arevProfileDateUsers=new Set(['wokaxi','mokka','kristi','lalokel']);
+function infoRows(d,u){const r=[],uid=u==='edmon'?'0000000':String(d?.uid||'');if(UID_RE.test(uid))r.push([t('pfId'),uid]);
+const customDate=arevProfileDateUsers.has(u),reg=customDate?fmtBd('2027-01-01')+(R()?' года':''):d?.reg?fmtReg(d.reg):'';
+if(reg)r.push([t('pfReg'),reg]);const b=fmtBd(d&&d.bd);if(b)r.push([t('pfBd'),b]);if(d&&d.loc)r.push([t('pfLoc'),d.loc]);return r}
 let __ens=false;
 async function ensureMine(){const mm=me;if(__ens||!mm||mm===SYSU)return;const d0=users()[mm];if(!d0||(d0.uid&&d0.reg))return;__ens=true;
 try{let sb=null;try{sb=getSupabase()}catch(e){}let reg=d0.reg||0,uid=d0.uid||'';
@@ -3253,7 +3267,7 @@ function orgSheet(n,i){layer(`<div class="gfS" style="text-align:center"><div st
 function orgOwnSheet(){layer(`<div class="gfS"><div style="display:flex;justify-content:flex-end"><button class="gfX" data-gf="close">✕</button></div><div class="csBig">${ORG_SVG}</div><div style="font-weight:800;font-size:18px;text-align:center;margin:14px 0 8px">${esc(t('orgOwn'))}</div><div style="text-align:center;margin-bottom:12px"><span class="csDev">${esc(t('inDev'))}</span></div><div style="opacity:.85;line-height:1.45;font-size:14px;text-align:center">${esc(t('orgOwnD'))}</div><button class="gfBtn" data-gf="close">${L('Close')}</button></div>`,'sh')}
 function prof(u,fromChat){if(!users()[u]){toast(t('notFound'));return}document.querySelectorAll('.gfL[data-prof]').forEach(x=>x.remove());const d=layer('','',{'data-prof':u});d.dataset.chat=fromChat?'1':'';drawProf(d);peerFetch(u)}
 function drawProf(d){try{if(window.__agProf)queueMicrotask(()=>{try{window.__agProf(d)}catch(e){}})}catch(e){}const u=d.dataset.prof,db=users()[u]||{};const hb=pbgCss(pbgOf(u))||PBG[0];const online=(typeof seenText==='function')?seenText(u):'';const o=orgOf(u);
-const info=infoRows(db).map(([a,b])=>`<div class="rw"><small>${esc(a)}</small><div>${esc(b)}</div></div>`).join('');
+const info=infoRows(db,u).map(([a,b])=>`<div class="rw"><small>${esc(a)}</small><div>${esc(b)}</div></div>`).join('');
 const rows=(o?`<div class="rw" data-gf="org" data-n="${esc(o.n)}" data-i="${esc(o.i||'')}" style="cursor:pointer;display:flex;align-items:center;gap:10px"><span class="orgb" style="margin:0;width:30px;height:30px;font-size:16px">${orgIcon(o)}</span><div style="font-size:14px">${esc(orgTxt(o.n))}</div></div>`:'')+`<div class="rw"><small>${esc(t('uname'))}</small><div>@${esc(u)}</div></div>${db.bio?`<div class="rw"><small>${esc(t('bio'))}</small><div>${esc(db.bio)}</div></div>`:''}${info}`;
 d.innerHTML=`<div class="gfPW" style="background:${hb}"><button class="gfX" data-gf="close">✕</button><div class="gfPT"><div style="display:flex;justify-content:center">${av(u,120)}</div><div class="nmx">${esc(nickOf(u))}${vb(u)}</div>${online?`<div class="sb">${esc(online)}</div>`:''}</div><div class="gfPC"><div class="gfCP">${rows}</div>${d.dataset.chat?'':`<button class="gfBtn" data-gf="write" data-u="${esc(u)}" style="margin-top:14px">${ic('chat')} ${esc(t('writeBtn'))}</button>`}</div></div>`}
 function restricted(u){const x=users()[u]||{},by=(x.bk||[]).includes(me);layer(`<div class="gfS" style="text-align:center"><div style="font-size:40px">${by?'🚫':'🔒'}</div><div style="font-weight:800;font-size:17px;margin:8px 0">${L(by?'This user has blocked you':'This user has restricted incoming messages')}</div><div class="gfCap">${L('You can’t message them right now.')}</div><button class="gfBtn" data-gf="close">${L('Got it')}</button></div>`,'sh')}
@@ -3377,7 +3391,7 @@ if(i.id==='eBgIn'){const f=i.files&&i.files[0];if(!f)return;const im=new Image()
 const _rp=renderProfile;renderProfile=function(){const sc0=document.querySelector('#screen'),keep=sc0?sc0.scrollTop:0;_rp();try{const sc=document.querySelector('#screen'),hero=sc.querySelector('.hero');
 const pm=sc.querySelector('[data-act="privMsg"]');if(pm){const grp=pm.closest('.grp');if(grp){const pv=grp.previousElementSibling;if(pv&&pv.classList.contains('sub'))pv.remove();grp.remove()}}
 const pb=(users()[me]||{}).pbg;if(hero&&pb){hero.classList.add('gfH');hero.style.background=pbgCss(pb)}
-const rows=infoRows(users()[me]||{});if(hero&&rows.length)hero.insertAdjacentHTML('afterend',`<div class="grp pfI">${rows.map(([a,b])=>`<div class="pfR"><small>${esc(a)}</small><div>${esc(b)}</div></div>`).join('')}</div>`)}catch(e){}
+const rows=infoRows(users()[me]||{},me);if(hero&&rows.length)hero.insertAdjacentHTML('afterend',`<div class="grp pfI">${rows.map(([a,b])=>`<div class="pfR"><small>${esc(a)}</small><div>${esc(b)}</div></div>`).join('')}</div>`)}catch(e){}
 try{ensureMine()}catch(e){}
 const sc1=document.querySelector('#screen');if(sc1&&keep){sc1.scrollTop=keep;requestAnimationFrame(()=>{sc1.scrollTop=keep})}};
 const _render=render;window.__lastV=null;render=function(){const sc=document.querySelector('#screen');const same=window.__lastV===view&&(view==='profile'||view==='settings');const keep=same&&sc?sc.scrollTop:0;const r=_render.apply(this,arguments);window.__lastV=view;if(same&&keep){const s2=document.querySelector('#screen');if(s2){s2.scrollTop=keep;requestAnimationFrame(()=>{s2.scrollTop=keep})}}return r};
