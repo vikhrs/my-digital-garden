@@ -1,7 +1,16 @@
 -- Supabase -> SQL Editor -> New query -> Run (один раз)
 
--- 1. Таблица профилей без семейного кода
-alter table public.profiles drop column if exists family_code;
+-- 1. Только для первоначальной настройки. Не применять к проекту ArevChat с push-регистрацией.
+do $legacy_setup_guard$
+begin
+  if exists (
+    select 1 from information_schema.columns
+    where table_schema = 'public' and table_name = 'profiles' and column_name = 'family_code'
+  ) then
+    raise exception 'Legacy setup is not safe for this project: profiles.family_code is used for device registration';
+  end if;
+end;
+$legacy_setup_guard$;
 alter table public.profiles
   add column if not exists nickname text,
   add column if not exists username text,
