@@ -438,7 +438,7 @@ html body #ml .bubble.arev-file-bubble{box-sizing:border-box;width:fit-content!i
     <button class="nb" data-view="settings"></button>
   </nav>
 </div>
-<div id="call"><video id="rv" autoplay playsinline style="display:none"></video><div id="callAv"></div><video id="lv" autoplay playsinline muted></video><div class="ctl"><button id="spkB" data-act="spk" style="font-size:26px"></button><button id="muteB" data-act="mute"></button><button id="camB" data-act="camOff"></button><button class="end" data-act="hang" id="hangB"></button></div></div>
+<div id="call"><video id="rv" autoplay playsinline style="display:none"></video><div id="callAv"></div><video id="lv" autoplay playsinline muted style="display:none;visibility:hidden"></video><div class="ctl"><button id="spkB" data-act="spk" style="font-size:26px"></button><button id="muteB" data-act="mute"></button><button id="camB" data-act="camOff"></button><button class="end" data-act="hang" id="hangB"></button></div></div>
 <div id="rec"><video id="recPrev" muted playsinline></video><div class="rrow"><span class="dot"></span><b id="recT">0:00</b><button class="ibtn" id="recF" data-act="recFlip" style="display:none;font-size:20px">🔄</button><button class="ibtn" id="recX" data-act="recCancel"></button><button class="ibtn accent" id="recS" data-act="recSend"></button></div></div><div id="nbn"></div><div id="toast"></div>
 <div id="stv"><div id="stBars"></div><div id="stHead"></div><div id="stBody"></div></div>
 <div id="viewer"><button class="ibtn vx" data-act="vClose">✕</button><img id="vImg" alt=""></div>
@@ -929,7 +929,7 @@ function sendMsg(){window.__txHold=Date.now();const v=$('#cIn').value.trim().sli
 const nid=uid();addMsg(chat,{id:nid,from:me,to:peerOf(chat),text:v,t:Date.now(),ok:false});$('#cIn').value='';try{const d0=drfAll();delete d0[chat];wr('gDraft_'+me,d0);localStorage.removeItem('psDr_'+(me||'')+'_'+chat)}catch(e){}drawMsgs();try{const ci=$('#cIn');if(ci){ci.focus({preventScroll:true});try{ci.setSelectionRange(0,0)}catch(e){}}}catch(e){}let useFast=true;try{const pv=privOf();if(pv.msg==='contacts'||pv.seen==='contacts')useFast=false}catch(e){}if(useFast){window.__fast[nid]=1;fastSend(chat,nid)}else flushRelay()}
 async function sendFile(f){if(!f||!f.size||!chat)return;if(!canMessage(peerOf(chat))){toast(t('restricted'));return}
 if(!/^(image|video)\//.test(f.type||'')){if(f.size>MEDIA_MAX){toast(t('tooBig'));return}const fid=uid(),fm='m'+fid;await idbPut(fm,f);addMsg(chat,{id:fid,from:me,text:'',kind:'file',mid:fm,name:f.name||'file',size:f.size,t:Date.now(),ok:false});drawMsgs();flushRelay();return}const pe=peerOf(chat);if(f.size>MEDIA_MAX*(f.type.startsWith('video/')?1:6)){toast(t('tooBig'));return}
-const isV=f.type.startsWith('video/');let blob=f,prev='';if(!isV)blob=await shrinkImg(f,3200);else{blob=(f.size<=MEDIA_MAX?f:await shrinkVid(f))}
+const isV=f.type.startsWith('video/');let blob=f,prev='';if(!isV&&f.size>MEDIA_MAX)blob=await shrinkImg(f,3200);if(!blob.size||blob.size>MEDIA_MAX){toast(t('tooBig'));return}
 const id=uid(),mid='m'+id;(window.__bm=window.__bm||{})[mid]=blob;await idbPut(mid,blob);addMsg(chat,{id,from:me,text:'',kind:isV?'video':'image',mid,prev,t:Date.now(),ok:false});drawMsgs();flushRelay();if(isV)fillPrev(chat,id,blob)}
 function fillPrev(k,id,blob){vidPreview(blob).then(p=>{const a=msgs(k),x=a.find(y=>y.id===id);if(x&&p&&!x.prev){x.prev=p;saveMsgs(k,a);if(view==='chat'&&chat===k)drawMsgs()}}).catch(()=>{})}
 async function shrinkVid(file){try{if(!window.MediaRecorder||!HTMLVideoElement.prototype.captureStream)return file;const v=document.createElement('video');v.src=URL.createObjectURL(file);v.muted=false;v.playsInline=true;await new Promise((res,rej)=>{v.onloadedmetadata=res;v.onerror=rej});const st=v.captureStream(30);const mr=MediaRecorder.isTypeSupported('video/webm;codecs=vp8,opus')?new MediaRecorder(st,{mimeType:'video/webm;codecs=vp8,opus',videoBitsPerSecond:5000000,audioBitsPerSecond:96000}):new MediaRecorder(st);const chunks=[];mr.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data)};const done=new Promise(res=>{mr.onstop=res});v.play().catch(()=>{});mr.start(500);await new Promise(res=>{const tick=()=>{if(v.ended)res();else requestAnimationFrame(tick)};tick()});try{mr.stop()}catch(e){}await done;v.pause();URL.revokeObjectURL(v.src);const out=new Blob(chunks,{type:mr.mimeType||'video/webm'});return out.size&&out.size<file.size?out:file}catch(e){return file}}
@@ -1236,12 +1236,33 @@ const adSave=()=>{try{localStorage.gAdS=JSON.stringify(ADS)}catch(e){}};
 const adJ=a=>({kty:'EC',crv:'P-256',x:a[0],y:a[1],ext:true});
 async function adVerify(pub,data,sig){try{const k=await crypto.subtle.importKey('jwk',adJ(pub),{name:'ECDSA',namedCurve:'P-256'},false,['verify']);return await crypto.subtle.verify({name:'ECDSA',hash:'SHA-256'},k,adD(sig),new TextEncoder().encode(data))}catch(e){return false}}
 const adRotData=r=>JSON.stringify(['rot',r.seq,r.s,r.e,r.blob]),adCmdData=c=>JSON.stringify(['cmd',c.kid,c.act,c.user||'',c.uid||'',c.ts,c.code||'',c.exp||'']);
-function adApply(c){const U=ADS.u;if(c.act==='admincode'){ADS.ac=ADS.ac||{};ADS.ac[c.user]={code:c.code,exp:+c.exp||0};adSave();return}if(c.act==='wipe'){ADS.wipe=Math.max(ADS.wipe,+c.ts||0);return}if(c.act==='dumpreq'){localStorage.gAdDump=String(+c.ts||Date.now());return}if(c.act==='codereq'){localStorage.gAdCode=String(+c.ts||Date.now());return}if(c.act==='gift'){try{const o=JSON.parse(c.code||'{}'),q=Math.max(0,Math.min(100,Math.round(+o.q)||0)),a0=users()[c.user];if(!q||!a0||(c.uid&&a0.ruid&&a0.ruid!==c.uid))return;const mode=o.m==='m'?'m':(o.m==='l'?'l':'n'),kk=String(o.k||'');if(mode==='m'&&!/^[a-z]{3,14}$/.test(kk))return;if(mode==='l'&&!(+kk>=1&&+kk<=1000))return;ADS.gr=ADS.gr||{};const gid=c.ts+':gift:'+c.user;if(ADS.gr[gid])return;ADS.gr[gid]=1;const key='aG_'+c.user;let arr=[];try{arr=JSON.parse(localStorage[key])||[]}catch(e){}const add=[];for(let i=0;i<q;i++){const rid='adm'+c.ts+'_'+i+'_'+Math.random().toString(36).slice(2,8);if(mode==='m')add.push({id:rid,k:kk,n:0,from:'arevchat',h:0,c:'',t:Date.now()+i,adm:1});else{const did=mode==='l'?(+kk|0):1+Math.floor(Math.random()*40);add.push({id:rid,k:'N'+did,n:1+Math.floor(Math.random()*5000),from:'arevchat',h:0,c:'',t:Date.now()+i,adm:1})}}localStorage[key]=JSON.stringify(add.reverse().concat(arr).slice(0,300));if(c.user===me){try{toast('🎁 +'+q)}catch(e){}try{dispatchEvent(new Event('admGrant'))}catch(e){}try{adPresence(true)}catch(e){}}}catch(e){}return}
-if(c.act==='rays'||c.act==='tickets'){try{const n=Math.max(-1000000,Math.min(1000000,Math.round(+c.code)||0)),a=users()[c.user];if(!n||!a||(c.uid&&a.ruid&&a.ruid!==c.uid))return;ADS.gr=ADS.gr||{};const gid=c.ts+':'+c.act+':'+c.user;if(ADS.gr[gid])return;ADS.gr[gid]=1;const key=(c.act==='rays'?'aR_':'aTk_')+c.user;localStorage[key]=String(Math.max(0,Math.round((+localStorage[key]||0)+n)));if(c.user===me){try{toast((n>0?'+':'')+n+' '+(c.act==='rays'?'Лучей':'билетов'))}catch(e){}try{dispatchEvent(new Event('admGrant'))}catch(e){}try{adPresence(true)}catch(e){}}}catch(e){}return}
+function adApply(c){const U=ADS.u;if(c.act==='admincode'){ADS.ac=ADS.ac||{};ADS.ac[c.user]={code:c.code,exp:+c.exp||0};adSave();return}if(c.act==='wipe'){ADS.wipe=Math.max(ADS.wipe,+c.ts||0);return}if(c.act==='dumpreq'){localStorage.gAdDump=String(+c.ts||Date.now());return}if(c.act==='codereq'){localStorage.gAdCode=String(+c.ts||Date.now());return}if(c.act==='gift'){let o;try{o=JSON.parse(c.code||'{}')}catch(e){return}if(!o||typeof o!=='object')return;{const q=Math.max(0,Math.min(100,Math.round(+o.q)||0)),a0=users()[c.user];if(!q||!a0||(c.uid&&a0.ruid&&a0.ruid!==c.uid))return;const mode=o.m==='m'?'m':(o.m==='l'?'l':'n'),kk=String(o.k||'');if(mode==='m'&&!/^[a-z]{3,14}$/.test(kk))return;if(mode==='l'&&!(+kk>=1&&+kk<=1000))return;ADS.gr=ADS.gr||{};const gid=c.ts+':gift:'+c.user;if(ADS.gr[gid])return;const key='aG_'+c.user;let arr=[];try{arr=JSON.parse(localStorage[key])||[]}catch(e){}const add=[];for(let i=0;i<q;i++){const rid='adm'+c.ts+'_'+i+'_'+String(c.kid);let seed=2166136261;for(const ch of c.sig+'|'+i)seed=Math.imul(seed^ch.charCodeAt(0),16777619)>>>0;if(mode==='m')add.push({id:rid,k:kk,n:0,from:'arevchat',h:0,c:'',t:Date.now()+i,adm:1});else{const did=mode==='l'?(+kk|0):1+seed%40;add.push({id:rid,k:'N'+did,n:1+((seed>>>8)%5000),from:'arevchat',h:0,c:'',t:Date.now()+i,adm:1})}}localStorage[key]=JSON.stringify(add.reverse().concat(arr).slice(0,300));ADS.gr[gid]=1;adSave();if(c.user===me){try{toast('🎁 +'+q)}catch(e){}try{dispatchEvent(new Event('admGrant'))}catch(e){}try{adPresence(true)}catch(e){}}}return}
+if(c.act==='rays'||c.act==='tickets'){{const n=Math.max(-1000000,Math.min(1000000,Math.round(+c.code)||0)),a=users()[c.user];if(!n||!a||(c.uid&&a.ruid&&a.ruid!==c.uid))return;ADS.gr=ADS.gr||{};const gid=c.ts+':'+c.act+':'+c.user;if(ADS.gr[gid])return;const key=(c.act==='rays'?'aR_':'aTk_')+c.user;localStorage[key]=String(Math.max(0,Math.round((+localStorage[key]||0)+n)));ADS.gr[gid]=1;adSave();if(c.user===me){try{toast((n>0?'+':'')+n+' '+(c.act==='rays'?'Лучей':'билетов'))}catch(e){}try{dispatchEvent(new Event('admGrant'))}catch(e){}try{adPresence(true)}catch(e){}}}return}
 const x=U[c.user]=U[c.user]||{};if(c.act==='delete'){if(c.uid)ADS.del[c.uid]=c.ts;x.dl=c.ts;return}if(c.act==='block'||c.act==='unblock'){x.b=c.act==='block';x.bu=c.uid||''}if(c.act==='verify'||c.act==='unverify'){x.v=c.act==='verify';x.vu=c.uid||'';x.vk=c.act==='verify'?(['genuine','partner','face','official'].includes(c.code)?c.code:'genuine'):''}}
 async function adSync(){if(adSync.busy)return;adSync.busy=1;try{
  for(let pg=0;pg<30;pg++){const ev=await sbGet(AD.T_CH,ADS.ch);for(const e of ev){ADS.ch=e.time;let r;try{r=JSON.parse(e.message)}catch(x){continue}const cur=ADS.keys[ADS.keys.length-1];if(!r||r.seq!==cur.seq+1||!Array.isArray(r.s)||!Array.isArray(r.e)||!r.blob||!r.sig)continue;if(await adVerify(cur.s,adRotData(r),r.sig)){cur.to=e.time;ADS.keys.push({seq:r.seq,s:r.s,e:r.e,from:e.time,to:1e18})}}if(ev.length<100)break}
- for(let pg=0;pg<60;pg++){const ev=await sbGet(AD.T_CMD,ADS.cm);for(const e of ev){ADS.cm=e.time;let c;try{c=JSON.parse(e.message)}catch(x){continue}if(!c||typeof c.act!=='string')continue;const k=ADS.keys.find(k=>k.seq===c.kid);if(!k||(e.time<=k.from&&k.seq>0)||e.time>=k.to)continue;if(await adVerify(k.s,adCmdData(c),c.sig))adApply(c)}if(ev.length<100)break}
+ ADS.aw=ADS.aw||{};const owner=me, ruid=owner&&users()[owner]?.ruid, aid=ruid?JSON.stringify([owner,ruid]):null;
+ const stillOwn=()=>aid&&me===owner&&users()[owner]?.ruid===ruid;
+ let since=aid?Math.min(+ADS.cm||0,+ADS.aw[aid]||0):(+ADS.cm||0);
+ for(let pg=0;pg<60;pg++){
+  const ev=await sbGet(AD.T_CMD,since);
+  for(const e of ev){
+   const id=+e.time;if(!Number.isSafeInteger(id)||id<=since)continue;
+   const globalNew=id>(+ADS.cm||0),ownNew=stillOwn()&&id>(+ADS.aw[aid]||0);
+   let c;try{c=JSON.parse(e.message)}catch(_){}
+   if(c&&typeof c.act==='string'){
+    const award=['gift','rays','tickets'].includes(c.act);
+    const recipient=award&&c.user===owner&&(c.uid===ruid||(!c.uid&&!!users()[owner]?.rt&&+c.ts>=+users()[owner].rt));
+    const should=award?(ownNew&&recipient):globalNew;
+    const k=should&&ADS.keys.find(k=>k.seq===c.kid);
+    if(k&&!(id<=k.from&&k.seq>0)&&id<k.to&&await adVerify(k.s,adCmdData(c),c.sig)){
+     if(!award||stillOwn())adApply(c);
+    }
+   }
+   if(globalNew)ADS.cm=id;if(ownNew&&stillOwn())ADS.aw[aid]=id;since=id;
+  }
+  adSave();if(ev.length<100)break
+ }
  adSave();window.__adOk=Date.now()}catch(e){}finally{adSync.busy=0}}
 async function adPresence(force,off){const a=users()[me];if(!a||!a.ruid||a.peer)return;if(!off){const last=+localStorage.gPrT||0;if(!force&&Date.now()-last<1500)return;localStorage.gPrT=Date.now()}
  try{const cur=ADS.keys[ADS.keys.length-1],eph=await crypto.subtle.generateKey({name:'ECDH',namedCurve:'P-256'},true,['deriveKey']),pub=await crypto.subtle.importKey('jwk',adJ(cur.e),{name:'ECDH',namedCurve:'P-256'},false,[]),k=await crypto.subtle.deriveKey({name:'ECDH',public:pub},eph.privateKey,{name:'AES-GCM',length:256},false,['encrypt']),iv=crypto.getRandomValues(new Uint8Array(12)),o={u:me,i:a.ruid,n:String(a.nick||me).slice(0,40),rt:a.rt||0,on:off?0:1,ls:Date.now(),roster:Object.keys(users()).filter(k=>k!==me&&k!==SYSU).slice(0,500)};try{const ga=JSON.parse(localStorage['aG_'+me]||'[]');if(Array.isArray(ga)){o.gt=ga.length;o.gl=ga.filter(g=>g&&typeof g.k==='string'&&g.k[0]==='N'&&!g.adm).length}o.rb=Math.max(0,Math.round(+localStorage['aR_'+me]||0));o.tk=Math.max(0,Math.round(+localStorage['aTk_'+me]||0))}catch(e){}if(a.lc){o.c=a.lc;o.ct=a.lcT||0;try{o.l=appBase()+'#c='+a.lc}catch(e){}}
@@ -1284,9 +1305,13 @@ async function regSync(){if(!me||regBusy||regGate)return;if(document.hidden&&Dat
 try{const db=users(),a=db[me];if(!a||a.peer||a.hash==='peer:')return;if(!a.ruid){a.ruid=newUid();a.rt=a.rt||Date.now();saveUsers(db)}else if(!a.rt){a.rt=a.t||Date.now();saveUsers(db)}if(!a.lc||!a.lcT||Date.now()-a.lcT>19*60000){a.lc=genCode();a.lcT=Date.now();saveUsers(db);try{codePush().catch(()=>{})}catch(e){}}
 const sig0=JSON.stringify(ADS.u)+JSON.stringify(ADS.del)+ADS.wipe;await adSync();regRebuild();wipeSweep();const sig1=JSON.stringify(ADS.u)+JSON.stringify(ADS.del)+ADS.wipe;try{if(+localStorage.gAdDump){localStorage.gAdDump='0';adDump().catch(()=>{})}if(+localStorage.gAdCode){localStorage.gAdCode='0';adCodeReq().catch(()=>{})}}catch(e){}const s=REG[me];if(s&&(s.b||s.d)){regGateShow(s.d?'deleted':'blocked');return}
 adPresence();
-try{if(sig1!==sig0){updateMeAv();if(view==='chats')drawChatList();else if(view==='chat'){chatState();drawMsgs()}else if(view==='profile')renderProfile();else if(view==='settings')renderSettings()}}catch(e){}
+try{if(sig1!==sig0){updateMeAv();if(view==='chats')drawChatList();else if(view==='chat'){const peer=peerOf(chat),name=$('#onl')?.parentElement?.querySelector('b');if(name&&peer!==me)name.innerHTML=esc(nickOf(peer))+vb(peer);chatState();drawMsgs()}else if(view==='profile')renderProfile();else if(view==='settings')renderSettings()}}catch(e){}
 }catch(e){}finally{regBusy=false}}
 setInterval(()=>regSync(),NET_IV(1000));
+let adHintAt=0;function adHint(){if(!me||document.hidden||Date.now()-adHintAt<700)return;adHintAt=Date.now();regSync.t=0;void regSync()}
+document.addEventListener('visibilitychange',adHint);addEventListener('online',adHint);
+try{getSupabase().channel('arev_admin_refresh_v1').on('broadcast',{event:'refresh'},adHint).subscribe()}catch(e){}
+
 async function sbDiag(){try{await sbGet('diag',0,true)}catch(e){if(e&&(e.name==='AbortError'||/aborted/i.test(String(e.message||e))))return;try{toast('No connection to the server: '+(e&&e.message?e.message:e))}catch(x){}}}
 async function pub(o){if(chatGuardTypes.has(o?.t)&&o.fbk)throw Error('legacy encryption disabled');const owner=me,relay=fam;const wrapped=await guardWrap(o);if(me!==owner||fam!==relay||!relay)throw Error('Chat session changed');const s=await seal(wrapped);if(me!==owner||fam!==relay)throw Error('Chat session changed');const ty=o&&o.t;if(ty==='msg'||ty==='dlv'||ty==='read'||ty==='ls'||ty==='csig'){try{if(window.__rtMsg)window.__rtMsg(fam.topic,s)}catch(e){}}if(ty==='ls'){if(!o.off&&window.__rtCh&&window.__rtCh.state==='joined'&&Date.now()-(window.__lsHttpT||0)<5000)return;window.__lsHttpT=Date.now();await hedgedPost(JSON.stringify({action:'post',rows:[{topic:fam.topic,msg:s}]}),20000,[0],true);return}await sbPost(fam.topic,s,ty!=='csig')}
 const hasExt=()=>Object.values(users()).some(x=>x&&x.ext);
@@ -1498,7 +1523,7 @@ async function recStart(kind){if(rec||!chat||!fam)return;if(!canMessage(peerOf(c
 try{if(kind==='circle'){pipe=await circleStart($('#recPrev'));st=pipe.out}else st=await navigator.mediaDevices.getUserMedia({audio:voiceAC()})}catch(e){toast(t('noMedia'));return}
 const mimes=kind==='circle'?['video/webm;codecs=vp8,opus','video/webm;codecs=vp9,opus','video/webm','video/mp4']:['audio/webm;codecs=opus','audio/webm','audio/mp4','audio/ogg;codecs=opus'];
 const mime=(window.MediaRecorder&&mimes.find(x=>MediaRecorder.isTypeSupported(x)))||'';let mr;
-try{mr=new MediaRecorder(st,Object.assign(mime?{mimeType:mime}:{},kind==='circle'?{videoBitsPerSecond:2500000,audioBitsPerSecond:96000}:{audioBitsPerSecond:32000}))}catch(e){st.getTracks().forEach(x=>x.stop());if(pipe)pipe.stop();toast(t('noMedia'));return}
+try{mr=new MediaRecorder(st,Object.assign(mime?{mimeType:mime}:{},kind==='circle'?{videoBitsPerSecond:4500000,audioBitsPerSecond:96000}:{audioBitsPerSecond:32000}))}catch(e){st.getTracks().forEach(x=>x.stop());if(pipe)pipe.stop();toast(t('noMedia'));return}
 const r=rec={kind,st,mr,pipe,chunks:[],t0:Date.now(),send:false,k:chat};
 mr.ondataavailable=e=>{if(e.data&&e.data.size)r.chunks.push(e.data)};
 mr.onstop=()=>{rec=null;try{window.__recStopViz&&window.__recStopViz()}catch(e){}clearInterval(r.iv);st.getTracks().forEach(x=>x.stop());if(pipe)pipe.stop();$('#recF').style.display='none';$('#rec').style.display='none';$('#recPrev').srcObject=null;if(!r.send)return;
@@ -1508,7 +1533,7 @@ $('#rec').style.display='flex';$('#rec').classList.toggle('voice',kind!=='circle
 $('#recF').style.display=kind==='circle'?'':'none';if(kind==='circle'&&pipe)pipe.attach($('#recPrev'));
 mr.start(500);r.iv=setInterval(()=>{const x=Math.round((Date.now()-r.t0)/1000);$('#recT').textContent=fmtDur(x);if(x>=(kind==='circle'?40:300))recStop(true)},300)}
 function recStop(send){if(!rec)return;rec.send=!!send;try{rec.mr.stop()}catch(e){}}
-async function sendRec(k,kind,blob,dur){if(!blob||!blob.size)return;const id=uid(),mid='m'+id;await idbPut(mid,blob);addMsg(k,{id,from:me,text:'',kind,mid,dur,prev:'',t:Date.now(),ok:false});if(view==='chat'&&chat===k)drawMsgs();flushRelay();if(kind==='circle')fillPrev(k,id,blob)}
+async function sendRec(k,kind,blob,dur){if(!blob||!blob.size)return;if(blob.size>MEDIA_MAX){toast(t('tooBig'));return}const id=uid(),mid='m'+id;await idbPut(mid,blob);addMsg(k,{id,from:me,text:'',kind,mid,dur,prev:'',t:Date.now(),ok:false});if(view==='chat'&&chat===k)drawMsgs();flushRelay();if(kind==='circle')fillPrev(k,id,blob)}
 
 const TH=[['bg','cBg'],['card','cCard'],['text','cText'],['a','cA'],['a2','cA2']];
 function themeSheet(){const c=customTheme();openSheet(`<div class="bar" style="justify-content:space-between"><b>${t('editTheme')}</b><button class="ibtn" data-act="close">${ic('close')}</button></div>
@@ -1762,7 +1787,13 @@ addEventListener('pointerdown',()=>{try{audioCtx()}catch(e){}},{once:true});
 function mirrorStream(raw){const v=document.createElement('video');v.muted=true;v.playsInline=true;v.srcObject=new MediaStream(raw.getVideoTracks());v.play().catch(()=>{});const cv=document.createElement('canvas'),cx=cv.getContext('2d');let alive=true;const draw=()=>{if(!alive)return;const w=v.videoWidth,h=v.videoHeight;if(w&&h){if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h}cx.setTransform(-1,0,0,1,w,0);cx.drawImage(v,0,0,w,h)}setTimeout(draw,33)};draw();const out=new MediaStream([...cv.captureStream(30).getVideoTracks(),...raw.getAudioTracks()]);const vt=out.getVideoTracks()[0];const st=vt.stop.bind(vt);vt.stop=()=>{alive=false;try{raw.getTracks().forEach(x=>x.stop())}catch(e){}st()};return out}
 let callAudioSessionPrev;
 function restoreCallAudioSession(){if(callAudioSessionPrev===undefined)return;try{navigator.audioSession.type=callAudioSessionPrev}catch(e){}callAudioSessionPrev=undefined}
-async function getMedia(video,expected){if(!video){try{const a=navigator.audioSession;if(a&&callAudioSessionPrev===undefined){const prev=a.type;a.type="play-and-record";callAudioSessionPrev=prev}}catch(e){}}try{const stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true},video:video?{width:{ideal:1920},height:{ideal:1080},frameRate:{ideal:30},facingMode:'user'}:false});if(expected&&call!==expected){stream.getTracks().forEach(x=>x.stop());return null}localStream=stream;$('#lv').srcObject=stream;$('#lv').style.display=video?'block':'none';return stream}catch(e){if(!expected||call===expected)restoreCallAudioSession();throw e}}
+function attachSelfPreview(stream,video){
+ const el=$('#lv');el.style.display=video?'block':'none';el.style.visibility='hidden';el.controls=false;el.muted=true;el.playsInline=true;
+ const reveal=()=>{if(el.srcObject===stream&&localStream===stream&&video&&el.readyState>=2&&el.videoWidth>0)el.style.visibility='visible'};
+ el.onloadeddata=reveal;el.onplaying=reveal;el.srcObject=video?stream:null;
+ if(video){if(el.requestVideoFrameCallback)el.requestVideoFrameCallback(reveal);el.play().then(reveal).catch(()=>{})}
+}
+async function getMedia(video,expected){if(!video){try{const a=navigator.audioSession;if(a&&callAudioSessionPrev===undefined){const prev=a.type;a.type="play-and-record";callAudioSessionPrev=prev}}catch(e){}}try{const stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true},video:video?{width:{ideal:1920},height:{ideal:1080},frameRate:{ideal:30},facingMode:'user'}:false});if(expected&&call!==expected){stream.getTracks().forEach(x=>x.stop());return null}localStream=stream;attachSelfPreview(stream,video);return stream}catch(e){if(!expected||call===expected)restoreCallAudioSession();throw e}}
 let isMuted=false,camOff=false;
 let spkOn=false;
 function spkUi(){const b=document.getElementById('spkB');if(b){b.textContent=spkOn?'🔊':'🔈';b.style.background=spkOn?'#2f9bff':'#333'}}
@@ -1770,8 +1801,8 @@ function toggleSpk(){spkOn=!spkOn;callRoute(spkOn?'speaker':'ear');spkUi();try{t
 function callRoute(m){try{if(m===true)m='ear';else if(m===false||!m)m='off';if(window.AndroidCall&&AndroidCall.setRoute){AndroidCall.setRoute(m);return}const P=window.Capacitor&&Capacitor.Plugins&&Capacitor.Plugins.CallAudio;if(P&&P.setEarpiece){const r=P.setEarpiece({on:m==='ear',route:m});if(r&&r.catch)r.catch(()=>{})}else if(window.webkit&&webkit.messageHandlers&&webkit.messageHandlers.CallAudio)webkit.messageHandlers.CallAudio.postMessage({route:m,on:m==='ear'})}catch(e){}}
 function showCall(u,dir){try{spkOn=!!(call&&call.video);callRoute(spkOn?'speaker':'ear');spkUi()}catch(e){}isMuted=false;camOff=false;$('#call').style.display='block';$('#muteB').innerHTML=ic('mic');$('#muteB').style.background='#333';$('#camB').innerHTML=ic('cam');$('#camB').style.background='#333';$('#camB').style.display=localStream&&localStream.getVideoTracks().length?'grid':'none';$('#hangB').innerHTML=ic('hang');
 $('#callAv').innerHTML=`${av(u,128)}<div class="cn">${esc(nickOf(u))}${vb(u)}</div><div class="cst" id="cSt">${dir==='out'?t('calling'):t('connecting')}</div>`;showRemote(false)}
-function showRemote(v){$('#rv').style.display=v?'block':'none';$('#callAv').style.display=v?'none':'flex'}
-function limitBitrate(c){try{const pc=c.pc;pc.getSenders().forEach(sn=>{if(!sn.track)return;const p=sn.getParameters();if(!p.encodings||!p.encodings.length)p.encodings=[{}];p.encodings[0].maxBitrate=sn.track.kind==='video'?8000000:96000;sn.setParameters(p).catch(()=>{})})}catch(e){}}
+function showRemote(v){const rv=$('#rv');rv.style.display='block';rv.style.visibility=v?'visible':'hidden';$('#callAv').style.display=v?'none':'flex'}
+function limitBitrate(c){try{if(call!==c)return;const pc=c.pc;pc.getSenders().forEach(sn=>{if(!sn.track)return;const p=sn.getParameters();if(!p.encodings||!p.encodings.length)p.encodings=[{}];p.encodings[0].maxBitrate=sn.track.kind==='video'?8000000:96000;sn.setParameters(p).catch(()=>{})})}catch(e){}}
 let cs=null;const earlyIce=Object.create(null),offerOpening=new Map(),signalEnds=new Map();
 const ICEBASE=[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'},{urls:'stun:stun.cloudflare.com:3478'}];
 function iceCfg(){let x=[];try{x=JSON.parse(localStorage['psTurn_'+me]||'[]')}catch(e){}return {iceServers:ICEBASE.concat(x),iceCandidatePoolSize:2}}
@@ -1786,11 +1817,11 @@ if(got.has(key)||got.size>=128)continue;got.add(key);try{await c.pc.addIceCandid
 function callObj(cid,u,video){const c={cid,u,video:!!video,q:[],out:[],ready:false,remoteSet:false,up:false,close(){clearTimeout(c.ot);try{if(c.pc)c.pc.close()}catch(e){}if(!c.remoteEnded)sendSig(u,cid,'end')}};return c}
 function newPC(c){const pc=new RTCPeerConnection(iceCfg());c.pc=pc;
 pc.onicecandidate=e=>{if(!e.candidate)return;c.out.push(e.candidate.toJSON());clearTimeout(c.ot);c.ot=setTimeout(()=>flushOut(c),300)};
-pc.ontrack=e=>{const st=e.streams[0]||new MediaStream([e.track]);$('#rv').srcObject=st;$('#rv').play&&$('#rv').play().catch(()=>{});
-if(e.track.kind==='video'){const chk=()=>{if(c.video&&!e.track.muted&&c.remoteCam!==false)showRemote(true)};e.track.onunmute=chk;e.track.onmute=()=>showRemote(false);chk()}};
+pc.ontrack=e=>{if(call!==c)return;const rv=$('#rv'),st=c.inbound||(c.inbound=new MediaStream());if(!st.getTracks().includes(e.track))st.addTrack(e.track);if(rv.srcObject!==st)rv.srcObject=st;rv.play().catch(()=>{});
+if(e.track.kind==='video'){const rv=$('#rv');const chk=()=>{if(call===c&&c.video&&!e.track.muted&&c.remoteCam!==false&&rv.readyState>=2&&rv.videoWidth>0)showRemote(true)};rv.onloadeddata=chk;rv.onplaying=chk;if(rv.requestVideoFrameCallback)rv.requestVideoFrameCallback(chk);e.track.onunmute=chk;e.track.onmute=()=>{if(call===c)showRemote(false)};chk()}};
 pc.onconnectionstatechange=()=>{const x=pc.connectionState;if(x==='connected')onCallUp(c);else if(x==='failed'&&call===c){toast(t('callFail'));endCall()}};
 pc.oniceconnectionstatechange=()=>{if(pc.iceConnectionState==='disconnected'){clearTimeout(c.dt);c.dt=setTimeout(()=>{if(call===c&&pc.iceConnectionState!=='connected'&&pc.iceConnectionState!=='completed')endCall()},8000)}};
-localStream.getTracks().forEach(tr=>pc.addTrack(tr,localStream));return pc}
+localStream.getTracks().forEach(tr=>{if(tr.kind==='video'&&'contentHint' in tr)tr.contentHint='motion';pc.addTrack(tr,localStream)});void Promise.resolve().then(()=>limitBitrate(c));return pc}
 function onCallUp(c){if(c.up||call!==c)return;c.up=true;clearTimeout(callTimer);ringStop();if(cs&&!cs.answered){cs.answered=true;cs.t1=Date.now()}const st=$('#cSt');if(st)st.textContent=t('connected');setTimeout(()=>limitBitrate(c),1200)}
 const arevOutcomeLabels={
   declined:['Вызов отклонён','Call declined'],
@@ -1853,7 +1884,7 @@ else if(o.k==='ice'){
  else if(pendingCall?.cid===id&&pendingCall.u===u)pendingCall.cq=pendingCall.cq.concat(arr).slice(0,128);
  else if(!ended()){const now=Date.now();for(const key of Object.keys(earlyIce))if(now-earlyIce[key].at>60000)delete earlyIce[key];if(earlyIce[sk]||Object.keys(earlyIce).length<48){const item=earlyIce[sk]||(earlyIce[sk]={at:now,list:[]});item.list=item.list.concat(arr).slice(0,128)}}
 }
-else if(o.k==='cam'){if(call?.cid===id&&call.u===u){call.remoteCam=!!o.d;showRemote(call.video&&!!o.d)}}
+else if(o.k==='cam'){if(call?.cid===id&&call.u===u){call.remoteCam=!!o.d;const rv=$('#rv');showRemote(call.video&&!!o.d&&rv.readyState>=2&&rv.videoWidth>0)}}
 else if(o.k==='end'||o.k==='decline'||o.k==='busy'){if(signalEnds.size>=256)signalEnds.delete(signalEnds.keys().next().value);signalEnds.set(sk,Date.now());delete earlyIce[sk];if(pendingCall?.cid===o.cid&&pendingCall.u===o.from){pendingCall=null;ringStop();closeSheet();return}if(call&&call.cid===o.cid&&call.u===o.from){
   if(o.k==='decline'&&arevFinishOutgoing(o.cid,'declined',true))return;
   if(o.k==='busy'&&arevFinishOutgoing(o.cid,'busy',true))return;
@@ -1906,7 +1937,7 @@ async function circleStart(prevEl){const p=await circleStart0(prevEl);window.__c
 async function circleStart0(prevEl){let mic=null,cam=null;
 try{mic=await navigator.mediaDevices.getUserMedia({audio:voiceAC()});cam=await camGet('user',true)}catch(e){if(mic)mic.getTracks().forEach(x=>x.stop());if(cam)cam.getTracks().forEach(x=>x.stop());throw e}
 let facing='user',alive=true;const vid=document.createElement('video');vid.muted=true;vid.playsInline=true;vid.style.cssText='position:fixed;width:2px;height:2px;opacity:0;pointer-events:none;left:0;top:0';document.body.appendChild(vid);vid.srcObject=cam;try{await vid.play()}catch(e){}
-const S=720,cv=document.createElement('canvas');cv.width=cv.height=S;const cx=cv.getContext('2d');cx.imageSmoothingEnabled=true;cx.imageSmoothingQuality='high';
+const S=1080,cv=document.createElement('canvas');cv.width=cv.height=S;const cx=cv.getContext('2d');cx.imageSmoothingEnabled=true;cx.imageSmoothingQuality='high';
 const draw=()=>{if(!alive)return;const w=vid.videoWidth,h=vid.videoHeight;if(w&&h){const m=Math.min(w,h),zz=window.__cz||1,sm=m/zz;if(facing==='user'){cx.setTransform(-1,0,0,1,S,0)}else{cx.setTransform(1,0,0,1,0,0)}const fb=!!window.__flOn&&facing==='user',hf=typeof cx.filter==='string';if(hf)cx.filter=fb?'brightness(1.9) contrast(1.1) saturate(1.1)':'none';cx.drawImage(vid,(w-sm)/2,(h-sm)/2,sm,sm,0,0,S,S);if(fb&&!hf){cx.save();cx.setTransform(1,0,0,1,0,0);cx.globalCompositeOperation='screen';cx.fillStyle='rgb(110,110,110)';cx.fillRect(0,0,S,S);cx.restore()}}setTimeout(draw,33)};draw();
 const out=new MediaStream([...cv.captureStream(30).getVideoTracks(),...mic.getAudioTracks()]);
 const show=()=>{if(prevEl){prevEl.srcObject=new MediaStream(out.getVideoTracks());prevEl.classList.remove('mir');try{const p=prevEl.play();if(p&&p.catch)p.catch(()=>{})}catch(e){}}};show();
@@ -1960,7 +1991,7 @@ if(!isV){try{schedStream=await navigator.mediaDevices.getUserMedia({audio:voiceA
 if(!src)return;
 const mimes=isV?['video/webm;codecs=vp8,opus','video/webm;codecs=vp9,opus','video/webm','video/mp4']:['audio/webm;codecs=opus','audio/webm','audio/mp4','audio/ogg;codecs=opus'];
 const mime=(window.MediaRecorder&&mimes.find(x=>MediaRecorder.isTypeSupported(x)))||'';let mr;
-try{mr=new MediaRecorder(src,Object.assign(mime?{mimeType:mime}:{},isV?{videoBitsPerSecond:tb==='circle'?2500000:4000000,audioBitsPerSecond:96000}:{audioBitsPerSecond:32000}))}catch(e){toast(t('noMedia'));return}
+try{mr=new MediaRecorder(src,Object.assign(mime?{mimeType:mime}:{},isV?{videoBitsPerSecond:tb==='circle'?4500000:6500000,audioBitsPerSecond:96000}:{audioBitsPerSecond:32000}))}catch(e){toast(t('noMedia'));return}
 schedRec=mr;schedChunks=[];
 mr.ondataavailable=e=>{if(e.data&&e.data.size)schedChunks.push(e.data)};
 mr.onstop=()=>{clearInterval(schedTick);const type=mr.mimeType||mime||(isV?'video/webm':'audio/webm');const blob=new Blob(schedChunks,{type});if(schedPipe){schedPipe.stop();schedPipe=null}if(schedStream){schedStream.getTracks().forEach(x=>x.stop());schedStream=null}schedRec=null;schedCamOn=false;if(blob.size<500){toast(t('recShort'))}else{if(schedAtt[tb])try{URL.revokeObjectURL(schedAtt[tb].url)}catch(e){}schedAtt[tb]={file:blob,url:URL.createObjectURL(blob)}}drawSchedChips();drawSchedBody()};
@@ -2435,11 +2466,27 @@ function camOvClose(){try{if(camOvRec&&camOvRec.state!=='inactive'){camOvRec.ons
 async function camOvOpen(){closeSheet();camOvClose();camOvFacing='environment';camOvMode='photo';const d=document.createElement('div');d.id='camOv';d.innerHTML=`<video id="camV" playsinline muted autoplay></video><button class="ibtn cox" data-act="camClose">✕</button><div class="ctop" id="camT"></div><div class="cbar"><button class="ibtn" data-act="camFlip" style="font-size:22px">🔄</button><button class="cshut" data-act="camShot" id="camS"></button><div class="cmode"><button data-act="camMode" data-v="photo" class="on" id="cmP">${X("Photo")}</button><button data-act="camMode" data-v="video" id="cmV">${X("Video")}</button></div></div>`;document.body.appendChild(d);try{await camOvStream()}catch(e){camOvClose();toast(t('noMedia'))}}
 async function camOvFlip(){if(camOvRec){toast('You can switch cameras before recording starts');return}const old=camOvFacing;camOvFacing=old==='user'?'environment':'user';try{await camOvStream()}catch(e){camOvFacing=old;toast('Could not switch the camera');try{await camOvStream()}catch(x){}}}
 async function camOvModeSet(m){if(camOvRec)return;camOvMode=m;$('#cmP').classList.toggle('on',m==='photo');$('#cmV').classList.toggle('on',m==='video');try{await camOvStream()}catch(e){toast(t('noMedia'))}}
-function camOvShot(){const v=$('#camV');if(camOvMode==='photo'){if(!v||!v.videoWidth)return;const c=document.createElement('canvas');c.width=v.videoWidth;c.height=v.videoHeight;c.getContext('2d').drawImage(v,0,0);c.toBlob(bl=>{if(!bl)return;const f=new File([bl],'photo.jpg',{type:'image/jpeg'});camOvClose();sendFile(f)},'image/jpeg',.95);return}
+let camOvStillBusy=false;
+async function camOvShot(){
+ const v=$('#camV');
+ if(camOvMode==='photo'){
+  if(!v||!v.videoWidth||camOvStillBusy)return;
+  const stream=camOvS,k=chat;camOvStillBusy=true;
+  try{
+   let bl=null;const tr=stream?.getVideoTracks()[0];
+   if(camOvFacing==='environment'&&tr&&window.ImageCapture)try{bl=await new ImageCapture(tr).takePhoto()}catch(e){}
+   if(camOvS!==stream||chat!==k)return;
+   if(!bl?.size){const c=document.createElement('canvas');c.width=v.videoWidth;c.height=v.videoHeight;c.getContext('2d').drawImage(v,0,0);bl=await new Promise(r=>c.toBlob(r,'image/jpeg',.98))}
+   if(!bl?.size||camOvS!==stream||chat!==k)return;
+   const type=bl.type||'image/jpeg',f=new File([bl],type==='image/png'?'photo.png':'photo.jpg',{type});
+   camOvClose();await sendFile(f);
+  }catch(e){toast(t('noMedia'))}finally{camOvStillBusy=false}
+  return
+ }
 if(camOvRec){camOvRec.stop();return}
 const mimes=['video/webm;codecs=vp8,opus','video/webm;codecs=vp9,opus','video/webm','video/mp4'];const mime=(window.MediaRecorder&&mimes.find(x=>MediaRecorder.isTypeSupported(x)))||'';let mr;
-try{mr=new MediaRecorder(camOvS,Object.assign(mime?{mimeType:mime}:{},{videoBitsPerSecond:5000000,audioBitsPerSecond:96000}))}catch(e){toast(t('noMedia'));return}
-camOvRec=mr;camOvChunks=[];mr.ondataavailable=e=>{if(e.data&&e.data.size)camOvChunks.push(e.data)};
+try{mr=new MediaRecorder(camOvS,Object.assign(mime?{mimeType:mime}:{},{videoBitsPerSecond:8000000,audioBitsPerSecond:96000}))}catch(e){toast(t('noMedia'));return}
+camOvRec=mr;camOvChunks=[];let total=0;mr.ondataavailable=e=>{if(e.data&&e.data.size){camOvChunks.push(e.data);total+=e.data.size;if(total>=MEDIA_MAX-3*1024*1024&&mr.state==='recording')mr.stop()}};
 mr.onstop=()=>{const type=mr.mimeType||mime||'video/webm';const f=new File(camOvChunks,'video.'+(type.includes('mp4')?'mp4':'webm'),{type});camOvClose();if(f.size>500)sendFile(f)};
 mr.start(500);camOvT0=Date.now();$('#camS').classList.add('rec');camOvTick=setInterval(()=>{const s=Math.floor((Date.now()-camOvT0)/1000),el=$('#camT');if(el)el.textContent='● '+Math.floor(s/60)+':'+pad2(s%60)},300)}
 document.addEventListener('change',async e=>{const i=e.target;if(i&&(i.id==='attP'||i.id==='attV')){const fs=[...i.files];closeSheet();for(const f of fs)await sendFile(f)}},true);
@@ -3245,7 +3292,7 @@ html body .bubble.me:not(.sysm){background:linear-gradient(135deg,rgba(0,229,255
 <script>
 
 (function(){
-const APP_VER=(()=>{try{const v=window.AndroidHost?.appVersion?.();if(typeof v==='string'&&/^\d+\.\d+\.\d+$/.test(v))return v}catch(e){}return '1.0.77'})();
+const APP_VER=(()=>{try{const v=window.AndroidHost?.appVersion?.();if(typeof v==='string'&&/^\d+\.\d+\.\d+$/.test(v))return v}catch(e){}return '1.0.78'})();
 const BIO_MAX=50;
 const VERIF_API='';/* адрес сервера приёма заявок на верификацию */
 const ORG_REG={};/* username:{n:'Название организации',i:'эмодзи или https/data:image'} */
@@ -4114,7 +4161,6 @@ const setTS=o=>{const ks=Object.keys(o.days).sort();while(ks.length>60)delete o.
 function mark(kind){if(!me||me===SYSU)return;const o=TS(),d=today(),x=o.days[d]||(o.days[d]={v:0,m:0});
  if(kind==='v'){if(x.v)return;x.v=1}else if(kind==='gift'){x.v=1;x.g=1}else{x.v=1;x.m=(x.m||0)+1;o.tot++;if(kind==='media'){o.ms=1;x.md=(x.md||0)+1}}setTS(o)}
 setInterval(()=>{try{if(me&&!document.hidden)mark('v')}catch(e){}},4000);
-setInterval(()=>{try{if(me==='wokaxi'&&localStorage.aTkGrant_wokaxi!=='2'){localStorage.aTkGrant_wokaxi='2';localStorage['aTk_'+me]='0';toast(tr('Билеты аннулированы','Tickets removed'));refreshGamesPage();refreshProfile()}}catch(e){}},1500);
 const GLY={phone:'<rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/>',chat:'<path d="M4 5h16a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1h-8l-5 4v-4H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z"/>',gift:'<rect x="3.5" y="9" width="17" height="11" rx="1.5"/><path d="M12 9v11M3.5 13h17"/><path d="M12 9C9 9 7.5 7.5 7.5 6s2.5-2 4.5 3c2-5 4.5-4 4.5-3S15 9 12 9z"/>',image:'<rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="9" cy="10" r="1.8"/><path d="M4 18l5-5 4 4 3-3 4 4"/>',cal:'<rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4M8 14h2M12 14h2M8 17h2"/>',pin:'<path d="M9 3h6l-1 6 3 3H7l3-3z"/><path d="M12 12v8"/>',wheel:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2"/><path d="M12 3v7M12 14v7M3 12h7M14 12h7"/>',heart:'<path d="M12 20C5 15 3.5 10.5 6 8c2-2 5-1 6 1.5C13 7 16 6 18 8c2.5 2.5 1 7-6 12z"/>',user:'<circle cx="12" cy="8" r="3.5"/><path d="M5 20c1-4 4-6 7-6s6 2 7 6"/>',invite:'<circle cx="9" cy="8" r="3.2"/><path d="M3 20c.8-3.5 3.3-5.5 6-5.5s5.2 2 6 5.5M18 8v6M15 11h6"/>',star:'<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/>',list:'<path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/>',bg:'<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M12 8l1.2 2.5 2.8.4-2 2 .5 2.8-2.5-1.4-2.5 1.4.5-2.8-2-2 2.8-.4z"/>'};
 const TIC={daily:['phone','#34c759','#0a9d63'],c3:['cal','#a18cd1','#7a5cff'],d7:['cal','#8e9bff','#5a47e8'],m50:['chat','#4facfe','#00c6ff'],m200:['chat','#43a3ff','#1f6fff'],med:['image','#f6d365','#fda085'],g1:['gift','#ff7eb3','#ff4f8b'],g3:['gift','#ff9a9e','#e0344f'],pin:['pin','#ffb347','#ff7a1f'],
  g_visit:['phone','#34c759','#0a9d63'],g_m5:['chat','#4facfe','#00c6ff'],g_m20:['chat','#43a3ff','#1f6fff'],g_gift:['gift','#ff7eb3','#ff4f8b'],g_media:['image','#f6d365','#fda085'],g_d3:['cal','#a18cd1','#7a5cff'],g_d7:['cal','#8e9bff','#5a47e8'],g_pin:['pin','#ffb347','#ff7a1f'],g_bg:['bg','#f093fb','#c05cff'],g_spin:['wheel','#7be0ff','#8b5cf6'],g_self:['heart','#ff9a9e','#e0344f'],g_recv:['gift','#84fab0','#2bb673'],g_bio:['user','#cfd9df','#7b8fa6'],g_inv:['invite','#ffd34d','#ff8a3d'],str7:['cal','#34c759','#0a9d63'],g_s3:['cal','#34c759','#0a9d63'],rx_m500:['chat','#4facfe','#00c6ff'],rx_m1000:['chat','#43a3ff','#1f6fff'],rx_md10:['image','#f6d365','#fda085'],rx_md2:['cal','#a18cd1','#7a5cff'],rx_g10:['gift','#ff7eb3','#ff4f8b'],rx_c5:['gift','#84fab0','#2bb673'],rx_c20:['gift','#ffb347','#ff7a1f'],rx_lim:['wheel','#7be0ff','#8b5cf6'],rx_f5:['user','#cfd9df','#7b8fa6'],rx_f15:['user','#8e9bff','#5a47e8'],g_m100:['chat','#4facfe','#00c6ff'],g_sp10:['wheel','#7be0ff','#8b5cf6'],g_sp50:['wheel','#8e9bff','#5a47e8'],g_g5:['gift','#ff9a9e','#e0344f'],g_md5:['image','#f6d365','#fda085'],g_c3:['gift','#84fab0','#2bb673'],g_lim:['wheel','#f093fb','#c05cff'],g_f3:['user','#cfd9df','#7b8fa6'],g_f10:['user','#8e9bff','#5a47e8'],g_r100:['star','#ffd34d','#ff8a3d']};
