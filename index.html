@@ -588,6 +588,7 @@ html.arev-boot #arevBoot{position:fixed;inset:0;z-index:2147483647;display:flex;
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js" onerror="document.write('<script src=&quot;https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js&quot;><\/script>')"></script>
 <script src="js/chat-history.js"></script>
+<script src="js/media-target.js"></script>
 <script src="js/history-transfer.js"></script>
 <script src="js/account-status.js"></script>
 <script src="js/account-reuse.js"></script>
@@ -1019,17 +1020,12 @@ openSheet(`<div class="bar" style="justify-content:flex-end"><button class="ibtn
 <div class="row" style="justify-content:center;margin:12px 0"><button class="pill" data-act="callA">${ic('phone')}</button><button class="pill" data-act="callV">${ic('cam')}</button></div>
 <div class="sub">${t('aliasHint')}</div><input id="aliasIn" maxlength="40" placeholder="${esc(d.nick||u)}" value="${esc(al)}"><button class="btn" data-act="saveAlias" data-id="${u}">${t('save')}</button>`)}
 function saveAlias(u){const v=($('#aliasIn').value||'').trim().slice(0,40),m=aliasMap();if(v)m[u]=v;else delete m[u];localStorage['psAl_'+me]=JSON.stringify(m);closeSheet();render()}
-function addMsg(k,m){if(!m||!arevHistoryAfter(k,m.t))return false;if(m.from===me&&k===ckey(me,me)){m.ok=true;m.dl=true}if(m.from===me&&replyTo&&k===chat&&!m.rp&&!m.fw&&!m.sch&&m.kind!=='call'&&m.id){m.rp=replyTo;setReply(null)}const i0=chatIdx();if(!i0.includes(k)){i0.push(k);saveIdx(i0)}const a=msgs(k);if(m.id&&a.some(x=>x.id===m.id))return false;a.push(m);saveMsgs(k,a);try{adBump()}catch(e){}try{fxMsg(k,m)}catch(e){}if(m.from===me){window.__fb=1;setTimeout(()=>{window.__fb=0},1500)}return true}
+function addMsg(k,m,autoReply=true){if(!m||!arevHistoryAfter(k,m.t))return false;if(m.from===me&&k===ckey(me,me)){m.ok=true;m.dl=true}if(autoReply&&m.from===me&&replyTo&&k===chat&&!m.rp&&!m.fw&&!m.sch&&m.kind!=='call'&&m.id){m.rp=replyTo;setReply(null)}const i0=chatIdx();if(!i0.includes(k)){i0.push(k);saveIdx(i0)}const a=msgs(k);if(m.id&&a.some(x=>x.id===m.id))return false;a.push(m);saveMsgs(k,a);try{adBump()}catch(e){}try{fxMsg(k,m)}catch(e){}if(m.from===me){window.__fb=1;setTimeout(()=>{window.__fb=0},1500)}return true}
 window.__fast={};
 function hasContent(s){s=String(s||'').replace(/[\u200B-\u200F\u2060\u2800\u3164\u115F\u1160\uFEFF\u00AD\u034F\u180E]/g,'').trim();return /[\p{L}\p{N}\p{P}\p{S}]/u.test(s)}
 async function fastSend(k,id){window.__txHold=Date.now();try{const a=msgs(k),m=a.find(x=>x.id===id);if(!m||m.ok||m.mid||m.kind)return;const to=peerOf(k);let et,fbk=0;const wireReply=guardSafeReply(m.rp);window.__fStage='encrypt text';et=await __to(encText(to,m.text),15000,'encText timeout');const sg=await signPayload({t:'msg',id:m.id,from:me,to,et,ts:m.t,rp:wireReply,fw:m.fw});const pp=pub({t:'msg',id:m.id,from:me,to,et,sg,ts:m.t,nick:nickOf(me),rp:wireReply,fw:m.fw,fbk});let early=false;try{const jn=window.__rtCh&&window.__rtCh.state==='joined';await Promise.race([pp.catch(()=>{}),new Promise(z=>setTimeout(z,jn?300:1200))]);early=true}catch(e){}if(!early)await pp;else pp.catch(()=>{const c=msgs(k),y=c.find(z=>z.id===id);if(y&&y.ok){y.ok=false;saveMsgs(k,c);try{flushRelay()}catch(e){}}});const b=msgs(k),x=b.find(y=>y.id===id);if(x){x.ok=true;saveMsgs(k,b)}if(view==='chat'&&chat===k)drawMsgs();try{pushRemote(to,'ArevChat · '+nickOf(me),t('newMsg'),4)}catch(e){}}catch(e){try{flushErr(e)}catch(_){}}finally{delete window.__fast[id];try{flushRelay()}catch(e){}}}
 function sendMsg(){window.__txHold=Date.now();const v=$('#cIn').value.trim().slice(0,1500);if(!hasContent(v)||!chat)return;if(!canMessage(peerOf(chat))){toast(t('restricted'));return}
 const nid=uid();addMsg(chat,{id:nid,from:me,to:peerOf(chat),text:v,t:Date.now(),ok:false});$('#cIn').value='';try{const d0=drfAll();delete d0[chat];wr('gDraft_'+me,d0);localStorage.removeItem(drfPrefix()+chat)}catch(e){}drawMsgs();try{const ci=$('#cIn');if(ci){ci.focus({preventScroll:true});try{ci.setSelectionRange(0,0)}catch(e){}}}catch(e){}let useFast=true;try{const pv=privOf();if(pv.msg==='contacts'||pv.seen==='contacts')useFast=false}catch(e){}if(useFast){window.__fast[nid]=1;fastSend(chat,nid)}else flushRelay()}
-async function sendFile(f){if(!f||!f.size||!chat)return;if(!canMessage(peerOf(chat))){toast(t('restricted'));return}
-if(!/^(image|video)\//.test(f.type||'')){if(f.size>MEDIA_MAX){toast(t('tooBig'));return}const fid=uid(),fm='m'+fid;await idbPut(fm,f);addMsg(chat,{id:fid,from:me,text:'',kind:'file',mid:fm,name:f.name||'file',size:f.size,t:Date.now(),ok:false});drawMsgs();flushRelay();return}const pe=peerOf(chat);if(f.size>MEDIA_MAX*(f.type.startsWith('video/')?1:6)){toast(t('tooBig'));return}
-const isV=f.type.startsWith('video/');let blob=f,prev='';if(!isV&&f.size>MEDIA_MAX)blob=await shrinkImg(f,3200);if(!blob.size||blob.size>MEDIA_MAX){toast(t('tooBig'));return}
-const id=uid(),mid='m'+id;(window.__bm=window.__bm||{})[mid]=blob;await idbPut(mid,blob);addMsg(chat,{id,from:me,text:'',kind:isV?'video':'image',mid,prev,t:Date.now(),ok:false});drawMsgs();flushRelay();if(isV)fillPrev(chat,id,blob)}
-function fillPrev(k,id,blob){vidPreview(blob).then(p=>{const a=msgs(k),x=a.find(y=>y.id===id);if(x&&p&&!x.prev){x.prev=p;saveMsgs(k,a);if(view==='chat'&&chat===k)drawMsgs()}}).catch(()=>{})}
 async function shrinkVid(file){try{if(!window.MediaRecorder||!HTMLVideoElement.prototype.captureStream)return file;const v=document.createElement('video');v.src=URL.createObjectURL(file);v.muted=false;v.playsInline=true;await new Promise((res,rej)=>{v.onloadedmetadata=res;v.onerror=rej});const st=v.captureStream(30);const mr=MediaRecorder.isTypeSupported('video/webm;codecs=vp8,opus')?new MediaRecorder(st,{mimeType:'video/webm;codecs=vp8,opus',videoBitsPerSecond:5000000,audioBitsPerSecond:96000}):new MediaRecorder(st);const chunks=[];mr.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data)};const done=new Promise(res=>{mr.onstop=res});v.play().catch(()=>{});mr.start(500);await new Promise(res=>{const tick=()=>{if(v.ended)res();else requestAnimationFrame(tick)};tick()});try{mr.stop()}catch(e){}await done;v.pause();URL.revokeObjectURL(v.src);const out=new Blob(chunks,{type:mr.mimeType||'video/webm'});return out.size&&out.size<file.size?out:file}catch(e){return file}}
 function vidPreview(blob){return new Promise(res=>{try{const v=document.createElement('video');v.preload='metadata';v.muted=true;v.playsInline=true;v.src=URL.createObjectURL(blob);v.addEventListener('loadeddata',()=>{try{v.currentTime=Math.min(0.2,(v.duration||1)*0.1)}catch(e){}});v.addEventListener('seeked',()=>{try{const c=document.createElement('canvas'),w=200;c.width=w;c.height=Math.max(1,Math.round(w*v.videoHeight/(v.videoWidth||w)));c.getContext('2d').drawImage(v,0,0,c.width,c.height);const u=c.toDataURL('image/jpeg',.55);URL.revokeObjectURL(v.src);res(u)}catch(e){res('')}});v.addEventListener('error',()=>res(''));setTimeout(()=>res(''),4000)}catch(e){res('')}})}
 function shrinkImg(file,max){if(file&&file.size<(max>=3000?6*1024*1024:350*1024)&&/^image\/(jpeg|png|webp)$/.test(file.type||''))return Promise.resolve(file);return new Promise(res=>{const im=new Image(),u=URL.createObjectURL(file);im.onload=()=>{const r=Math.min(1,max/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*r);c.height=Math.round(im.height*r);c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);c.toBlob(b=>res(b||file),'image/jpeg',.92)};im.onerror=()=>res(file);im.src=u})}
@@ -1676,9 +1672,9 @@ else if(o.t==='dlv'&&o.to===me&&Array.isArray(o.ids)){const k=ckey(me,o.from),a=
 else if(o.t==='read'&&o.to===me&&Array.isArray(o.ids)){const k=ckey(me,o.from),a=msgs(k);let ch=false;a.forEach(m=>{if(o.ids.includes(m.id)&&!m.rd){m.rd=true;m.ok=true;m.rt=Date.now();ch=true}});if(ch){saveMsgs(k,a);if(view==='chat'&&chat===k)drawMsgs();else if(view==='chats')drawChatList()}}}
 function flushErr(e){if(e&&e.message==='no-peer-key'){try{pubHello()}catch(x){}return}window.__lastErr=String(e&&e.message||e);window.__lastErrT=Date.now();if(/timeout|stalled|network|failed to fetch|abort|load failed/i.test(window.__lastErr))return;const n=Date.now();if(n-(flushErr.t||0)<20000)return;flushErr.t=n;const __m='Send failed: '+String(e&&e.message||e).slice(0,300)+(window.__storeErr?' | storage: '+window.__storeErr:'');toast(__m.slice(0,140));try{let bar=document.getElementById('sendErrBar');if(!bar){bar=document.createElement('div');bar.id='sendErrBar';bar.style.cssText='position:fixed;left:8px;right:8px;top:calc(8px + env(safe-area-inset-top));z-index:99998;background:#7a1020;color:#fff;border-radius:14px;padding:10px 14px;font:600 13px system-ui,sans-serif;word-break:break-word;box-shadow:0 6px 20px rgba(0,0,0,.5)';bar.onclick=()=>bar.remove();document.body.appendChild(bar)}bar.textContent=__m+'  (tap to close)'}catch(x){}}
 let flushingM=false,backoffM=2000;window.__upP=window.__upP||{};
-async function flushMedia(){if(flushingM||!fam||!me)return;flushingM=true;let fail=false;
+async function flushMedia(){if(flushingM||!fam||!me)return;const owner=me,relay=fam;flushingM=true;let fail=false;
 try{for(const k of chatIdx().filter(x=>x.split('::').includes(me))){const to=peerOf(k);
-for(const m of msgs(k).filter(x=>x.id&&x.from===me&&(!x.ok||x.rtq)&&!x.err&&x.kind!=='call'&&x.mid)){try{window.__fStart=Date.now();if(window.__rtP[m.id])await window.__rtP[m.id];await (window.__upP[m.id]||(window.__upP[m.id]=uploadMedia(to,m).finally(()=>{delete window.__upP[m.id]})));const a=msgs(k),x=a.find(y=>y.id===m.id);if(x){x.ok=true;delete x.rtq;saveMsgs(k,a)}if(view==='chat'&&chat===k)drawMsgs();backoffM=2000}catch(e){if(e&&(e.message==='big'||e.message==='nofile')){const a=msgs(k),x=a.find(y=>y.id===m.id);if(x){x.ok=true;x.err=1;saveMsgs(k,a)}continue}try{flushErr(e)}catch(_){}fail=true;break}}if(fail)break}}
+for(const m of msgs(k).filter(x=>x.id&&x.from===me&&(!x.ok||x.rtq)&&!x.err&&x.kind!=='call'&&x.mid)){try{window.__fStart=Date.now();if(window.__rtP[m.id])await window.__rtP[m.id];if(me!==owner||fam!==relay)return;await (window.__upP[m.id]||(window.__upP[m.id]=uploadMedia(to,m).finally(()=>{delete window.__upP[m.id]})));if(me!==owner||fam!==relay)return;const a=msgs(k),x=a.find(y=>y.id===m.id);if(x){x.ok=true;delete x.rtq;saveMsgs(k,a)}if(view==='chat'&&chat===k)drawMsgs();backoffM=2000}catch(e){if(me!==owner||fam!==relay)return;if(e&&(e.message==='big'||e.message==='nofile')){const a=msgs(k),x=a.find(y=>y.id===m.id);if(x){x.ok=true;x.err=1;saveMsgs(k,a)}continue}try{flushErr(e)}catch(_){}fail=true;break}}if(fail)break}}
 catch(e){fail=true}finally{flushingM=false}
 if(fail){setTimeout(flushMedia,backoffM);backoffM=Math.min(backoffM*2,15000)}}
 window.__rtP=window.__rtP||{};
@@ -1747,25 +1743,29 @@ function banner(title,text,k){if(document.hidden)return;const b=$('#nbn');if(!b)
 /* ---- media over relay (voice, circles, photos, video) ---- */
 const MEDIA_MAX=50*1024*1024;
 window.__to=(p,ms,n)=>Promise.race([p,new Promise((_,rj)=>setTimeout(()=>rj(new Error(n)),ms))]);
-async function uploadMedia(to,m,rtOnly){window.__fStage='read file';const blob=(window.__bm&&window.__bm[m.mid])||await __to(idbGet(m.mid),10000,'read file timeout');if(!blob)throw new Error('nofile');if(blob.size>MEDIA_MAX)throw new Error('big');
-let body,fbk=0;const C=(window.__bodyCache=window.__bodyCache||{}),record=guardOwner(to)?await guardRecord(me,to):null;
+async function uploadMedia(to,m,rtOnly){
+ const owner=me,relay=fam,origin=users()[owner]?.ruid||'';
+ const current=()=>owner&&me===owner&&fam===relay&&!!relay&&(users()[owner]?.ruid||'')===origin;
+ const check=()=>{if(!current())throw Error('Chat session changed')};check();
+ window.__fStage='read file';const blob=(window.__bm&&window.__bm[m.mid])||await __to(idbGet(m.mid),10000,'read file timeout');check();if(!blob)throw new Error('nofile');if(blob.size>MEDIA_MAX)throw new Error('big');
+let body,fbk=0;const C=(window.__bodyCache=window.__bodyCache||{}),record=guardOwner(to)?await guardRecord(owner,to):null;check();
 const guardMedia=!!record;
 if(C[m.id]&&(C[m.id].guardRecord!==record||C[m.id].peer!==to))delete C[m.id];
 if(C[m.id])body=C[m.id].body;
 else{
   const iv=crypto.getRandomValues(new Uint8Array(12));
   const mk=await __to(record?guardCryptoKey(to,record,'attachment'):chatKey(to),15000,'chatKey timeout');
-  const algo=guardMedia?{name:'AES-GCM',iv,additionalData:guardAad('attachment',me,to,m.id)}:{name:'AES-GCM',iv};
+  check();const algo=guardMedia?{name:'AES-GCM',iv,additionalData:guardAad('attachment',me,to,m.id)}:{name:'AES-GCM',iv};
   const ct=new Uint8Array(await crypto.subtle.encrypt(algo,mk,await blob.arrayBuffer()));
-  body=new Uint8Array(12+ct.length);body.set(iv);body.set(ct,12);
+  check();body=new Uint8Array(12+ct.length);body.set(iv);body.set(ct,12);
   C[m.id]={body,fbk,guardRecord:record,peer:to};
 }
-const meta=await seal(await guardWrap({t:'media',id:m.id,from:me,to,kind:m.kind,mime:blob.type,dur:m.dur||0,ts:m.t,nick:nickOf(me),rp:record?m.rp:guardSafeReply(m.rp),fw:m.fw,fbk,guardMedia,name:m.name,prev:record?(m.prev||''):''},record));
-if(!C[m.id].rt&&window.__rtC&&body.length<=3*1024*1024){C[m.id].rt=1;try{window.__fStage='realtime';const ru=await __to(window.__rtC(fam.topic,m.id,body),30000,'rt timeout');if(ru){window.__rtOkId=m.id;try{for(const kk of chatIdx()){const arr=msgs(kk)||[];const x=arr.find(y=>y.id===m.id);if(x){x.ok=true;x.rtq=1;saveMsgs(kk,arr);if(view==='chat'&&chat===kk)drawMsgs();break}}}catch(e){}}window.__rtState=ru?'sent':('fail/'+(window.__rtWhy||'?'));if(ru&&window.__rtMsg)window.__rtMsg(fam.topic,meta,ru)}catch(e){window.__rtState='err '+String(e&&e.message||e).slice(0,30)}}
-if(rtOnly)return;
-window.__lastUpErr='';window.__fStage='upload ('+Math.round(body.length/1024)+' KB)';let url=C[m.id].url;if(!url){url=await __to(sbUpload(body,m.id),620000,'upload timeout');C[m.id].url=url}window.__fStage='post';try{for(const kk of chatIdx()){const arr=msgs(kk)||[];const ix=arr.findIndex(x=>x.id===m.id);if(ix>=0){arr[ix].url=url;saveMsgs(kk,arr);break}}}catch(e){}
-try{await __to(sbPost(fam.topic,meta+'|'+url),25000,'post timeout')}catch(pe){if(!/timeout|abort|network|fetch|failed/i.test(String(pe&&pe.message||pe)))throw pe;try{for(const kk of chatIdx()){const arr=msgs(kk)||[];const x=arr.find(y=>y.id===m.id);if(x){x.ok=true;saveMsgs(kk,arr);if(view==='chat'&&chat===kk)drawMsgs();break}}}catch(e3){}(async()=>{for(let n=0;n<6;n++){try{await sbPost(fam.topic,meta+'|'+url);return}catch(e2){await new Promise(r=>setTimeout(r,8000))}}})()}window.__fStage='';try{delete C[m.id];delete window.__bm[m.mid]}catch(e){}
-const lbl={voice:t('lblVoice'),circle:t('lblCircle'),video:t('lblVideo'),image:t('lblPhoto')}[m.kind]||'📎';
+const wrapped=await guardWrap({t:'media',id:m.id,from:me,to,kind:m.kind,mime:blob.type,dur:m.dur||0,ts:m.t,nick:nickOf(me),rp:record?m.rp:guardSafeReply(m.rp),fw:m.fw,fbk,guardMedia,name:m.name,prev:record?(m.prev||''):''},record);check();const meta=await seal(wrapped);check();
+if(!C[m.id].rt&&window.__rtC&&body.length<=3*1024*1024){C[m.id].rt=1;try{window.__fStage='realtime';const ru=await __to(window.__rtC(relay.topic,m.id,body),30000,'rt timeout');check();if(ru){window.__rtOkId=m.id;try{for(const kk of chatIdx()){const arr=msgs(kk)||[];const x=arr.find(y=>y.id===m.id);if(x){x.ok=true;x.rtq=1;saveMsgs(kk,arr);if(view==='chat'&&chat===kk)drawMsgs();break}}}catch(e){}}window.__rtState=ru?'sent':('fail/'+(window.__rtWhy||'?'));if(ru&&window.__rtMsg)window.__rtMsg(relay.topic,meta,ru)}catch(e){window.__rtState='err '+String(e&&e.message||e).slice(0,30)}}
+if(rtOnly)return;check();
+window.__lastUpErr='';window.__fStage='upload ('+Math.round(body.length/1024)+' KB)';let url=C[m.id].url;if(!url){url=await __to(sbUpload(body,m.id),620000,'upload timeout');check();C[m.id].url=url}window.__fStage='post';try{for(const kk of chatIdx()){const arr=msgs(kk)||[];const ix=arr.findIndex(x=>x.id===m.id);if(ix>=0){arr[ix].url=url;saveMsgs(kk,arr);break}}}catch(e){}
+try{await __to(sbPost(relay.topic,meta+'|'+url),25000,'post timeout')}catch(pe){check();if(!/timeout|abort|network|fetch|failed/i.test(String(pe&&pe.message||pe)))throw pe;try{for(const kk of chatIdx()){const arr=msgs(kk)||[];const x=arr.find(y=>y.id===m.id);if(x){x.ok=true;saveMsgs(kk,arr);if(view==='chat'&&chat===kk)drawMsgs();break}}}catch(e3){}(async()=>{for(let n=0;n<6&&current();n++){try{await sbPost(relay.topic,meta+'|'+url);return}catch(e2){await new Promise(r=>setTimeout(r,8000))}}})()}window.__fStage='';try{delete C[m.id];delete window.__bm[m.mid]}catch(e){}
+check();const lbl={voice:t('lblVoice'),circle:t('lblCircle'),video:t('lblVideo'),image:t('lblPhoto')}[m.kind]||'📎';
 pushRemote(to,'ArevChat · '+nickOf(me),localStorage.psPushText==='0'?t('newMsg'):lbl,4)}
 async function recvMedia(o,url,evId,old,arrival){const owner=me,k=ckey(owner,o.from),ts=arevHistoryStamp(k,o.ts,arrival);if(!arevHistoryAfter(k,ts))return;try{try{if(msgs(ckey(me,o.from)).some(x=>x.id===o.id&&x.mid))return}catch(e){}const r=await sbFileFetch(url);if(!r.ok)throw 0;const buf=new Uint8Array(await r.arrayBuffer());let pt=await guardDecryptMedia(buf,o,o.from);
 if(!pt||!pt.byteLength)throw 0;if(owner!==me||!arevHistoryAfter(k,ts))return;const mid='m'+o.id;await idbPut(mid,new Blob([pt],{type:o.mime||'application/octet-stream'}));
@@ -1774,22 +1774,28 @@ if(owner!==me)return;
 if(addMsg(k,{id:o.id,from:u,text:'',kind:o.kind,mid,dur:o.dur||0,name:o.name,guardMedia:!!o.guardMedia,mime:o.mime,url,size:pt.byteLength,prev:o.prev||'',t:ts,rp:o.rp,fw:o.fw})){if(!old)pubX({t:'dlv',from:me,to:u,ids:[o.id]},u);
 if(view==='chat'&&chat===k&&!document.hidden){drawMsgs();markRead(k)}else{if(!old){banner(nickOf(u),preview({kind:o.kind,mid:1}),k);notifyLocal(nickOf(u),preview({kind:o.kind,mid:1}),'m-'+u)}if(view==='chats')drawChatList();updateNavBadge()}}}catch(e){if(evId)delete seen[evId]}}
 /* ---- voice messages & video circles ---- */
-let rec=null;
-async function recStart(kind){if(rec||!chat||!fam)return;if(!canMessage(peerOf(chat))){toast(t('restricted'));return}let st,pipe=null;
-try{if(kind==='circle'){pipe=await circleStart($('#recPrev'));st=pipe.out}else st=await navigator.mediaDevices.getUserMedia({audio:voiceAC()})}catch(e){toast(t('noMedia'));return}
+let rec=null,recPending=false;
+async function recStart(kind){
+ if(rec||recPending||!fam)return;
+ const d=mediaTarget();if(!mediaAllowed(d,true)){mediaCancelled(d);return}
+ let st,pipe=null;recPending=true;
+ try{if(kind==='circle'){pipe=await circleStart(null);st=pipe.out}else st=await navigator.mediaDevices.getUserMedia({audio:voiceAC()})}
+ catch(e){if(mediaAllowed(d,true))toast(t('noMedia'));return}
+ finally{recPending=false}
+ if(!mediaAllowed(d,true)){st.getTracks().forEach(x=>x.stop());if(pipe)pipe.stop();return}
 const mimes=kind==='circle'?['video/webm;codecs=vp8,opus','video/webm;codecs=vp9,opus','video/webm','video/mp4']:['audio/webm;codecs=opus','audio/webm','audio/mp4','audio/ogg;codecs=opus'];
 const mime=(window.MediaRecorder&&mimes.find(x=>MediaRecorder.isTypeSupported(x)))||'';let mr;
 try{mr=new MediaRecorder(st,Object.assign(mime?{mimeType:mime}:{},kind==='circle'?{videoBitsPerSecond:4500000,audioBitsPerSecond:96000}:{audioBitsPerSecond:32000}))}catch(e){st.getTracks().forEach(x=>x.stop());if(pipe)pipe.stop();toast(t('noMedia'));return}
-const r=rec={kind,st,mr,pipe,chunks:[],t0:Date.now(),send:false,k:chat};
+const r=rec={kind,st,mr,pipe,chunks:[],t0:Date.now(),send:false,target:d};
 mr.ondataavailable=e=>{if(e.data&&e.data.size)r.chunks.push(e.data)};
 mr.onstop=()=>{rec=null;try{window.__recStopViz&&window.__recStopViz()}catch(e){}clearInterval(r.iv);st.getTracks().forEach(x=>x.stop());if(pipe)pipe.stop();$('#recF').style.display='none';$('#rec').style.display='none';$('#recPrev').srcObject=null;if(!r.send)return;
 const dur=Math.round((Date.now()-r.t0)/1000);if(dur<1){toast(t('recShort'));return}
-sendRec(r.k,kind,new Blob(r.chunks,{type:mr.mimeType||mime||(kind==='circle'?'video/webm':'audio/webm')}),dur)};
+sendRec(r.target,kind,new Blob(r.chunks,{type:mr.mimeType||mime||(kind==='circle'?'video/webm':'audio/webm')}),dur)};
 $('#rec').style.display='flex';$('#rec').classList.toggle('voice',kind!=='circle');try{window.__recViz&&window.__recViz(st,kind)}catch(e){}$('#recPrev').style.display=kind==='circle'?'block':'none';$('#recT').textContent='0:00';
 $('#recF').style.display=kind==='circle'?'':'none';if(kind==='circle'&&pipe)pipe.attach($('#recPrev'));
 mr.start(500);r.iv=setInterval(()=>{const x=Math.round((Date.now()-r.t0)/1000);$('#recT').textContent=fmtDur(x);if(x>=(kind==='circle'?40:300))recStop(true)},300)}
 function recStop(send){if(!rec)return;rec.send=!!send;try{rec.mr.stop()}catch(e){}}
-async function sendRec(k,kind,blob,dur){if(!blob||!blob.size)return;if(blob.size>MEDIA_MAX){toast(t('tooBig'));return}const id=uid(),mid='m'+id;await idbPut(mid,blob);addMsg(k,{id,from:me,text:'',kind,mid,dur,prev:'',t:Date.now(),ok:false});if(view==='chat'&&chat===k)drawMsgs();flushRelay();if(kind==='circle')fillPrev(k,id,blob)}
+async function sendRec(d,kind,blob,dur){return mediaCommit(d,blob,{kind,dur,prev:''})}
 
 const TH=[['bg','cBg'],['card','cCard'],['text','cText'],['a','cA'],['a2','cA2']];
 function themeSheet(){const c=customTheme();openSheet(`<div class="bar" style="justify-content:space-between"><b>${t('editTheme')}</b><button class="ibtn" data-act="close">${ic('close')}</button></div>
@@ -2197,10 +2203,10 @@ const draw=()=>{if(!alive)return;const w=vid.videoWidth,h=vid.videoHeight;if(w&&
 const out=new MediaStream([...cv.captureStream(30).getVideoTracks(),...mic.getAudioTracks()]);
 const show=()=>{if(prevEl){prevEl.srcObject=new MediaStream(out.getVideoTracks());prevEl.classList.remove('mir');try{const p=prevEl.play();if(p&&p.catch)p.catch(()=>{})}catch(e){}}};show();
 return {out,getTrack(){return cam&&cam.getVideoTracks()[0]},getFacing(){return facing},attach(el){prevEl=el;show()},async flip(){const nf=facing==='user'?'environment':'user';cam.getTracks().forEach(x=>x.stop());let nc=null;try{nc=await camGetExact(nf,true)}catch(e){try{nc=await camGet(nf,true)}catch(e2){}}if(nc){facing=nf}else{try{nc=await camGet(facing,true)}catch(e3){}toast('Could not switch the camera');if(!nc)return}cam=nc;vid.srcObject=nc;try{await vid.play()}catch(e){}show();try{window.gfFlipHook&&window.gfFlipHook()}catch(e){}},stop(){alive=false;try{cam.getTracks().forEach(x=>x.stop());mic.getTracks().forEach(x=>x.stop())}catch(e){}vid.remove()}}}
-let schedTab=null,schedAtt={},schedRec=null,schedChunks=[],schedStream=null,schedPipe=null,schedTick=null,schedT0=0,schedCamOn=false,schedFacing='environment';
+let schedTarget=null,schedSaving=false,schedTab=null,schedAtt={},schedRec=null,schedChunks=[],schedStream=null,schedPipe=null,schedTick=null,schedT0=0,schedCamOn=false,schedFacing='environment';
 const schedCur=()=>schedTab?schedAtt[schedTab]:null;
 function schedLiveStop(){try{if(schedRec&&schedRec.state!=='inactive'){schedRec.onstop=null;schedRec.stop()}}catch(e){}schedRec=null;if(schedPipe){try{schedPipe.stop()}catch(e){}schedPipe=null}if(schedStream){schedStream.getTracks().forEach(x=>x.stop());schedStream=null}clearInterval(schedTick);schedCamOn=false}
-function schedCleanup(){schedLiveStop();Object.keys(schedAtt).forEach(k=>{try{URL.revokeObjectURL(schedAtt[k].url)}catch(e){}});schedAtt={};schedTab=null}
+function schedCleanup(){schedTarget=null;schedLiveStop();Object.keys(schedAtt).forEach(k=>{try{URL.revokeObjectURL(schedAtt[k].url)}catch(e){}});schedAtt={};schedTab=null}
 function toLocalInput(ts){const d=new Date(ts);return d.getFullYear()+'-'+pad2(d.getMonth()+1)+'-'+pad2(d.getDate())+'T'+pad2(d.getHours())+':'+pad2(d.getMinutes())}
 function schedHuman(ts){const d=new Date(ts),n=new Date();const day=d.toDateString()===n.toDateString()?X('today'):(d.toDateString()===new Date(n.getTime()+864e5).toDateString()?X('tomorrow'):new Intl.DateTimeFormat(lang).format(d));return day+', '+pad2(d.getHours())+':'+pad2(d.getMinutes())}
 function fmtCd(ms){const rel=unit=>new Intl.NumberFormat(lang,{style:'unit',unit,unitDisplay:'short'});if(ms<=0){try{return new Intl.RelativeTimeFormat(lang,{numeric:'auto'}).format(0,'second')}catch(e){return 'now'}}const s=Math.ceil(ms/1000),d=Math.floor(s/86400),h=Math.floor(s%86400/3600),m=Math.floor(s%3600/60),x=s%60;try{if(d)return rel('day').format(d)+' '+rel('hour').format(h)+' '+rel('minute').format(m);if(h)return rel('hour').format(h)+' '+rel('minute').format(m)+' '+rel('second').format(x);if(m)return rel('minute').format(m)+' '+rel('second').format(x);return rel('second').format(x)}catch(e){if(d)return d+'d '+h+'h '+m+'m';if(h)return h+'h '+pad2(m)+'m '+pad2(x)+'s';if(m)return m+'m '+pad2(x)+'s';return x+'s'}}
@@ -2209,8 +2215,8 @@ function schedWhenUpd(){try{schedPickLabel()}catch(e){}const w=$('#schedWhen'),h
 function schedQuick(v){const n=new Date();let d;if(v==='h1')d=new Date(Date.now()+36e5);else if(v==='eve'){d=new Date();d.setHours(20,0,0,0);if(d<=n)d=new Date(d.getTime()+864e5)}else{d=new Date(Date.now()+864e5);d.setHours(9,0,0,0)}const w=$('#schedWhen');if(w)w.value=toLocalInput(d.getTime());schedWhenUpd()}
 const SCH_TABS=[['voice','🎤','Voice'],['photo','📷','Photo'],['video','🎬','Video'],['circle','⭕','Circle']];
 function drawSchedChips(){const c=$('#schedChips');if(!c)return;c.innerHTML=SCH_TABS.map(([k,i,n])=>`<button class="tab ${schedTab===k?'on':''}" data-act="schedTab" data-v="${k}">${i}<span>${n}${schedAtt[k]?' ✓':''}</span></button>`).join('')}
-function scheduleSheetFull(){if(!chat)return;schedCleanup();const def=Date.now()+36e5;
-openSheet(`<div class="bar" style="justify-content:space-between"><b>${t('schedT')} · ${esc(nickOf(peerOf(chat)))}</b><button class="ibtn" data-act="close">${ic('close')}</button></div>
+function scheduleSheetFull(){const d=mediaTarget(chat,false);if(!mediaAllowed(d,true)){mediaCancelled(d);return}schedCleanup();schedTarget=d;const def=Date.now()+36e5;
+openSheet(`<div class="bar" style="justify-content:space-between"><b>${t('schedT')} · ${esc(nickOf(d.peer))}</b><button class="ibtn" data-act="close">${ic('close')}</button></div>
 <textarea id="schedText" placeholder="${X("Message text")}" style="min-height:70px"></textarea>
 <div class="sub">${X("You can add several attachments at once: everything will be sent at the chosen time.")}</div>
 <div class="tabs" id="schedChips"></div>
@@ -2238,35 +2244,24 @@ const f=$('#schedFile');if(f)f.onchange=()=>{const x=f.files[0];if(!x)return;if(
 async function schedOpenStream(){if(schedStream){schedStream.getTracks().forEach(x=>x.stop());schedStream=null}const aud=schedTab==='video'?voiceAC():false;let s;try{s=await camGetExact(schedFacing,false,aud)}catch(e){s=await camGet(schedFacing,false,aud)}if(schedFacing==='user'){try{s=mirrorStream(s)}catch(e){}}schedStream=s;const el=$('#schedPrev');if(el){el.srcObject=s;el.play().catch(()=>{})}}
 async function schedCamOpen(){schedLiveStop();schedCamOn=true;drawSchedBody();try{if(schedTab==='circle'){schedPipe=await circleStart($('#schedPrev'))}else{schedFacing='environment';await schedOpenStream()}}catch(e){schedCamOn=false;drawSchedBody();toast(t('noMedia'))}}
 async function schedFlip(){if(schedPipe){await schedPipe.flip();return}if(schedRec){toast('You can switch cameras before recording starts');return}const old=schedFacing;schedFacing=old==='user'?'environment':'user';try{await schedOpenStream()}catch(e){schedFacing=old;toast('Could not switch the camera');try{await schedOpenStream()}catch(x){}}}
-function schedShot(){const tb=schedTab;
-if(tb==='photo'){const v=$('#schedPrev');if(!v||!v.videoWidth)return;const c=document.createElement('canvas');c.width=v.videoWidth;c.height=v.videoHeight;c.getContext('2d').drawImage(v,0,0);c.toBlob(bl=>{if(!bl)return;if(schedStream){schedStream.getTracks().forEach(x=>x.stop());schedStream=null}schedCamOn=false;if(schedAtt.photo)try{URL.revokeObjectURL(schedAtt.photo.url)}catch(e){}schedAtt.photo={file:bl,url:URL.createObjectURL(bl)};drawSchedChips();drawSchedBody()},'image/jpeg',.95);return}
+function schedShot(){const tb=schedTab,d=schedTarget;if(!mediaAllowed(d,true))return;
+if(tb==='photo'){const v=$('#schedPrev');if(!v||!v.videoWidth)return;const c=document.createElement('canvas');c.width=v.videoWidth;c.height=v.videoHeight;c.getContext('2d').drawImage(v,0,0);c.toBlob(bl=>{if(!bl||schedTarget!==d||!mediaAllowed(d,true))return;if(schedStream){schedStream.getTracks().forEach(x=>x.stop());schedStream=null}schedCamOn=false;if(schedAtt.photo)try{URL.revokeObjectURL(schedAtt.photo.url)}catch(e){}schedAtt.photo={file:bl,url:URL.createObjectURL(bl)};drawSchedChips();drawSchedBody()},'image/jpeg',.95);return}
 if(schedRec){schedRecStop();return}schedRecStart()}
-async function schedRecStart(){const tb=schedTab,isV=tb!=='voice';let src=null;
-if(!isV){try{schedStream=await navigator.mediaDevices.getUserMedia({audio:voiceAC()})}catch(e){schedStream=null;const s=$('#schedRecState');if(s)s.textContent='No access to the microphone';return}src=schedStream}else src=schedPipe?schedPipe.out:schedStream;
+async function schedRecStart(){const tb=schedTab,isV=tb!=='voice',d=schedTarget;if(!mediaAllowed(d,true))return;let src=null;
+if(!isV){try{src=await navigator.mediaDevices.getUserMedia({audio:voiceAC()});if(schedTarget!==d||schedTab!==tb||!mediaAllowed(d,true)||schedRec){src.getTracks().forEach(x=>x.stop());return}schedStream=src}catch(e){schedStream=null;const s=$('#schedRecState');if(s)s.textContent='No access to the microphone';return}src=schedStream}else src=schedPipe?schedPipe.out:schedStream;
 if(!src)return;
 const mimes=isV?['video/webm;codecs=vp8,opus','video/webm;codecs=vp9,opus','video/webm','video/mp4']:['audio/webm;codecs=opus','audio/webm','audio/mp4','audio/ogg;codecs=opus'];
 const mime=(window.MediaRecorder&&mimes.find(x=>MediaRecorder.isTypeSupported(x)))||'';let mr;
 try{mr=new MediaRecorder(src,Object.assign(mime?{mimeType:mime}:{},isV?{videoBitsPerSecond:tb==='circle'?4500000:6500000,audioBitsPerSecond:96000}:{audioBitsPerSecond:32000}))}catch(e){toast(t('noMedia'));return}
-schedRec=mr;schedChunks=[];
-mr.ondataavailable=e=>{if(e.data&&e.data.size)schedChunks.push(e.data)};
-mr.onstop=()=>{clearInterval(schedTick);const type=mr.mimeType||mime||(isV?'video/webm':'audio/webm');const blob=new Blob(schedChunks,{type});if(schedPipe){schedPipe.stop();schedPipe=null}if(schedStream){schedStream.getTracks().forEach(x=>x.stop());schedStream=null}schedRec=null;schedCamOn=false;if(blob.size<500){toast(t('recShort'))}else{if(schedAtt[tb])try{URL.revokeObjectURL(schedAtt[tb].url)}catch(e){}schedAtt[tb]={file:blob,url:URL.createObjectURL(blob)}}drawSchedChips();drawSchedBody()};
+schedRec=mr;const chunks=[];schedChunks=chunks;
+mr.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data)};
+mr.onstop=()=>{clearInterval(schedTick);const type=mr.mimeType||mime||(isV?'video/webm':'audio/webm');if(schedRec!==mr)return;const blob=new Blob(chunks,{type});if(schedPipe){schedPipe.stop();schedPipe=null}if(schedStream){schedStream.getTracks().forEach(x=>x.stop());schedStream=null}schedRec=null;schedCamOn=false;if(schedTarget!==d||!mediaAllowed(d,true))return;if(blob.size<500){toast(t('recShort'))}else{if(schedAtt[tb])try{URL.revokeObjectURL(schedAtt[tb].url)}catch(e){}schedAtt[tb]={file:blob,url:URL.createObjectURL(blob)}}drawSchedChips();drawSchedBody()};
 mr.start(500);schedT0=Date.now();clearInterval(schedTick);const lim=tb==='circle'?60000:300000;schedTick=setInterval(()=>{const s=$('#schedRecState');if(s)s.textContent=schedTimeTxt();if(Date.now()-schedT0>lim)schedRecStop()},250);
 drawSchedBody()}
 function schedRecStop(){if(schedRec&&schedRec.state!=='inactive')schedRec.stop()}
 function updateSchedGo(){}
-function saveSched(){const er=$('#schedErr');try{if(schedRec){er.textContent='Stop the recording first';return}
-const v=$('#schedWhen').value,when=new Date(v).getTime();if(!when||when<=Date.now()){er.textContent='Choose a future date and time';return}
-let text=(($('#schedText')||{}).value||'').trim();if(!hasContent(text))text='';
-const atts=['voice','circle','photo','video','file'].filter(k=>schedAtt[k]).map(k=>[k,schedAtt[k].file]);
-if(!text&&!atts.length){er.textContent='Enter text or add an attachment';return}
-const list=schedList(),puts=[];let n=0;const k0=chat;
-if(text)list.push({id:uid(),chat:k0,text,kind:'text',mid:'',when:when+(n++),created:Date.now()});
-atts.forEach(([k,f])=>{const id=uid();list.push({id,chat:k0,text:'',kind:k,mid:'m'+id,name:(f&&f.name)||'',when:when+(n++),created:Date.now()});puts.push(idbPut('m'+id,f))});
-saveSchedList(list);
-const done=()=>{closeSheet();toast(t('schedDone'));checkSched();if(view==='chat')drawMsgs()};
-Promise.all(puts).then(done).catch(e=>{console.error(e);done()})}catch(e){if(er)er.textContent='Error: '+(e&&e.message?e.message:e)}}
 function checkSched(){if(!me)return;const a=schedList();if(!a.length)return;let ch=false;const now=Date.now();
-a.filter(s=>s.when<=now&&!s.sent).sort((x,y)=>x.when-y.when).forEach(s=>{s.sent=true;ch=true;try{const k=s.chat,pe=peerOf(k);if(!canMessage(pe)){toast(t('restricted'));return}const m={id:s.id,from:me,to:pe,text:s.text||'',t:Date.now(),ok:false,sch:1};if(s.kind&&s.kind!=='text'){m.kind=s.kind==='photo'?'image':s.kind;m.mid=s.mid;if(s.kind==='file')m.name=s.name||'file'}addMsg(k,m);if(view==='chat'&&chat===k)drawMsgs()}catch(e){console.error(e)}});
+a.filter(s=>s.when<=now&&!s.sent).sort((x,y)=>x.when-y.when).forEach(s=>{s.sent=true;ch=true;try{const k=s.chat,pe=peerOf(k);if(s.target&&!mediaAllowed(s.target)){if(s.mid)void mediaDiscard(s.mid);mediaCancelled(s.target);return}if(!canMessage(pe)){toast(t('restricted'));return}const m={id:s.id,from:me,to:pe,text:s.text||'',t:Date.now(),ok:false,sch:1};if(s.kind&&s.kind!=='text'){m.kind=s.kind==='photo'?'image':s.kind;m.mid=s.mid;if(s.kind==='file')m.name=s.name||'file'}addMsg(k,m);if(view==='chat'&&chat===k)drawMsgs()}catch(e){console.error(e)}});
 if(ch){saveSchedList(a.filter(x=>!x.sent));if(view==='chats')drawChatList();flushRelay()}}
 setInterval(checkSched,3000);
 const SK={voice:['🎤','Voice message'],photo:['📷','Photo'],video:['🎬','Video'],circle:['⭕','Circle'],file:['📁','File'],text:['✏️','']};
@@ -2323,10 +2318,18 @@ function setReply(id){const b=$('#rpBar');if(!id){replyTo=null;if(b)b.style.disp
 function gotoMsg(id){const el=document.querySelector('#ml .bubble[data-id="'+String(id).replace(/"/g,'')+'"]');if(!el){toast('Message deleted');return}el.scrollIntoView({block:'center',behavior:'smooth'});el.classList.remove('flash');void el.offsetWidth;el.classList.add('flash')}
 setInterval(()=>{const b=$('#rpBar');if(b&&b.style.display!=='none'&&view!=='chat'){replyTo=null;b.style.display='none'}},500);
 function delMine(id){const {a,m}=findMsg(id);if(!m)return;saveMsgs(chat,a.filter(x=>x.id!==id));closeSheet();drawMsgs();toast('Deleted for you')}
-function fwdSheet(id){const {m}=findMsg(id);if(!m)return;if(m.sys||m.from===SYSU||peerOf(chat)===SYSU){toast('ArevChat messages cannot be forwarded');return}window.__fwd=m;const L=chatIdx().filter(k=>k.split('::').includes(me)&&msgs(k).length&&!sysC(k));const selfK=ckey(me,me);if(!L.includes(selfK))L.unshift(selfK);
+function fwdSheet(id){const {m}=findMsg(id);if(!m)return;if(m.sys||m.from===SYSU||peerOf(chat)===SYSU){toast('ArevChat messages cannot be forwarded');return}window.__fwd=m;window.__fwdSource=mediaTarget(chat,false);const L=chatIdx().filter(k=>k.split('::').includes(me)&&msgs(k).length&&!sysC(k));const selfK=ckey(me,me);if(!L.includes(selfK))L.unshift(selfK);
 openSheet(`<div class="bar" style="justify-content:space-between"><b>Forward to…</b><button class="ibtn" data-act="close">${ic('close')}</button></div><div class="grp">${L.length?L.map(k=>{const p=peerOf(k);return `<div class="r2" data-act="fwdDo" data-v="${esc(k)}">${p===me?favAv(40):av(p,40)}<div class="grow"><b>${p===me?t('favT'):esc(nickOf(p))}${p===me?'':vb(p)}</b><small>${p===me?t('favSub'):'@'+esc(p)}</small></div></div>`}).join(''):'<div class="sub" style="text-align:center">No chats</div>'}</div>`)}
-async function fwdDo(k){const m=window.__fwd;if(!m||m.kind==='call'||m.sys||m.from===SYSU)return;const pe=peerOf(k);if(pe===SYSU||sysC(k)){toast('Messages cannot be forwarded to the ArevChat bot');return}if(pe!==me&&!canMessage(pe)){toast(t('restricted'));return}const id=uid();const o={id,from:me,to:pe,text:m.text||'',t:Date.now(),ok:pe===me,fw:nickOf(m.from)};
-if(m.mid){const b=await idbGet(m.mid);if(!b){toast('File not found');return}const nm='m'+id;await idbPut(nm,b);o.kind=m.kind;o.mid=nm;o.dur=m.dur||0;if(m.name)o.name=m.name}
+async function fwdDo(k){const m=window.__fwd,d=mediaTarget(k,false);if(!m||m.kind==='call'||m.sys||m.from===SYSU||!mediaAllowed(window.__fwdSource,true)||!mediaAllowed(d))return;const pe=d.peer;if(pe===SYSU||sysC(k)){toast('Messages cannot be forwarded to the ArevChat bot');return}if(pe!==me&&!canMessage(pe)){toast(t('restricted'));return}const id=uid();const o={id,from:me,to:pe,text:m.text||'',t:Date.now(),ok:pe===me,fw:nickOf(m.from)};
+if(m.mid){
+ const source=window.__fwdSource;
+ let b;try{b=await idbGet(m.mid)}catch(e){mediaStoreError(d);return}
+ if(!mediaAllowed(source)||!mediaAllowed(d)){mediaCancelled(d);return}
+ if(!b){toast('File not found');return}
+ const nm='m'+id;try{await idbPut(nm,b)}catch(e){mediaStoreError(d);return}
+ if(!mediaAllowed(source)||!mediaAllowed(d)){void mediaDiscard(nm);mediaCancelled(d);return}
+ o.kind=m.kind;o.mid=nm;o.dur=m.dur||0;if(m.name)o.name=m.name
+ }
 addMsg(k,o);closeSheet();toast('Forwarded');if(view==='chat'&&chat===k)drawMsgs();flushRelay()}
 (function(){let sx=0,sy=0,el=null,dx=0,act=false;
 document.addEventListener('touchstart',e=>{if(view!=='chat'){el=null;return}const b=e.target.closest&&e.target.closest('#ml .bubble[data-id]');if(!b||e.target.closest('.vwave,.arev-mention')){el=null;return}const p=e.touches[0];sx=p.clientX;sy=p.clientY;el=b;dx=0;act=false},{passive:true});
@@ -2736,36 +2739,37 @@ document.addEventListener('input',e=>{const i=e.target;if(i&&i.dataset&&i.datase
 function privacySheet(){openSheet(`<div class="bar" style="justify-content:space-between"><b>${X('Privacy')}</b><button class="ibtn" data-act="close">${ic('close')}</button></div><div class="grp">${row('user','#34c759',X('Accounts'),accList().length+' '+X('on this device'),'accounts')}${row('phone','#00e5ff',X('Devices'),X('View and sign out'),'devices')}${row('micoff','#8e8e93',X('Blocked'),blkList().length+' '+X('people'),'blockedList')}</div><div class="grp">${codeRow()}</div>`)}
 /* chat attach + camera */
 let camOvS=null,camOvFacing='environment',camOvMode='photo',camOvRec=null,camOvChunks=[],camOvT0=0,camOvTick=null;
-function attachSheetOld(){if(!chat)return;openSheet(`<div class="bar" style="justify-content:space-between"><b>Attach</b><button class="ibtn" data-act="close">${ic('close')}</button></div><div class="agrid"><div class="atile" data-act="attCam"><span>📷</span><small>Camera</small></div><label class="atile"><span>🖼</span><small>Photo</small><input type="file" id="attP" accept="image/*" multiple style="display:none"></label><label class="atile"><span>🎬</span><small>Video</small><input type="file" id="attV" accept="video/*" multiple style="display:none"></label></div><div class="sub">Camera: take photos or videos right here and switch cameras with the 🔄 button.</div>`)}
-async function camOvStream(){if(camOvS){camOvS.getTracks().forEach(x=>x.stop());camOvS=null}const aud=camOvMode==='video'?voiceAC():false;let s;try{s=await camGetExact(camOvFacing,false,aud)}catch(e){s=await camGet(camOvFacing,false,aud)}if(camOvFacing==='user'){try{s=mirrorStream(s)}catch(e){}}camOvS=s;try{const tr=s.getVideoTracks()[0],cp=tr&&tr.getCapabilities&&tr.getCapabilities();if(cp&&cp.zoom&&cp.zoom.max>cp.zoom.min)window.zoomBar(cp.zoom.min,cp.zoom.max,cp.zoom.step||0.1,cp.zoom.min,z=>tr.applyConstraints({advanced:[{zoom:z}]}).catch(()=>{}));else window.zoomBarRm()}catch(e){}const v=$('#camV');if(v){v.srcObject=s;v.play().catch(()=>{})}}
+function attachSheetOld(){if(!chat)return;const d=mediaTarget();openSheet(`<div class="bar" style="justify-content:space-between"><b>Attach</b><button class="ibtn" data-act="close">${ic('close')}</button></div><div class="agrid"><div class="atile" data-act="attCam"><span>📷</span><small>Camera</small></div><label class="atile"><span>🖼</span><small>Photo</small><input type="file" id="attP" accept="image/*" multiple style="display:none"></label><label class="atile"><span>🎬</span><small>Video</small><input type="file" id="attV" accept="video/*" multiple style="display:none"></label></div><div class="sub">Camera: take photos or videos right here and switch cameras with the 🔄 button.</div>`);for(const i of document.querySelectorAll('#sheetBox #attP,#sheetBox #attV'))mediaPicks.set(i,d);const c=$('#sheetBox [data-act=attCam]');if(c)mediaMenus.set(c,d)}
+async function camOvStream(){const ov=$('#camOv'),d=ov?.mediaTarget;if(!mediaAllowed(d,true))return;if(camOvS){camOvS.getTracks().forEach(x=>x.stop());camOvS=null}const aud=camOvMode==='video'?voiceAC():false;let s;try{s=await camGetExact(camOvFacing,false,aud)}catch(e){s=await camGet(camOvFacing,false,aud)}if($('#camOv')!==ov||!mediaAllowed(d,true)){s.getTracks().forEach(x=>x.stop());return}if(camOvFacing==='user'){try{s=mirrorStream(s)}catch(e){}}camOvS=s;try{const tr=s.getVideoTracks()[0],cp=tr&&tr.getCapabilities&&tr.getCapabilities();if(cp&&cp.zoom&&cp.zoom.max>cp.zoom.min)window.zoomBar(cp.zoom.min,cp.zoom.max,cp.zoom.step||0.1,cp.zoom.min,z=>tr.applyConstraints({advanced:[{zoom:z}]}).catch(()=>{}));else window.zoomBarRm()}catch(e){}const v=$('#camV');if(v){v.srcObject=s;v.play().catch(()=>{})}}
 function camOvClose(){try{if(camOvRec&&camOvRec.state!=='inactive'){camOvRec.onstop=null;camOvRec.stop()}}catch(e){}camOvRec=null;clearInterval(camOvTick);if(camOvS){camOvS.getTracks().forEach(x=>x.stop());camOvS=null}const d=$('#camOv');if(d)d.remove();window.zoomBarRm&&window.zoomBarRm()}
-async function camOvOpen(){closeSheet();camOvClose();camOvFacing='environment';camOvMode='photo';const d=document.createElement('div');d.id='camOv';d.innerHTML=`<video id="camV" playsinline muted autoplay></video><button class="ibtn cox" data-act="camClose">✕</button><div class="ctop" id="camT"></div><div class="cbar"><button class="ibtn" data-act="camFlip" style="font-size:22px">🔄</button><button class="cshut" data-act="camShot" id="camS"></button><div class="cmode"><button data-act="camMode" data-v="photo" class="on" id="cmP">${X("Photo")}</button><button data-act="camMode" data-v="video" id="cmV">${X("Video")}</button></div></div>`;document.body.appendChild(d);try{await camOvStream()}catch(e){camOvClose();toast(t('noMedia'))}}
+async function camOvOpen(target=mediaTarget()){if(!mediaAllowed(target,true)){mediaCancelled(target);return}closeSheet();camOvClose();camOvFacing='environment';camOvMode='photo';const d=document.createElement('div');d.id='camOv';d.mediaTarget=target;d.innerHTML=`<video id="camV" playsinline muted autoplay></video><button class="ibtn cox" data-act="camClose">✕</button><div class="ctop" id="camT"></div><div class="cbar"><button class="ibtn" data-act="camFlip" style="font-size:22px">🔄</button><button class="cshut" data-act="camShot" id="camS"></button><div class="cmode"><button data-act="camMode" data-v="photo" class="on" id="cmP">${X("Photo")}</button><button data-act="camMode" data-v="video" id="cmV">${X("Video")}</button></div></div>`;document.body.appendChild(d);try{await camOvStream()}catch(e){if($('#camOv')===d){camOvClose();if(mediaAllowed(target,true))toast(t('noMedia'))}}}
 async function camOvFlip(){if(camOvRec){toast('You can switch cameras before recording starts');return}const old=camOvFacing;camOvFacing=old==='user'?'environment':'user';try{await camOvStream()}catch(e){camOvFacing=old;toast('Could not switch the camera');try{await camOvStream()}catch(x){}}}
 async function camOvModeSet(m){if(camOvRec)return;camOvMode=m;$('#cmP').classList.toggle('on',m==='photo');$('#cmV').classList.toggle('on',m==='video');try{await camOvStream()}catch(e){toast(t('noMedia'))}}
 let camOvStillBusy=false;
 async function camOvShot(){
- const v=$('#camV');
+ const ov=$('#camOv'),target=ov?.mediaTarget,v=$('#camV');
+ if(!mediaAllowed(target,true)){camOvClose();mediaCancelled(target);return}
  if(camOvMode==='photo'){
   if(!v||!v.videoWidth||camOvStillBusy)return;
-  const stream=camOvS,k=chat;camOvStillBusy=true;
+  const stream=camOvS;camOvStillBusy=true;
   try{
    let bl=null;const tr=stream?.getVideoTracks()[0];
    if(camOvFacing==='environment'&&tr&&window.ImageCapture)try{bl=await new ImageCapture(tr).takePhoto()}catch(e){}
-   if(camOvS!==stream||chat!==k)return;
+   if($('#camOv')!==ov||camOvS!==stream||!mediaAllowed(target,true))return;
    if(!bl?.size){const c=document.createElement('canvas');c.width=v.videoWidth;c.height=v.videoHeight;c.getContext('2d').drawImage(v,0,0);bl=await new Promise(r=>c.toBlob(r,'image/jpeg',.98))}
-   if(!bl?.size||camOvS!==stream||chat!==k)return;
+   if(!bl?.size||$('#camOv')!==ov||camOvS!==stream||!mediaAllowed(target,true))return;
    const type=bl.type||'image/jpeg',f=new File([bl],type==='image/png'?'photo.png':'photo.jpg',{type});
-   camOvClose();await sendFile(f);
+   camOvClose();await sendFile(f,target);
   }catch(e){toast(t('noMedia'))}finally{camOvStillBusy=false}
   return
  }
 if(camOvRec){camOvRec.stop();return}
 const mimes=['video/webm;codecs=vp8,opus','video/webm;codecs=vp9,opus','video/webm','video/mp4'];const mime=(window.MediaRecorder&&mimes.find(x=>MediaRecorder.isTypeSupported(x)))||'';let mr;
 try{mr=new MediaRecorder(camOvS,Object.assign(mime?{mimeType:mime}:{},{videoBitsPerSecond:8000000,audioBitsPerSecond:96000}))}catch(e){toast(t('noMedia'));return}
-camOvRec=mr;camOvChunks=[];let total=0;mr.ondataavailable=e=>{if(e.data&&e.data.size){camOvChunks.push(e.data);total+=e.data.size;if(total>=MEDIA_MAX-3*1024*1024&&mr.state==='recording')mr.stop()}};
-mr.onstop=()=>{const type=mr.mimeType||mime||'video/webm';const f=new File(camOvChunks,'video.'+(type.includes('mp4')?'mp4':'webm'),{type});camOvClose();if(f.size>500)sendFile(f)};
+camOvRec=mr;const chunks=[];camOvChunks=chunks;let total=0;mr.ondataavailable=e=>{if(e.data&&e.data.size){chunks.push(e.data);total+=e.data.size;if(total>=MEDIA_MAX-3*1024*1024&&mr.state==='recording')mr.stop()}};
+mr.onstop=()=>{const type=mr.mimeType||mime||'video/webm';if($('#camOv')!==ov||camOvRec!==mr)return;const f=new File(chunks,'video.'+(type.includes('mp4')?'mp4':'webm'),{type});camOvClose();if(f.size>500)void sendFile(f,target)};
 mr.start(500);camOvT0=Date.now();$('#camS').classList.add('rec');camOvTick=setInterval(()=>{const s=Math.floor((Date.now()-camOvT0)/1000),el=$('#camT');if(el)el.textContent='● '+Math.floor(s/60)+':'+pad2(s%60)},300)}
-document.addEventListener('change',async e=>{const i=e.target;if(i&&(i.id==='attP'||i.id==='attV')){const fs=[...i.files];closeSheet();for(const f of fs)await sendFile(f)}},true);
+document.addEventListener('change',async e=>{const i=e.target;if(i&&(i.id==='attP'||i.id==='attV')){await mediaPickerResult(i)}},true);
 /* online dot */
 function onDot(u,sz){try{if(!me||!u||u===me)return '';const s=seenText(u);if(!s)return '';const on=s.charAt(0)==='●';const d=Math.max(9,Math.round(sz*.27));return `<span class="odot" style="width:${d}px;height:${d}px;${on?'':'background:#8e8e93;box-shadow:0 0 6px #8e8e93'}"></span>`}catch(e){return ''}}
 /* accounts */
@@ -2873,7 +2877,7 @@ case 'shOpen':shOpen(v);return true;
 case 'setFont':appFont=v;localStorage.psFont=v;applyAll();themeSheet();toast('Font: '+v);return true;
 case 'privacy':privacySheet();return true;
 case 'attach':attachSheet();return true;
-case 'attCam':camOvOpen();return true;
+case 'attCam':camOvOpen(mediaMenus.get(b)||null);return true;
 case 'camClose':camOvClose();return true;
 case 'camFlip':camOvFlip();return true;
 case 'camShot':camOvShot();return true;
@@ -2959,7 +2963,8 @@ else if(a==='callA'){closeSheet();startCall(false)}else if(a==='callV'){closeShe
 else if(a==='theme'){if(v==='custom'&&!localStorage.psCustom){themeSheet();return}theme=v;localStorage.psTheme=v;applyAll();render()}else if(a==='themeEdit')themeSheet();else if(a==='themeSave')themeSave();else if(a==='themeReset'){delete localStorage.psCustom;themeSheet()}else if(a==='turnSet')turnSheet();else if(a==='turnSave')turnSave()
 else if(a==='lang'){lang=v;localStorage.psLang2=v;applyAll();render()}});
 document.addEventListener('input',e=>{if(e.target.id==='schedWhen'||e.target.id==='schedText')updateSchedGo()});
-document.addEventListener('change',async e=>{if(e.target.id==='attIn'){const f=e.target.files[0];e.target.value='';sendFile(f);return}if(e.target.id==='addDevFile'&&e.target.files[0]){try{const o=JSON.parse(await e.target.files[0].text());Object.keys(o).filter(k=>k.startsWith('ps')).forEach(k=>localStorage[k]=o[k]);toast('Account restored. Signing in…');setTimeout(()=>location.reload(),800)}catch(x){uiAlert(t('badFile'))}return}
+document.addEventListener('click',e=>{if(e.target.id==='attIn')mediaPicks.set(e.target,mediaTarget())},true);
+document.addEventListener('change',async e=>{if(e.target.id==='attIn'){await mediaPickerResult(e.target);return}if(e.target.id==='addDevFile'&&e.target.files[0]){try{const o=JSON.parse(await e.target.files[0].text());Object.keys(o).filter(k=>k.startsWith('ps')).forEach(k=>localStorage[k]=o[k]);toast('Account restored. Signing in…');setTimeout(()=>location.reload(),800)}catch(x){uiAlert(t('badFile'))}return}
 if(e.target.id==='impF'&&e.target.files[0]){try{const o=JSON.parse(await e.target.files[0].text());Object.keys(o).filter(k=>k.startsWith('ps')&&k!=='psMe').forEach(k=>localStorage[k]=o[k]);location.reload()}catch(x){uiAlert(t('badFile'))}return}if(e.target.id==='avIn'&&e.target.files[0]){pendAv=await resizeImg(e.target.files[0],256);$('#avPrev').innerHTML=`<div class="av" style="width:96px;height:96px;background-image:url(${pendAv});background-size:cover;background-position:center"></div>`}});
 if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();
 
@@ -3241,6 +3246,7 @@ function attachSheet(){
   '<div class="pi" data-act="popAtt" data-v="photo"><span>🖼️</span>'+X('Photo')+'</div>'+
   '<div class="pi" data-act="popAtt" data-v="video"><span>🎬</span>'+X('Video')+'</div>'+
   '<div class="pi" data-act="popAtt" data-v="file"><span>📁</span>'+X('Files')+'</div>','',false);
+ mediaMenus.set(p,mediaTarget());
  const r=a.getBoundingClientRect();
  popClamp(p,r.left,r.top-p.offsetHeight-10);
 }
@@ -3389,10 +3395,10 @@ document.addEventListener('click',function(e){
  const it=t0.closest('[data-act="popSched"],[data-act="popAtt"],#pop [data-act]');if(!it)return;
  const a=it.dataset.act,v=it.dataset.v;
  if(a==='popAtt'){
-  e.stopPropagation();e.preventDefault();closePop();popInputs();
-  if(v==='cam'){camOvOpen();return}
+  e.stopPropagation();e.preventDefault();const d=mediaMenus.get(it.closest('#pop'));closePop();popInputs();
+  if(v==='cam'){void camOvOpen(d||null);return}
   const inp=document.getElementById(v==='photo'?'attP':v==='video'?'attV':'attF');
-  if(inp){inp.value='';inp.click()}
+  mediaPicker(inp,d)
   return;
  }
  if(a==='popSched'){
@@ -3400,7 +3406,7 @@ document.addEventListener('click',function(e){
   const open=!!document.getElementById('schedBody');
   if(v==='file'){
    if(!open)schedOpenKind('file');
-   const inp=document.getElementById('schF');if(inp){inp.value='';inp.click()}
+   const inp=document.getElementById('schF');if(inp&&mediaAllowed(schedTarget,true)){const i=inp.cloneNode();inp.replaceWith(i);mediaPicks.set(i,schedTarget);i.click()}
    return;
   }
   schedOpenKind(v);
@@ -3411,15 +3417,12 @@ document.addEventListener('click',function(e){
 document.addEventListener('change',async function(e){
  const i=e.target;if(!i||!i.id)return;
  if(i.id==='attF'){
-  const fs=[...i.files];closeSheet();
-  for(const f of fs)await sendFile(f);
-  setTimeout(()=>{try{i.value=''}catch(x){}},500);
- }else if(i.id==='attP'||i.id==='attV'){
-  setTimeout(()=>{try{i.value=''}catch(x){}},500);
+  await mediaPickerResult(i);
  }else if(i.id==='schF'){
+  const schedulePick=mediaPicks.get(i);mediaPicks.delete(i);
   const f=i.files&&i.files[0];if(!f)return;
   const k=/^video\//.test(f.type||'')?'video':(/^image\//.test(f.type||'')?'photo':'file');
-  if(!document.getElementById('schedBody'))scheduleSheetFull();
+  if(!document.getElementById('schedBody')||schedulePick!==schedTarget||!mediaAllowed(schedulePick,true))return;
   schedTabSet(k);
   try{if(schedAtt[k])URL.revokeObjectURL(schedAtt[k].url)}catch(x){}
   schedAtt[k]={file:f,url:URL.createObjectURL(f)};
@@ -3872,7 +3875,7 @@ function flBtns(){document.querySelectorAll('[data-gf="flashCam"],[data-gf="flas
 async function flCam(){const h=document.getElementById('camOv');if(!h)return;await flSet(camOvS&&camOvS.getVideoTracks()[0],camOvFacing,h)}
 async function flRec(){const h=document.getElementById('rec');if(!h||!rec||!rec.pipe)return;await flSet(rec.pipe.getTrack&&rec.pipe.getTrack(),rec.pipe.getFacing&&rec.pipe.getFacing(),h)}
 window.gfFlipHook=()=>{if(FL.on)setTimeout(flRec,300)};
-const _co=camOvOpen;camOvOpen=async function(){FL.on=false;await _co();try{const bar=document.querySelector('#camOv .cbar');if(bar&&!bar.querySelector('[data-gf="flashCam"]'))bar.insertAdjacentHTML('afterbegin',`<button class="ibtn gfFb" data-gf="flashCam" style="font-size:22px" title="${L('Flash')}">⚡</button>`)}catch(e){}};
+const _co=camOvOpen;camOvOpen=async function(...args){FL.on=false;await _co(...args);try{const bar=document.querySelector('#camOv .cbar');if(bar&&!bar.querySelector('[data-gf="flashCam"]'))bar.insertAdjacentHTML('afterbegin',`<button class="ibtn gfFb" data-gf="flashCam" style="font-size:22px" title="${L('Flash')}">⚡</button>`)}catch(e){}};
 const _cc=camOvClose;camOvClose=function(){try{FL.on=false;const t=camOvS&&camOvS.getVideoTracks()[0];if(t&&t.applyConstraints)t.applyConstraints({advanced:[{torch:false}]}).catch(()=>{})}catch(e){}return _cc()};
 const _cf=camOvFlip;camOvFlip=async function(){const r=await _cf.apply(this,arguments);if(FL.on)setTimeout(flCam,300);return r};
 const _ms=camOvStream;camOvStream=async function(){const r=await _ms.apply(this,arguments);if(FL.on)setTimeout(flCam,200);return r};
