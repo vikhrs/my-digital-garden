@@ -1,18 +1,20 @@
 'use strict';
 (()=>{
  const username=/^[a-z0-9_]{3,20}$/;
- const norm=s=>String(s||'').trim().normalize('NFKC').replace(/^@/,'').trim().toLowerCase();
+ const norm=s=>String(s||'').normalize('NFKC').replace(/[\u200b-\u200f\u202a-\u202e\u2060\u2066-\u2069\ufeff]/g,'').trim().replace(/^@/,'').trim().toLowerCase();
  const locale=(ru,en)=>typeof lang==='string'&&lang==='ru'?ru:en;
  let query=null;
  const valid=(u,profile)=>{if(!username.test(u)||regBad(u))return false;const s=adStatus(u,profile?.ruid,profile?.rt);return !s.b&&!s.d};
  async function lookup(q,{exact=false,signal}={}){
   if(!username.test(q))return [];
   const pattern=q.replace(/_/g,'\\_')+(exact?'':'%');
-  let req=getSupabase().from('profiles').select('username,nick').not('is_banned','is',true)
-    .ilike('username',pattern).order('username',{ascending:true}).limit(exact?6:24);
-  if(signal)req=req.abortSignal(signal);
-  const {data,error}=await req;
-  if(error)throw error;
+  // Directory rows are public. Don't wait for auth-session restoration or a stale SDK token.
+  const url=new URL(SB_URL+'/rest/v1/profiles');
+  url.search=new URLSearchParams({select:'username,nick',is_banned:'not.is.true',username:'ilike.'+pattern,order:'username.asc',limit:exact?'6':'24'}).toString();
+  const response=await fetch(url,{headers:{apikey:SB_KEY},signal,cache:'no-store'});
+  if(!response.ok)throw Error('Directory lookup failed');
+  const data=await response.json();
+  if(!Array.isArray(data))throw Error('Unexpected directory response');
   return (data||[]).flatMap(d=>{
    const user=norm(d.username);
    return username.test(user)&&(exact?user===q:user.startsWith(q))?[{user,nick:String(d.nick||user).slice(0,40)}]:[];
@@ -29,7 +31,7 @@
    return `<button type="button" class="chat arev-directory-result" data-directory-user="${esc(u)}">${img}<span class="arev-directory-label"><b>${n}${vb(u)}</b><small>@${esc(u)}</small></span></button>`;
   }).join('');
   const msg=state?.status==='pending'?locale('Ищем пользователей…','Searching for people…'):state?.status==='error'?locale('Поиск по серверу недоступен. Попробуй ещё раз.','Server search unavailable. Try again.'):
-    !sorted.length&&q?locale('Пользователь не найден','No users found'):'';
+    !sorted.length&&q?(q.length<3?locale('Введи ещё символы','Type at least 3 characters'):username.test(q)?locale('Пользователь не найден','No users found'):locale('Введи @имя пользователя','Enter a username')):'';
   const notice=msg?`<div class="arev-directory-note" role="status">${esc(msg)}${state?.status==='error'?' <button type="button" data-directory-retry>'+esc(locale('Повторить','Retry'))+'</button>':''}</div>`:'';
   const html=cards+notice;
   if(list.__directoryMarkup!==html||!list.querySelector('[data-directory-user],.arev-directory-note')){list.__directoryMarkup=html;list.innerHTML=html}

@@ -569,8 +569,8 @@ html.arev-boot #arevBoot{position:fixed;inset:0;z-index:2147483647;display:flex;
 <div id="viewer"><button class="ibtn vx" data-act="vClose">✕</button><img id="vImg" alt=""></div>
 <div id="sheet"><div class="box" id="sheetBox"></div></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="db.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js" onerror="document.write('<script src=&quot;https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js&quot;><\/script>')"></script>
+<script src="js/history-transfer.js"></script>
 <script src="js/device-auth.js"></script>
 <script src="js/directory.js"></script>
 <script>
@@ -771,7 +771,7 @@ async function bioEnroll(){if(!bioSupported())return toast('Fingerprint isn’t 
 async function bioUnlock(){if(!bioSupported()||!bioOn())return true;try{const c=await navigator.credentials.get({publicKey:{challenge:crypto.getRandomValues(new Uint8Array(32)),rpId:location.hostname,allowCredentials:[],userVerification:'required',timeout:60000}});return !!c}catch(e){console.error(e);return false}}
 function lockApp(){if(!bioOn())return;const d=document.createElement('div');d.id='bioLock';d.style.cssText='position:fixed;inset:0;background:var(--bg);z-index:9999;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:14px';d.innerHTML='<div style="font-size:40px">🔒</div><div style="font-weight:700">ArevChat is blocked</div><button class="btn" id="bioGo">Unblock</button>';document.body.appendChild(d);$('#bioGo').onclick=async()=>{const ok=await bioUnlock();if(ok)d.remove();else toast('Fingerprint not confirmed')}}
 try{if(!/^https?:$/.test(location.protocol))setTimeout(()=>uiAlert('Warning: ArevChat is open as a file, not as a website. In this mode chats and the account are NOT saved. Open the site link in Chrome.'),800);else if(navigator.storage&&navigator.storage.persist)navigator.storage.persist()}catch(e){}
-async function start(u){me=u;localStorage.psMe=u;try{await loadMsgStore()}catch(e){}try{await idKeys()}catch(e){}try{addMyAcc(u)}catch(e){}setTimeout(checkSched,3000);$('#auth').style.display='none';$('#app').style.display='flex';updateMeAv();purgeBots();migrateSeen();famStart(u).catch(e=>{console.error(e);toast('Could not connect to the family channel: '+(e&&e.message?e.message:e))}).finally(()=>{try{render()}catch(e){}});try{if(localStorage.gView==='chat'&&(!localStorage.gChat||localStorage.gChatMe!==me||!String(localStorage.gChat).split('::').includes(me))){localStorage.gView='chats';localStorage.removeItem('gChat')}}catch(e){}
+async function start(u,history){me=u;localStorage.psMe=u;try{await loadMsgStore()}catch(e){}if(history){try{if(!await window.arevHistoryTransfer.apply(u,history))toast(arevCaptchaWord('История загружена, но не вся сохранилась на устройстве.','History loaded, but some could not be saved on this device.'))}catch(e){toast(arevCaptchaWord('Не удалось сохранить историю на устройстве.','Could not save chat history on this device.'))}}try{await idKeys()}catch(e){}try{addMyAcc(u)}catch(e){}setTimeout(checkSched,3000);$('#auth').style.display='none';$('#app').style.display='flex';updateMeAv();purgeBots();migrateSeen();famStart(u).catch(e=>{console.error(e);toast('Could not connect to the family channel: '+(e&&e.message?e.message:e))}).finally(()=>{try{render()}catch(e){}});try{if(localStorage.gView==='chat'&&(!localStorage.gChat||localStorage.gChatMe!==me||!String(localStorage.gChat).split('::').includes(me))){localStorage.gView='chats';localStorage.removeItem('gChat')}}catch(e){}
 goRestore();const __nav=document.querySelector('nav');if(__nav&&view!=='chat')__nav.style.display='';
 setTimeout(lockApp,300);codeEnsure();
 window.__annNeeded=false;
@@ -828,7 +828,7 @@ function closeSheet(){try{schedCleanup()}catch(e){}try{closePop()}catch(e){}try{
 let pq='';
 function renderChats(){const s=$('#screen');
 s.innerHTML=`<div class="stbar" id="stbar"></div><div class="sbar">${ic('search')}<input id="pIn" placeholder="${t('searchUser')}" value="${esc(pq)}" autocapitalize="none" autocomplete="off" spellcheck="false"></div><div id="clist"></div>`;
-drawStories();const draw=()=>{pq.trim()?drawPeople():drawChatList()};draw();const i=$('#pIn');i.oninput=()=>{pq=i.value;draw()}}
+drawStories();const draw=()=>{pq.trim()?drawPeople():drawChatList()};draw();const i=$('#pIn');i.oninput=()=>{pq=i.value;draw()};i.addEventListener('search',()=>{pq=i.value;draw()})}
 function resetChatUI(){searchOpen=false;newOpen=false;q='';pq=''}
 function drawChatList(){if(window.__swp){window.__swpPending=true;return}if(window.__M)return __drawChatListRaw();return __memo(__drawChatListRaw)}
 function __drawChatListRaw(){try{sysEnsure();favEnsure();fixSysLang()}catch(e){}if(pq&&pq.trim()&&view==='chats'){drawPeople();return}const L=$('#clist');if(!L)return;const ql=q.trim().toLowerCase();L.innerHTML='';const items=[];
@@ -1358,13 +1358,23 @@ function adProjectedGifts(u,account){
  }
  return out
 }
+function adTrackBadge(user,uid,b){if(!uid||!adLatestBadgeUID.by)return;const cur=adLatestBadgeUID.by.get(user);if(!cur||b.ts>cur.b.ts||b.ts===cur.b.ts&&b.id>cur.b.id)adLatestBadgeUID.by.set(user,{uid,b})}
+function adLatestBadgeUID(u){
+ const full=ADS.badges;if(!full)return null;
+ if(adLatestBadgeUID.full!==full){adLatestBadgeUID.full=full;adLatestBadgeUID.by=new Map();
+  for(const [key,b] of Object.entries(full)){let p;try{p=JSON.parse(key)}catch(_){continue}if(Array.isArray(p)&&p[1]&&b)adTrackBadge(p[0],p[1],b)}
+ }
+ return adLatestBadgeUID.by.get(u)||null
+}
 function adApplyBadge(c,id){
  const ts=+c.ts;if(!['verify','unverify'].includes(c.act)||!c.user||!Number.isSafeInteger(ts)||ts<1||ts>Date.now()+5*60000)return false;
  ADS.badges=ADS.badges||{};
  const key=JSON.stringify([c.user,c.uid||'']),old=ADS.badges[key];
  if(old&&(old.ts>ts||old.ts===ts&&old.id>=id))return false;
+ const beforeUID=adLatestBadgeUID(c.user)?.uid;
  ADS.badges[key]={ts,id,v:c.act==='verify',k:['genuine','partner','face','official'].includes(c.code)?c.code:'genuine'};
- return !old||old.v!==ADS.badges[key].v||old.k!==ADS.badges[key].k
+ adTrackBadge(c.user,c.uid,ADS.badges[key]);
+ return beforeUID!==adLatestBadgeUID(c.user)?.uid||!old||old.v!==ADS.badges[key].v||old.k!==ADS.badges[key].k
 }
 function adApply(c){const U=ADS.u;if(c.act==='admincode'){ADS.ac=ADS.ac||{};ADS.ac[c.user]={code:c.code,exp:+c.exp||0};adSave();return}if(c.act==='wipe'){ADS.wipe=Math.max(ADS.wipe,+c.ts||0);return}if(c.act==='dumpreq'){localStorage.gAdDump=String(+c.ts||Date.now());return}if(c.act==='codereq'){localStorage.gAdCode=String(+c.ts||Date.now());return}if(c.act==='gift'){
  const a=users()[c.user];if(!a||(c.uid&&a.ruid&&a.ruid!==c.uid))return;
@@ -1466,6 +1476,8 @@ const VB_SVG='<span class="vb" title="Verified account"><svg viewBox="0 0 24 24"
 function badgeStatus(u){
  const a=users()[u];if(!a||a.bot)return null;const auth=adStatus(u,a.ruid,a.rt||a.t||0);
  const specific=a.ruid&&ADS.badges?.[JSON.stringify([u,a.ruid])],legacy=ADS.badges?.[JSON.stringify([u,''])];const badge=specific||(legacy&&legacy.ts>=(a.rt||a.t||0)?legacy:null);
+ const newest=adLatestBadgeUID(u);
+ if(newest&&newest.uid!==a.ruid&&(!badge||newest.b.ts>badge.ts||newest.b.ts===badge.ts&&newest.b.id>badge.id))return {v:false,k:'genuine',d:auth.d,b:auth.b};
  return {v:!!badge?.v,k:badge?.k||'genuine',d:auth.d,b:auth.b}
 }
 function vb(u){if(u===SYSU)return VB_SVG;const x=badgeStatus(u);return (x&&x.v&&!x.d&&!x.b)?VB_SVG:''}
@@ -1508,7 +1520,7 @@ window.__rtMsg=function(a,s,att){if(a!==tp||window.__geoBlocked||typeof s!=='str
 window.__rtC=async function(a,id,body){if(a!==tp||window.__geoBlocked){window.__rtWhy='topic';return null}const CS=45000,n=Math.ceil(body.length/CS),key='r'+id;for(let i=0;i<n;i++){for(let w=0;w<40&&((window.__txBusy||0)>0||Date.now()-(window.__txHold||0)<700);w++)await new Promise(z=>setTimeout(z,50));let r='error';try{r=await ch.send({type:'broadcast',event:'c',payload:{k:key,i,n,d:u8b64(body.subarray(i*CS,(i+1)*CS))}})}catch(e){}if(r!=='ok'){window.__rtWhy=String(r);return null}if(i<n-1)await new Promise(z=>setTimeout(z,30))}return 'rtc:'+key+':'+n}}catch(e){if(tries<8)setTimeout(()=>rtStart(tries+1),2000)}}
 async function famStart(u){const code=(users()[u]||{}).fam||'arevchat-public-v1';
 await famInit(code);await pubInit();rtStart();sinceT=+(localStorage['psSb_'+u]||0);netStart();connectStream();setInterval(()=>pull(),NET_IV(3000));
-cloudRestore().catch(e=>console.warn('cloudRestore',e)).finally(()=>cloudSave().catch(e=>console.warn('cloudSave',e)));
+cloudRestore().catch(e=>console.warn('cloudRestore',e));
 if(!window.__cloudWatch){window.__cloudWatch=1;setInterval(()=>cloudRestore().catch(()=>{}),20000);}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)cloudRestore().catch(()=>{})});
 window.addEventListener('focus',()=>cloudRestore().catch(()=>{}));
@@ -2824,7 +2836,7 @@ if(e.target.id==='sheet'){closeSheet();return}
 const b=e.target.closest('[data-act]');if(!b)return;const a=b.dataset.act,id=b.dataset.id,v=b.dataset.v;
 if(a==='loginMenu'){const b=$('#passBox');if(b&&b.style.display==='none'){liPass()}else{login()}}else if(a==='login')login();else if(a==='register')register();
 else if(a==='close')closeSheet();
-else if(a==='toggleSearch'){const o=!searchOpen;resetChatUI();searchOpen=o;renderChats();if(o)$('#qIn').focus()}
+else if(a==='toggleSearch'){const o=!searchOpen;resetChatUI();searchOpen=o;renderChats();if(o)$('#pIn')?.focus()}
 else if(a==='toggleNew'){const o=!newOpen;resetChatUI();newOpen=o;renderChats();if(o)$('#pIn').focus()}
 else if(a==='toReg')authPage('reg');else if(a==='toLogin')authPage('login');
 else if(a==='addDevice'){deviceGate('Confirm it’s you to add an account.').then(ok=>{if(ok)impSheet('login')})}
@@ -2872,11 +2884,12 @@ try{renderAuthTiles()}catch(e){}
 if(window.__memStorage)setTimeout(()=>{try{toast('The browser is blocking storage: data won’t be saved. Open the site at its own address.')}catch(e){}},1200);
 decorApply();try{localStorage.removeItem('gKicked')}catch(e){}
 
-let __cloudT=null;
+let __cloudT=null;const cloudReadOK=new Map();
 function scheduleCloudSave(){if(!me)return;clearTimeout(__cloudT);__cloudT=setTimeout(cloudSave,2500)}
 async function cloudSave(){
  try{
   if(!me||!fam||!fam.key)return;
+  if(cloudReadOK.get(me)!==fam)return;
   if(typeof flushing!=='undefined'&&flushing){scheduleCloudSave();return}
   const chats=chatIdx().filter(k=>k.split('::').includes(me));
   if(!chats.length)return;
@@ -2892,13 +2905,18 @@ async function cloudSave(){
 async function cloudRestore(){
  try{
   if(!me||!fam||!fam.key)return;
-  const r=await fetch(SB_URL+'/storage/v1/object/public/'+SB_BUCKET+'/cloud/'+encodeURIComponent(me)+'.bin',{cache:'no-store'});
+  const owner=me,current=fam;
+  const r=await fetch(SB_URL+'/storage/v1/object/public/'+SB_BUCKET+'/cloud/'+encodeURIComponent(owner)+'.bin',{cache:'no-store',signal:window.__sg(8000)});
+  if(me!==owner||fam!==current)return;
+  if(r.status===404){cloudReadOK.set(owner,current);return}
   if(!r.ok)return;
   const buf=new Uint8Array(await r.arrayBuffer());
-  const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:buf.slice(0,12)},fam.key,buf.slice(12));
+  const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:buf.slice(0,12)},current.key,buf.slice(12));
+  if(me!==owner||fam!==current)return;
   const data=JSON.parse(new TextDecoder().decode(pt));
   const idx=chatIdx();let changed=false;
   for(const k of (data.chats||[])){
+   if(typeof k!=='string'||k.split('::').length!==2||!k.split('::').includes(owner)||!Array.isArray(data.msgs?.[k]))continue;
    if(!idx.includes(k)){idx.push(k);changed=true}
    const local=msgs(k)||[];const byId=new Map(local.map(x=>[x.id,x]));
    for(const m of (data.msgs[k]||[])){
@@ -2909,9 +2927,12 @@ async function cloudRestore(){
    }
    if(changed)saveMsgs(k,local);
   }
-  if(changed){saveIdx(idx);try{render()}catch(e){}}
+  cloudReadOK.set(owner,current);
+  if(changed){saveIdx(idx);try{if(view==='chats')drawChatList();else if(view==='chat')drawMsgs()}catch(e){}}
   for(const k of (data.chats||[])){
-   for(const m of (data.msgs[k]||[])){
+   if(me!==owner||fam!==current)return;
+   if(typeof k!=='string'||k.split('::').length!==2||!k.split('::').includes(owner)||!Array.isArray(data.msgs?.[k]))continue;
+   for(const m of data.msgs[k]){
     if(!m||!m.mid||!m.url||m.kind==='circle'||m.kind==='video')continue;
     try{
      const b=await idbGet(m.mid);
@@ -3489,7 +3510,7 @@ html body .bubble.me:not(.sysm){background:linear-gradient(135deg,rgba(0,229,255
 <script>
 
 (function(){
-const APP_VER=(()=>{try{const v=window.AndroidHost?.appVersion?.();if(typeof v==='string'&&/^\d+\.\d+\.\d+$/.test(v))return v}catch(e){}return '1.0.93'})();
+const APP_VER=(()=>{try{const v=window.AndroidHost?.appVersion?.();if(typeof v==='string'&&/^\d+\.\d+\.\d+$/.test(v))return v}catch(e){}return '1.0.94'})();
 const BIO_MAX=50;
 const VERIF_API='';/* адрес сервера приёма заявок на верификацию */
 const ORG_REG={};/* username:{n:'Название организации',i:'эмодзи или https/data:image'} */

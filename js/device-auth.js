@@ -14,9 +14,10 @@ async function codeFetch(c,row){return row?codeDec(c,row.msg):null}
 async function codeLast(c,topic){const [ev]=await sbGet(topic||await codeTopic(c),0,true,1,6500);return ev?codeDec(c,ev.message):null}
 async function codeWrite(c,record,topic){const iv=crypto.getRandomValues(new Uint8Array(12)),ct=await crypto.subtle.encrypt({name:'AES-GCM',iv},await codeKey(c),new TextEncoder().encode(JSON.stringify(record)));
  await hedgedPost(JSON.stringify({action:'post',rows:[{topic:topic||await codeTopic(c),msg:b64u(iv)+'.'+b64u(ct)}]}),9500,[0])}
-async function codePush(strict){
+async function codePush(strict,history){
  const owner=me,a=users()[owner],c=a?.lc;if(codeNewBusy||!owner||!c||!codeLeft(a))return false;
  let run=codeFlights.get(c);
+ if(run&&history){await run.catch(()=>{});return codePush(strict,history)}
  if(!run){
   run=(async()=>{
    const topic=await codeTopic(c),last=await codeLast(c,topic);
@@ -24,11 +25,12 @@ async function codePush(strict){
    if(last?.rev)return false;
    if(!still())return false;
    const rec={u:owner,n:a.nick||owner,f:a.fam||'',b:String(a.bio||'').slice(0,200),t:a.lcT,r:a.ruid||'',rt:a.rt||0};
-   if(last?.u&&!['u','n','f','b','t','r','rt'].some(k=>last[k]!==rec[k]))return true;
    if(last&&(last.u!==owner||last.t!==a.lcT))return false;
+   if(history||last?.history)rec.history=history||last.history;
+   if(last?.u&&!['u','n','f','b','t','r','rt'].some(k=>last[k]!==rec[k])&&last.history?.topic===rec.history?.topic)return true;
    await codeWrite(c,rec,topic);
    const confirmed=await codeLast(c,topic);
-   return still()&&confirmed?.u===owner&&confirmed.t===a.lcT&&!confirmed.rev;
+   return still()&&confirmed?.u===owner&&confirmed.t===a.lcT&&!confirmed.rev&&confirmed.history?.topic===rec.history?.topic;
   })();
   codeFlights.set(c,run);void run.finally(()=>{if(codeFlights.get(c)===run)codeFlights.delete(c)}).catch(()=>{});
  }
@@ -53,7 +55,8 @@ async function codeSheet(){
  const current=()=>box.isConnected&&me===owner&&users()[owner]?.lc===c;
  state.textContent=codeWord('Проверяем, что код доступен на сервере…','Checking that the code is available…');
  try{
-  const ok=await codePush(true);if(!current())return;
+  const history=await window.arevHistoryTransfer.pack(owner,c);if(!current())return;
+  const ok=await codePush(true,history);if(!current())return;
   if(!ok){state.textContent=codeWord('Этот код больше не доступен. Выпусти новый.','This code is no longer available. Generate a new one.');return}
   big.textContent=fmtCode(c);big.hidden=false;box.__ready=c;copy.disabled=false;
   state.textContent=codeWord('Код готов. Действует до ','Code is ready. Valid until ')+limit;
@@ -113,9 +116,14 @@ async function login(cArg){
   }
   if(rec.rev||!Number.isFinite(rec.t)||rec.t+CODE_TTL<=Date.now()){E.textContent=exp;return}
   if(typeof rec.u!=='string'||!/^[a-z0-9_]{3,20}$/.test(rec.u)||rec.u===SYSU){E.textContent=exp;return}
+  let history;
+  if(rec.history){
+   E.textContent=w('Загружаем переписки…','Loading your chats…');
+   try{history=await window.arevHistoryTransfer.fetch(rec.u,rec.r,rec.history)}catch(e){E.textContent=w('Не удалось загрузить переписки. Проверь интернет и попробуй войти ещё раз: код ещё не использован.','Could not load your chats. Check your connection and try again: the code has not been used.');return}
+  }
   try{await codeConsume(c,rec.u)}catch(e){E.textContent=w('Не удалось подтвердить вход. Проверь интернет и попробуй снова.','Could not redeem the code. Check your connection and try again.');return}
   const db=users(),old=db[rec.u]||{};
   db[rec.u]=Object.assign(old,{nick:rec.n,salt:'',hash:'code:'+rec.u,fam:rec.f||'',bio:rec.b||'',ruid:rec.r||old.ruid||'',rt:rec.rt||old.rt||0,lc:'',lcT:0,t:Date.now()});
-  saveUsers(db);E.textContent='';localStorage.gLoginPend='1';await start(rec.u);
+  saveUsers(db);E.textContent='';localStorage.gLoginPend='1';await start(rec.u,history);
  }catch(e){E.textContent=e?.message||w('Не удалось войти.','Sign-in failed.')}finally{arevAuthBusy=false}
 }
