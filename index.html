@@ -526,6 +526,20 @@ html.arev-boot #arevBoot{position:fixed;inset:0;z-index:2147483647;display:flex;
 </style>
 </head>
 <body>
+<style>
+#accTiles[hidden]{display:none}
+#accTiles{margin:4px 0 16px}
+#accTilesTitle{font-size:14px;font-weight:750;margin:0 0 8px}
+.auth-saved-list{max-height:min(34dvh,270px);overflow:auto;overscroll-behavior:contain;display:grid;gap:8px}
+.auth-saved-item{display:flex;align-items:center;text-align:start;gap:12px;width:100%;border:1px solid var(--line,rgba(170,170,180,.32));background:var(--card);color:var(--text);border-radius:14px;padding:8px 11px;font:inherit;cursor:pointer}
+.auth-saved-item .auth-saved-names{flex:1;min-width:0;display:grid;gap:3px}
+.auth-saved-item strong,.auth-saved-item small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.auth-saved-item small{opacity:.68}
+.auth-saved-item .auth-saved-arrow{opacity:.7;padding:0 4px}
+.auth-saved-item:focus-visible{outline:2px solid currentColor;outline-offset:-3px}
+#regToSaved{margin-top:8px}
+#regToSaved[hidden]{display:none}
+</style>
 <div id="arevBoot"><img src="assets/icons/arevchat-icon.jpg" alt="" width="62" height="62"><strong>ArevChat</strong><span id="arevBootStatus" role="status"></span><button type="button" id="arevBootRetry" hidden></button></div>
 <svg width="0" height="0" style="position:absolute"><defs>
 <linearGradient id="g1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#00e5ff"/><stop offset="1" stop-color="#8b5cf6"/></linearGradient></defs></svg>
@@ -533,7 +547,7 @@ html.arev-boot #arevBoot{position:fixed;inset:0;z-index:2147483647;display:flex;
 <div id="auth">
 <div class="card" id="pageLogin">
   <div class="logo">ArevChat</div><div class="sub" data-t="tagline"></div>
-  <div id="accTiles"></div>
+  <section id="accTiles" aria-labelledby="accTilesTitle" hidden></section>
   <div id="passBox" style="display:none"><input id="lCode" placeholder="Login code (XXXX-XXXX-XXXX)" autocapitalize="characters" autocomplete="off" spellcheck="false"><div class="sub">Get the code in <b>Settings → Privacy → Login code</b> on the device where you are already logged in.</div></div>
   <button class="btn" data-act="loginMenu">Log in</button>
   <button class="btn ghost" data-act="toReg" data-t="register"></button>
@@ -547,6 +561,7 @@ html.arev-boot #arevBoot{position:fixed;inset:0;z-index:2147483647;display:flex;
   <div class="sub">After registration you will get a random login code (Privacy → Login code). It is one-time and refreshes automatically after login or after 20 minutes.</div>
   <div id="rConsent"></div>
   <div class="err" id="rErr"></div>
+  <button type="button" class="btn ghost" id="regToSaved" data-act="toLogin" hidden></button>
   <button type="button" class="btn" data-act="register" data-t="register" disabled></button>
   <button class="btn ghost" data-act="toLogin" data-t="login"></button>
 </div>
@@ -761,15 +776,37 @@ async function serverRegister(n,u,p,fc,proof,consent){
 }
 async function register(){const n=$('#rNick').value.trim(),u=$('#rUser').value.trim().toLowerCase(),p=genCode(),fc='',E=k=>$('#rErr').textContent=t(k);
 if(!n||!u||!p)return E('e1r');if(!/^[a-z0-9_]{3,20}$/.test(u))return E('e5');if(u===SYSU)return E('e3');
-if(users()[u]&&!users()[u].peer){$('#rErr').textContent=arevCaptchaWord('На этом устройстве уже есть данные этого аккаунта. Для новой регистрации открой чистый профиль приложения.','This device still has data for that account. Use a fresh app profile to register again.');return}
+if(users()[u]&&!users()[u].peer){
+ const saved=accList().includes(u);
+ $('#rErr').textContent=saved?arevCaptchaWord('Этот аккаунт уже сохранён на устройстве. Открой список и выбери @'+u+'; код не нужен.','This account is already saved on this device. Choose @'+u+' from the list; no code is needed.'):
+ arevCaptchaWord('На устройстве остались данные этого аккаунта, но сохранённого входа нет. Чтобы войти, нужен код с устройства, где аккаунт ещё открыт. Для новой регистрации выбери другое имя.','This device still has data for that account, but no saved sign-in. Use a code from a device where you are still signed in, or choose another name to register.');
+ renderAuthTiles();return
+}
 const getConsent=()=>window.arevSignupConsent?.read();if(!getConsent()){$('#rErr').textContent=arevConsentMessage();return}if(arevAuthBusy)return;arevAuthBusy=true;let canonical;try{const proof=await arevCaptchaSolve('register');if(!proof)return;const consent=getConsent();if(!consent||$('#pageReg').classList.contains('hidden'))return;canonical=await serverRegister(n,u,p,fc,proof,consent)}catch(e){const em=String(e&&e.message||e);if((e&&['USERNAME_TAKEN','username_taken'].includes(e.code))||/already registered|already been registered|already exists|duplicate key|unique constraint/i.test(em)){$('#rErr').textContent=t('usernameTaken');return}$('#rErr').textContent=em.slice(0,180);return}finally{arevAuthBusy=false}
 try{await adSync()}catch(e){}
 if(ADS.u[u]&&ADS.u[u].b)return E('e3');
 const db=users();
 const salt=Math.random().toString(36).slice(2);db[u]={nick:n,salt,hash:await hashPw(p,salt),fam:fc,lc:genCode(),lcT:Date.now(),t:Date.now(),ruid:newUid(),rt:Date.now(),publicId:canonical.id,publicName:u};saveUsers(db);start(u)}
 async function serverLogin(u,p){try{const r=await fetch('/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({user:u,password:p})});if(!r.ok)return null;return await r.json()}catch(e){return null}}
-function renderAuthTiles(){const b=$('#accTiles');if(b)b.innerHTML=''}
-function authPage(m){window.arevSignupConsent?.reset();$('#pageLogin').classList.toggle('hidden',m!=='login');$('#pageReg').classList.toggle('hidden',m!=='reg');$('#lErr').textContent='';$('#rErr').textContent=''}
+function renderAuthTiles(){
+ const section=$('#accTiles');if(!section)return;
+ const list=accList(),db=users(),W=arevCaptchaWord;
+ section.hidden=!list.length;
+ const reg=$('#regToSaved');if(reg){reg.hidden=!list.length;reg.textContent=W('К сохранённым аккаунтам','Back to saved accounts')}
+ const code=$('#pageLogin [data-act="loginMenu"]');
+ if(code)code.textContent=list.length?W('Войти по коду','Sign in with a code'):t('login');
+ const markup=list.length?`<h2 id="accTilesTitle">${esc(W('Аккаунты на этом устройстве','Accounts on this device'))}</h2><div class="auth-saved-list">${list.map(u=>`<button class="auth-saved-item" type="button" data-saved-login="${esc(u)}"><span class="av" aria-hidden="true" style="width:38px;height:38px;font-size:16px">${esc((Array.from(String(db[u]?.nick||u))[0]||'?').toUpperCase())}</span><span class="auth-saved-names"><strong>${esc(db[u]?.nick||u)}</strong><small>@${esc(u)}</small></span><span class="auth-saved-arrow" aria-hidden="true">›</span></button>`).join('')}</div>`:'';
+ if(section.__savedMarkup===markup)return;
+ section.__savedMarkup=markup;section.innerHTML=markup;
+}
+$('#accTiles').addEventListener('click',event=>{
+ const button=event.target.closest('button[data-saved-login]');
+ if(!button||me||regGate)return;
+ const u=button.dataset.savedLogin;
+ if(!accList().includes(u)){renderAuthTiles();return}
+ accPick(u);
+});
+function authPage(m){window.arevSignupConsent?.reset();$('#pageLogin').classList.toggle('hidden',m!=='login');$('#pageReg').classList.toggle('hidden',m!=='reg');$('#lErr').textContent='';$('#rErr').textContent='';renderAuthTiles()}
 function seedBots(){return;const db=users();if(db.__botsSeeded||Object.values(db).filter(x=>x.bot).length>=100)return;
 const M=['Alexander','Dmitry','Maxim','Ivan','Artyom','Mikhail','Nikita','Egor','Kirill','Andrey','Ilya','Roman','Sergey','Vladimir','Pavel'];
 const F=['Anastasia','Maria','Darya','Anna','Ekaterina','Victoria','Polina','Alisa','Sofia','Elizaveta','Ksenia','Valeria','Yulia','Olga','Tatiana'];
@@ -786,7 +823,7 @@ async function bioUnlock(){if(!bioSupported()||!bioOn())return true;try{const c=
 function lockApp(){if(!bioOn())return;const d=document.createElement('div');d.id='bioLock';d.style.cssText='position:fixed;inset:0;background:var(--bg);z-index:9999;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:14px';d.innerHTML='<div style="font-size:40px">🔒</div><div style="font-weight:700">ArevChat is blocked</div><button class="btn" id="bioGo">Unblock</button>';document.body.appendChild(d);$('#bioGo').onclick=async()=>{const ok=await bioUnlock();if(ok)d.remove();else toast('Fingerprint not confirmed')}}
 try{if(!/^https?:$/.test(location.protocol))setTimeout(()=>uiAlert('Warning: ArevChat is open as a file, not as a website. In this mode chats and the account are NOT saved. Open the site link in Chrome.'),800);else if(navigator.storage&&navigator.storage.persist)navigator.storage.persist()}catch(e){}
 async function start(u,history){
- const starting=users()[u];if(!starting||starting.peer)return;
+ const starting=users()[u];if(!isOwnStoredAccount(u,starting)){if(me===u){me=null;localStorage.removeItem('psMe');document.documentElement.classList.remove('hasme');renderAuthTiles()}return}
  const check=await window.arevAccount.state(u,starting,{fresh:true});
  if(users()[u]?.ruid!==starting.ruid||me&&me!==u)return;
  if(check!=='ok'&&check!=='unknown'){me=u;await regGateShow(check);return}
@@ -1492,7 +1529,7 @@ function newUid(){try{if(crypto.randomUUID)return crypto.randomUUID().replace(/-
 let regBusy=false,regGate=false,adHintPending=false;
 function regWipeLocal(u){try{const db=users();delete db[u];saveUsers(db);const idx=chatIdx(),keep=[];idx.forEach(k=>{if(k.split('::').includes(u)){try{localStorage.removeItem('psM2_'+k)}catch(e){}}else keep.push(k)});saveIdx(keep);Object.keys(localStorage).forEach(k=>{if(k.endsWith('_'+u)&&/^(ps|g)/.test(k))localStorage.removeItem(k)});localStorage.gAccs=JSON.stringify(myAccs().filter(x=>x!==u))}catch(e){}}
 function wipeSweep(){return;try{if(!ADS.wipe)return;const db=users();Object.keys(db).forEach(u=>{const c=db[u];if(!c||c.bot||u===SYSU||u===me)return;if((c.rt||c.t||0)<ADS.wipe)regWipeLocal(u)});try{renderAuthTiles()}catch(e){}}catch(e){}}
-setInterval(()=>{if(!me&&!document.hidden){adSync().then(()=>{regRebuild();wipeSweep()}).catch(()=>{})}},4000);
+setInterval(()=>{if(!me&&!document.hidden){adSync().then(()=>{regRebuild();wipeSweep();if(!me)renderAuthTiles()}).catch(()=>{})}},4000);
 async function regGateShow(st){if(regGate)return;regGate=true;const who=me,del=st==='deleted',blocked=st==='blocked';
  const wording=(ru,en)=>arevCaptchaWord(ru,en);
  const title=del?wording('Аккаунт удалён администратором','Account deleted by an administrator'):blocked?wording('Доступ к аккаунту заблокирован','Account access blocked'):wording('Аккаунт больше недоступен','Account unavailable');
@@ -1513,7 +1550,7 @@ async function regGateShow(st){if(regGate)return;regGate=true;const who=me,del=s
  // Prefer the most recently added available saved account. Never pick an ordinary contact
  // or any account currently known to be revoked; an outage alone isn't revocation.
  const next=await window.arevAccount.fallback(roster);
- if(next&&!me){accPick(next);return}
+ if(next&&!me&&isOwnStoredAccount(next,users()[next])){accPick(next);return}
  ok.hidden=false;ok.onclick=()=>location.reload()
 }
 async function regSync(){if(!me||regBusy||regGate)return;if(document.hidden&&Date.now()-(regSync.t||0)<120000)return;regBusy=true;regSync.t=Date.now();
@@ -2751,13 +2788,18 @@ document.addEventListener('change',async e=>{const i=e.target;if(i&&(i.id==='att
 /* online dot */
 function onDot(u,sz){try{if(!me||!u||u===me)return '';const s=seenText(u);if(!s)return '';const on=s.charAt(0)==='●';const d=Math.max(9,Math.round(sz*.27));return `<span class="odot" style="width:${d}px;height:${d}px;${on?'':'background:#8e8e93;box-shadow:0 0 6px #8e8e93'}"></span>`}catch(e){return ''}}
 /* accounts */
-const myAccs=()=>{const a=J('gAccs',[]);return Array.isArray(a)?a:[]};
+const isOwnStoredAccount=(u,a)=>typeof u==='string'&&/^[a-z0-9_]{3,20}$/.test(u)&&u!==SYSU&&!!a&&!a.peer&&!a.bot&&!a.sys&&typeof a.hash==='string'&&!!a.hash&&!/^(peer:|bot:|sys:)/.test(a.hash);
+const myAccs=()=>{const a=J('gAccs',[]);return Array.isArray(a)?[...new Set(a.filter(u=>typeof u==='string'&&/^[a-z0-9_]{3,20}$/.test(u)))]:[]};
 function addMyAcc(u){const a=myAccs();if(u&&!a.includes(u)){a.push(u);localStorage.gAccs=JSON.stringify(a)}}
 
-const accList=()=>{const db=users();let a=myAccs().filter(u=>window.arevAccount.saved(u,db[u]));if(me&&window.arevAccount.saved(me,db[me])&&!a.includes(me))a.unshift(me);return a};
+const accList=()=>{
+ const db=users(),from=localStorage.gAddFrom;
+ const known=[...new Set([...myAccs(),...(from?[from]:[]),...(me?[me]:[])])];
+ return known.filter(u=>isOwnStoredAccount(u,db[u])&&window.arevAccount.saved(u,db[u]));
+};
 const accNick=u=>(users()[u]&&users()[u].nick)||u;
 function accountsSheet(){openSheet(`<div class="bar" style="justify-content:space-between"><b>${X('My accounts')}</b><button class="ibtn" data-act="close">${ic('close')}</button></div><div class="sub">${X('You are now signed in as @')}${esc(me)}. ${X('Only accounts you signed in to on this device are listed here. Each has its own chats.')}</div><div class="grp">${accList().map(u=>`<div class="r2" data-act="accPick" data-id="${esc(u)}">${av(u,40)}<div class="grow"><b>${esc(accNick(u))}${vb(u)}</b><small>@${esc(u)}${u===me?' '+X('· you are here now'):''}</small></div>${u===me?'':`<button class="ibtn" data-act="accDel" data-id="${esc(u)}">${ic('close')}</button>`}</div>`).join('')}</div><button class="btn" data-act="accAdd">＋ ${X('Add account')}</button>`)}
-function accPick(u){if(!window.arevAccount.saved(u,users()[u])){toast(window.arevAccount.word('deleted'));return}if(u===me){closeSheet();return}try{peer&&peer.destroy()}catch(e){}try{localStorage.removeItem('gLoginPend');localStorage.removeItem('gChat');localStorage.removeItem('gChatMe');localStorage.gView='chats';localStorage.gAccSwitched='1'}catch(e){}localStorage.psMe=u;location.reload()}
+function accPick(u){const account=users()[u];if(!isOwnStoredAccount(u,account)||!window.arevAccount.saved(u,account)){toast(window.arevAccount.word('deleted'));return}if(u===me){closeSheet();return}try{peer&&peer.destroy()}catch(e){}try{localStorage.removeItem('gLoginPend');localStorage.removeItem('gChat');localStorage.removeItem('gChatMe');localStorage.gView='chats';localStorage.gAccSwitched='1';localStorage.removeItem('gAddFrom');sessionStorage.removeItem('gAddFlow')}catch(e){}localStorage.psMe=u;location.reload()}
 async function accDel(u){if(u===me||!await uiAsk('Remove @'+u+' from the list on this device? The account itself is not deleted.'))return;localStorage.gAccs=JSON.stringify(myAccs().filter(x=>x!==u));accountsSheet()}
 async function accGo(u){accPick(u)}
 /* devices */
@@ -2925,9 +2967,9 @@ document.addEventListener('input',e=>{if(e.target&&e.target.id==='cIn'){try{drfS
 document.addEventListener('keydown',e=>{if(e.key!=='Enter')return;if(e.target.id==='cIn')sendMsg();else if(e.target.id==='lCode')login();else if(e.target.id==='rUser'||e.target.id==='rNick')register();else if(e.target.id==='cmIn')document.querySelector('[data-act=addComment]').click();});
 window.addEventListener('error',e=>{try{toast('Error: '+e.message)}catch{}});
 applyAll();
-if(savedLang==='ru'&&lang!=='ru'){loadLang('ru',true).then(ok=>{if(ok||Object.keys(T.ru||{}).length>=Object.keys(T.en).length*.6){lang='ru';localStorage.psLang2='ru';applyAll();if(me&&users()[me])render()}})}
-try{if(!me&&localStorage.gAddFrom&&users()[localStorage.gAddFrom]&&!sessionStorage.getItem('gAddFlow')){me=localStorage.psMe=localStorage.gAddFrom;localStorage.removeItem('gAddFrom');document.documentElement.classList.add('hasme')}}catch(e){}if(me&&users()[me])window.arevInitialRender=start(me);else document.documentElement.classList.remove('hasme');
-try{if(!me&&localStorage.gAddFrom&&users()[localStorage.gAddFrom]){const bk=document.createElement('button');bk.id='addBack';bk.textContent='✕';bk.setAttribute('aria-label','Back');bk.style.cssText='position:fixed;left:14px;top:14px;z-index:50;width:42px;height:42px;border-radius:50%;border:1px solid var(--line);background:var(--card);color:var(--text);font-size:20px;cursor:pointer';bk.onclick=()=>{try{localStorage.psMe=localStorage.gAddFrom;localStorage.removeItem('gAddFrom');sessionStorage.setItem('gOpenPriv','1');localStorage.gView='settings';localStorage.removeItem('gChat')}catch(e){}location.reload()};document.body.appendChild(bk)}else if(me&&sessionStorage.getItem('gOpenPriv')){sessionStorage.removeItem('gOpenPriv');try{go('settings');privacySheet()}catch(e){}}}catch(e){}
+if(savedLang==='ru'&&lang!=='ru'){loadLang('ru',true).then(ok=>{if(ok||Object.keys(T.ru||{}).length>=Object.keys(T.en).length*.6){lang='ru';localStorage.psLang2='ru';applyAll();if(me&&users()[me])render();else renderAuthTiles()}})}
+try{if(!me&&localStorage.gAddFrom&&isOwnStoredAccount(localStorage.gAddFrom,users()[localStorage.gAddFrom])&&!sessionStorage.getItem('gAddFlow')){me=localStorage.psMe=localStorage.gAddFrom;localStorage.removeItem('gAddFrom');document.documentElement.classList.add('hasme')}}catch(e){}if(me&&isOwnStoredAccount(me,users()[me]))window.arevInitialRender=start(me);else{me=null;localStorage.removeItem('psMe');document.documentElement.classList.remove('hasme')}
+try{if(!me&&localStorage.gAddFrom&&accList().includes(localStorage.gAddFrom)){const bk=document.createElement('button');bk.id='addBack';bk.textContent='✕';bk.setAttribute('aria-label','Back');bk.style.cssText='position:fixed;left:14px;top:14px;z-index:50;width:42px;height:42px;border-radius:50%;border:1px solid var(--line);background:var(--card);color:var(--text);font-size:20px;cursor:pointer';bk.onclick=()=>{try{localStorage.psMe=localStorage.gAddFrom;localStorage.removeItem('gAddFrom');sessionStorage.setItem('gOpenPriv','1');localStorage.gView='settings';localStorage.removeItem('gChat')}catch(e){}location.reload()};document.body.appendChild(bk)}else if(me&&sessionStorage.getItem('gOpenPriv')){sessionStorage.removeItem('gOpenPriv');try{go('settings');privacySheet()}catch(e){}}}catch(e){}
 
 
 function deviceGate(msg){return new Promise(res=>{let done=false;const fin=v=>{if(!done){done=true;res(v)}};const fb=()=>fin(true);try{if(!window.PublicKeyCredential||!navigator.credentials||!window.isSecureContext){fb();return}const b64=u=>btoa(String.fromCharCode(...new Uint8Array(u)));const un=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));const ch=crypto.getRandomValues(new Uint8Array(32));const id=localStorage.arevchatBioId;const p=id?navigator.credentials.get({publicKey:{challenge:ch,allowCredentials:[{type:'public-key',id:un(id),transports:['internal']}],userVerification:'required',timeout:60000}}):navigator.credentials.create({publicKey:{challenge:ch,rp:{name:'ArevChat'},user:{id:crypto.getRandomValues(new Uint8Array(16)),name:'arevchat',displayName:'ArevChat'},pubKeyCredParams:[{type:'public-key',alg:-7},{type:'public-key',alg:-257}],authenticatorSelection:{authenticatorAttachment:'platform',userVerification:'required',residentKey:'discouraged'},timeout:60000}});p.then(x=>{if(x&&!id){try{localStorage.arevchatBioId=b64(x.rawId)}catch(e){}}fin(!!x)}).catch(e=>{if(e&&e.name==='NotAllowedError'&&id){fin(false)}else fb()})}catch(e){fb()}})}
