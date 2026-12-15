@@ -405,14 +405,18 @@ html body #ml .bubble.arev-file-bubble{box-sizing:border-box;width:fit-content!i
 <script src="js/altcha-3.9.0.js" defer></script>
 <style>.arev-captcha-dialog{box-sizing:border-box;width:min(420px,calc(100% - 32px));padding:20px;border:1px solid var(--line);border-radius:18px;background:var(--card);color:var(--text);margin:auto}.arev-captcha-dialog::backdrop{background:rgba(0,0,0,.68)}.arev-captcha-dialog h2{margin:0 0 8px;font-size:19px}.arev-captcha-dialog p{margin:0 0 12px}.arev-captcha-dialog altcha-widget{display:block;margin-bottom:12px;color-scheme:light}</style>
 <style id="arevGiftMotion">
-.agov.det.agSwipeShade{background-color:rgba(0,0,0,var(--agShade,.45))}
+.agov.det.agSwipeShade{background:none!important;animation:none;isolation:isolate}
+.agStableScrim{position:absolute;inset:0;background:#000;opacity:.45;pointer-events:none;transform:translateZ(0);will-change:opacity}
+.agStableScrim.fading{transition:opacity 135ms linear;opacity:0}
+.agov.agSwipeShade>.agsh{z-index:1}
+@media(prefers-reduced-motion:reduce){.agStableScrim.fading{transition:none}}
 .agsh.agGesture{animation:none;position:relative;overflow-x:hidden;overscroll-behavior:contain;padding:0;box-sizing:border-box;height:min(75vh,590px);height:min(75dvh,590px);isolation:isolate}
 .agsh.agGesture.agOwnGesture{height:min(80vh,660px);height:min(80dvh,660px)}
 .agGesture .agdet,.agGesture .agh1{touch-action:pan-y}
 .agGesture .agSwipePage{width:100%;min-width:0;min-height:100%;box-sizing:border-box;padding:14px 14px calc(18px + env(safe-area-inset-bottom))}
 .agGesture .agSwipeNeighbor{position:absolute;inset:auto 0 auto;z-index:2;background:var(--bg,#0b0b1a);pointer-events:none}
 .agGesture.agSwipeMoving,.agGesture .agSwipePage{backface-visibility:hidden}
-.agGesture.agSwipeMoving,.agGesture.agSwipeMoving .agSwipePage{will-change:transform}
+.agGesture.agSwipeDown,.agGesture.agSwipeMoving .agSwipePage{will-change:transform}
 .agGesture .giftBody,.agGesture .giftFx{animation:none}
 .agGesture .age{animation:var(--rail,none) 4.35s cubic-bezier(.36,.06,.25,1) var(--rail-delay,0s) infinite}
 .agGesture.agSwipeMoving .age,.agGesture .agSwipeNeighbor .age{animation-play-state:paused}
@@ -3510,7 +3514,7 @@ html body .bubble.me:not(.sysm){background:linear-gradient(135deg,rgba(0,229,255
 <script>
 
 (function(){
-const APP_VER=(()=>{try{const v=window.AndroidHost?.appVersion?.();if(typeof v==='string'&&/^\d+\.\d+\.\d+$/.test(v))return v}catch(e){}return '1.0.85'})();
+const APP_VER=(()=>{try{const v=window.AndroidHost?.appVersion?.();if(typeof v==='string'&&/^\d+\.\d+\.\d+$/.test(v))return v}catch(e){}return '1.0.86'})();
 const BIO_MAX=50;
 const VERIF_API='';/* адрес сервера приёма заявок на верификацию */
 const ORG_REG={};/* username:{n:'Название организации',i:'эмодзи или https/data:image'} */
@@ -4264,7 +4268,7 @@ const REG=[
  G('champ',['Шампанское','Champagne'],24,['#fff0b8','#d19a2a']),
  G('rocket',['Ракета','Rocket'],27,['#c9d6ff','#3b4cd6']),
  G('trophy',['Кубок','Trophy'],30,['#fff0a6','#e5a100'])];
-const ALL={};REG.forEach(g=>ALL[g.k]=g);window.__GALL=ALL;window.__isGift=x=>{const t=String(x).trim().replace(/\s*#\d+(\s*\/\s*\d+)?\s*$/,'');return !!t&&Object.keys(ALL).some(k=>{const g=ALL[k];return g&&g.n&&(g.n[1]===t||(/^[NL][1-9]\d*$/.test(k)&&(DES_PREV[+k.slice(1)-1]===t||DES_1083[+k.slice(1)-1]===t||DES_1084[+k.slice(1)-1]===t||DES_1085[+k.slice(1)-1]===t)))})};
+const ALL={};REG.forEach(g=>ALL[g.k]=g);window.__GALL=ALL;window.__isGift=x=>{const t=String(x).trim().replace(/\s*#\d+(\s*\/\s*\d+)?\s*$/,'');return !!t&&Object.keys(ALL).some(k=>{const g=ALL[k];return g&&g.n&&(g.n[1]===t||(/^[NL][1-9]\d*$/.test(k)&&(DES_PREV[+k.slice(1)-1]===t||DES_1083[+k.slice(1)-1]===t||DES_1084[+k.slice(1)-1]===t||DES_1085[+k.slice(1)-1]===t||DES_1086[+k.slice(1)]===t)))})};
 
 const SP=(x,y,s,d)=>`<g class="v-twk" style="animation-delay:${d}s"><path d="M${x} ${y-s}L${x+.28*s} ${y-.28*s}L${x+s} ${y}L${x+.28*s} ${y+.28*s}L${x} ${y+s}L${x-.28*s} ${y+.28*s}L${x-s} ${y}L${x-.28*s} ${y-.28*s}Z" fill="#fff"/></g>`;
 const LG=(id,a,b,c)=>`<linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${a}"/>${c?`<stop offset=".5" stop-color="${b}"/><stop offset="1" stop-color="${c}"/>`:`<stop offset="1" stop-color="${b}"/>`}</linearGradient>`;
@@ -4295,7 +4299,8 @@ const DES_PREV=["Mint Teddy","Edmonds Cap","Ruby Locket","Honey Peach","Knight H
 const DES_1083=["Garden Teddy","Edmond’s Cap","Ruby Heart","Velvet Peach","Knight’s Helm","Fallen Star","Moonstone Ring","Glass Rose","Pocket Watch","Midnight Bouquet","Magician’s Hat","Stardust Pouch","Genie’s Lamp","Golden Trophy","Lilac Mist","Love Potion","Teddy Bear","Midnight Cat","Pond Prince","Royal Signet","Sun Crown","Comet Wand","Oracle Orb","Pirate’s Treasure","Mars Express","Four-Leaf Clover","Thunderbolt","Strawberry Swirl","Paper Lantern","Retro Camera","Secret Key","Moon Gaze","Winter Globe","Sakura Branch","Captain’s Compass","Victory Cup","Ocean Shell","Phoenix Feather","Living Flame","Saturn’s Rings"];
 const DES_1084=["Mint Bear","Edmond’s Cap","Heart Pendant","Sweet Peach","Moto Helmet","Amethyst","Gold Ring","Rose in Glass","Wristwatch","Flower Bouquet","Top Hat","Coin Pouch","Magic Lamp","Film Award","Lilac Perfume","Heart Elixir","Caramel Bear","Black Kitten","Green Frog","Signet Ring","Gold Crown","Magic Wand","Crystal Sphere","Treasure Chest","Space Rocket","Lucky Clover","Lightning","Ice Cream Cone","Red Lantern","Film Camera","Golden Key","Mystic Eye","Snow Globe","Sakura Blossom","Compass","Champion’s Cup","Seashell","Golden Feather","Fire","Ringed Planet"];
 const DES_1085=["Minty Bear","Edmond’s Cap","Heart Under Lock","Orchard Peach","Racing Visor","Amethyst Shard","Amber Ring","Enchanted Rose","Tick-Tock Watch","Date Night Bouquet","Magician’s Hat","Pouch of Gold","Genie’s Lamp","Golden Statue","Lilac Eau de Parfum","Love Potion","Toffee Bear","Cinder Kitten","Croaky Frog","Star Signet","Monarch’s Crown","Crystal Wand","Fortune Teller’s Orb","Pirate’s Bounty","Orbiter Rocket","Four-Leaf Clover","Lightning Strike","Strawberry Cone","Lucky Lantern","Frame 36 Camera","Key to the Cache","Oracle’s Eye","Winter Under Glass","Sakura Sprig","Navigator’s Compass","Finals Cup","Low-Tide Shell","Firebird Feather","Campfire Spark","Pocket Saturn"];
-const DES=[["Mint Chip Teddy","jade",["#9be88a","#2e7d32"],"Мишка «Мятный шоколад»"],["Edmond’s Cap","visor",["#d5dbe8","#4b5363"],"Кепка Эдмонда"],["Love Lock","locket",["#ffd1d9","#c2185b"],"Замочек любви"],["Georgia Peach","peach",["#ffe0b5","#ff6f61"],"Персик из Джорджии"],["Trackside Helmet","helm",["#d9e2f2","#3b4a6b"],"Шлем с пит-лейна"],["Purple Pay Dirt","shard",["#d4c2ff","#3d1f9c"],"Аметистовая находка"],["Honeycut Ring","ring",["#fff0b0","#a06b00"],"Кольцо «Ханикат»"],["Once Upon a Rose","rosed",["#ffc2cf","#8e0f3a"],"Жила-была роза"],["Overtime Watch","watch",["#e6e9ef","#26334d"],"Часы «Овертайм»"],["Prom Bouquet","bouq",["#ffd6ec","#b02d78"],"Букет на выпускной"],["Hat Trick","hat",["#c9c9d6","#22222c"],"Фокус с цилиндром"],["Gold Rush Pouch","loot",["#f3d9b1","#7a4b21"],"Кошелёк старателя"],["Wish on Tap","lamp",["#bfeaff","#1f5fa8"],"Лампа желаний"],["Hollywood Gold","oscar",["#fff0b8","#7a5a00"],"Золото Голливуда"],["Lilac After Dark","perf",["#f1d3ff","#7b2fb5"],"Сирень после полуночи"],["Sweet Talk","pot",["#ffc4dc","#a3154f"],"Эликсир флирта"],["Butterscotch Teddy","bear",["#f6dcc3","#8a5230"],"Мишка «Баттерскотч»"],["Little Trouble","cat",["#ffe2b8","#d96a1c"],"Котёнок Шалун"],["Bayou Buddy","kfrog",["#b7f0a8","#2e7d32"],"Лягушонок из Луизианы"],["Lone Star Signet","signet",["#ffe8a8","#8a5a00"],"Перстень «Одинокая звезда»"],["Homecoming Crown","crown",["#fff0b0","#a06b00"],"Корона школьного бала"],["Spark Stick","wand",["#e6c9ff","#5a2db0"],"Палочка «Искра»"],["Blue Moon Orb","ball",["#d9ccff","#3d1f9c"],"Шар «Блю Мун»"],["Buried Loot","chest",["#e8c08a","#5a3418"],"Закопанный клад"],["Liftoff","rocket",["#d9e8ff","#2f55c8"],"На взлёт!"],["Lucky Break","clover",["#c4f5b6","#1f7a3a"],"Счастливый случай"],["Thunder Alley","bolt",["#fff3a0","#c27a00"],"Молния «Громовой переулок»"],["Strawberry Soft Serve","icecream",["#ffd6ec","#d63b7c"],"Мягкое клубничное мороженое"],["Porch Light","lantern",["#ffc4cc","#9c1a30"],"Фонарь на веранде"],["Point and Shoot","camera",["#d5dbe8","#262c39"],"Камера «Навёл и снял»"],["Spare Key","key",["#fff0b0","#8a5a00"],"Запасной ключ"],["Side-Eye","eye",["#e6c9ff","#2b2160"],"Косой взгляд"],["Snow Day","globe",["#cfe9ff","#2467b5"],"Снежный выходной"],["Cherry Blossom Walk","sakura",["#ffd6e6","#c2185b"],"Прогулка под сакурой"],["Trailfinder","compass",["#ffeeb0","#7a5a00"],"Компас «Трейлфайндер»"],["Playoff Cup","trophy",["#fff0b0","#b97a00"],"Кубок плей-офф"],["Beachcomber’s Find","shell",["#ffe0cc","#e0584a"],"Находка на пляже"],["Desert Quill","feather",["#ffd9a8","#e0602a"],"Перо из пустыни"],["Campfire Glow","flame",["#ffe0a0","#e0602a"],"Свет костра"],["Backyard Saturn","planet",["#d9ccff","#4a1491"],"Сатурн над двором"]];
+const DES_1086={"1":"Mint Chip Teddy","5":"Trackside Helmet","6":"Purple Pay Dirt","8":"Once Upon a Rose","10":"Prom Bouquet"};
+const DES=[["Mint Buddy","jade",["#9be88a","#2e7d32"],"Мишка Минти"],["Edmond’s Cap","visor",["#d5dbe8","#4b5363"],"Кепка Эдмонда"],["Love Lock","locket",["#ffd1d9","#c2185b"],"Замочек любви"],["Georgia Peach","peach",["#ffe0b5","#ff6f61"],"Персик из Джорджии"],["Night Rider","helm",["#d9e2f2","#3b4a6b"],"Ночной гонщик"],["Violet Gem","shard",["#d4c2ff","#3d1f9c"],"Фиолетовый самоцвет"],["Honeycut Ring","ring",["#fff0b0","#a06b00"],"Кольцо «Ханикат»"],["Glass Rose","rosed",["#ffc2cf","#8e0f3a"],"Роза под стеклом"],["Overtime Watch","watch",["#e6e9ef","#26334d"],"Часы «Овертайм»"],["First Date","bouq",["#ffd6ec","#b02d78"],"Первое свидание"],["Hat Trick","hat",["#c9c9d6","#22222c"],"Фокус с цилиндром"],["Gold Rush Pouch","loot",["#f3d9b1","#7a4b21"],"Кошелёк старателя"],["Wish on Tap","lamp",["#bfeaff","#1f5fa8"],"Лампа желаний"],["Hollywood Gold","oscar",["#fff0b8","#7a5a00"],"Золото Голливуда"],["Lilac After Dark","perf",["#f1d3ff","#7b2fb5"],"Сирень после полуночи"],["Sweet Talk","pot",["#ffc4dc","#a3154f"],"Эликсир флирта"],["Butterscotch Teddy","bear",["#f6dcc3","#8a5230"],"Мишка «Баттерскотч»"],["Little Trouble","cat",["#ffe2b8","#d96a1c"],"Котёнок Шалун"],["Bayou Buddy","kfrog",["#b7f0a8","#2e7d32"],"Лягушонок из Луизианы"],["Lone Star Signet","signet",["#ffe8a8","#8a5a00"],"Перстень «Одинокая звезда»"],["Homecoming Crown","crown",["#fff0b0","#a06b00"],"Корона школьного бала"],["Spark Stick","wand",["#e6c9ff","#5a2db0"],"Палочка «Искра»"],["Blue Moon Orb","ball",["#d9ccff","#3d1f9c"],"Шар «Блю Мун»"],["Buried Loot","chest",["#e8c08a","#5a3418"],"Закопанный клад"],["Liftoff","rocket",["#d9e8ff","#2f55c8"],"На взлёт!"],["Lucky Break","clover",["#c4f5b6","#1f7a3a"],"Счастливый случай"],["Thunder Alley","bolt",["#fff3a0","#c27a00"],"Молния «Громовой переулок»"],["Strawberry Soft Serve","icecream",["#ffd6ec","#d63b7c"],"Мягкое клубничное мороженое"],["Porch Light","lantern",["#ffc4cc","#9c1a30"],"Фонарь на веранде"],["Point and Shoot","camera",["#d5dbe8","#262c39"],"Камера «Навёл и снял»"],["Spare Key","key",["#fff0b0","#8a5a00"],"Запасной ключ"],["Side-Eye","eye",["#e6c9ff","#2b2160"],"Косой взгляд"],["Snow Day","globe",["#cfe9ff","#2467b5"],"Снежный выходной"],["Cherry Blossom Walk","sakura",["#ffd6e6","#c2185b"],"Прогулка под сакурой"],["Trailfinder","compass",["#ffeeb0","#7a5a00"],"Компас «Трейлфайндер»"],["Playoff Cup","trophy",["#fff0b0","#b97a00"],"Кубок плей-офф"],["Beachcomber’s Find","shell",["#ffe0cc","#e0584a"],"Находка на пляже"],["Desert Quill","feather",["#ffd9a8","#e0602a"],"Перо из пустыни"],["Campfire Glow","flame",["#ffe0a0","#e0602a"],"Свет костра"],["Backyard Saturn","planet",["#d9ccff","#4a1491"],"Сатурн над двором"]];
 const MODELS=[['Classic',0,40],['Spectrum',40,26],['Valentine',320,15],['Angelic',175,9],['Poison Dart',110,6],['Polaris',205,3],['Artwork',260,.7],['Turtles',80,.3]];
 const BDS=[['Coral Red','#e8828a','#9b2c3a',12],['Hunter Green','#4a9a6a','#14452d',12],['Battleship Grey','#98a2b0','#3c4452',12],['Amber','#f6bf55','#a55a0e',11],['Navy Blue','#4a6bc4','#101d52',11],['Sky Blue','#86cdfa','#2467b5',9],['Pistachio','#b3df94','#4f8c3a',9],['Raspberry','#e8688c','#7c1537',8],['Burgundy','#bd4a58','#4b0f1b',6],['Electric Purple','#b85cff','#4a1491',5],['Black','#555560','#0b0b0e',3],['Pure Gold','#f8dc82','#a77a12',2]];
 const SYMS=[['Star',22],['Heart',20],['Clover',18],['Ladybug',16],['Mushroom',14],['Vortex',10]];
@@ -4428,10 +4433,10 @@ function flyFx(g,n,at){document.querySelectorAll('.agfx.fly').forEach(x=>x.remov
  setTimeout(()=>burst(o,innerWidth/2,innerHeight/2,34,true),700);setTimeout(()=>o.remove(),1700)}
 function ov(stack,cls){if(!stack)document.querySelectorAll('.agov').forEach(x=>x.remove());const o=document.createElement('div');o.className='agov'+(cls?' '+cls:'');o.innerHTML='<div class="agsh"></div>';document.body.appendChild(o);
  if(stack){const d=document.querySelector('.ray-dashboard');if(d&&d!==o)d.inert=true}
- o.addEventListener('click',e=>{if(e.target===o){o.remove();afterClose(o)}});return o.firstChild}
+ o.addEventListener('click',e=>{if(e.target===o){if(o.__agDismiss)o.__agDismiss();else{o.remove();afterClose(o)}}});return o.firstChild}
 function syncMine(){const c=myC();document.querySelectorAll('.agov.mine .agc[data-id]').forEach(el=>el.classList.toggle('pinned',el.dataset.id===c.pin))}
 function afterClose(o){if(o&&o.classList.contains('det'))syncMine();const dash=document.querySelector('.ray-dashboard');if(dash&&[...document.querySelectorAll('.agov')].pop()===dash){dash.inert=false;dash.querySelector('button').focus()}else if(o?.__rayOpener?.isConnected)o.__rayOpener.focus()}
-function closeTop(){const all=[...document.querySelectorAll('.agov')],t=all[all.length-1];if(t){t.remove();afterClose(t)}}
+function closeTop(){const all=[...document.querySelectorAll('.agov')],t=all[all.length-1];if(t){if(t.__agDismiss)t.__agDismiss();else{t.remove();afterClose(t)}}}
 window.addEventListener('keydown',e=>{if(e.key==='Escape'&&document.querySelector('.ray-dashboard')){e.preventDefault();e.stopImmediatePropagation();closeTop()}},true);
 function updateDet(id){const d=document.querySelector('.agov.det');if(!d)return;const c=myC();
  const pb=d.querySelector('[data-ag=pinset]'),bb=d.querySelector('[data-ag=bgset]');
@@ -4524,6 +4529,15 @@ function profileGiftAt(seq,index,b){
 function bindProfileGiftSwipes(b,seq){
  let start=null,busy=false,frame=0,offset=0,axis='',preview=null,shown=-1;
  const o=b.parentElement,top=()=>o.isConnected&&[...document.querySelectorAll('.agov')].pop()===o;
+ const scrim=document.createElement('div');scrim.className='agStableScrim';scrim.setAttribute('aria-hidden','true');o.prepend(scrim);
+ const remove=()=>{if(o.isConnected){o.remove();afterClose(o)}};
+ function closeBackdrop(){
+  if(motion.matches){remove();return}
+  // Keep the scrim at one opacity while the panel moves, then fade exactly once.
+  b.style.visibility='hidden';
+  scrim.addEventListener('transitionend',e=>{if(e.propertyName==='opacity')remove()},{once:true});
+  scrim.classList.add('fading');setTimeout(remove,185)
+ }
  const page=()=>b.querySelector(':scope>.agSwipePage:not(.agSwipeNeighbor)');
  const find=(list,id)=>Array.from(list).find(t=>t.identifier===id);
  const motion=matchMedia('(prefers-reduced-motion: reduce)');
@@ -4535,8 +4549,7 @@ function bindProfileGiftSwipes(b,seq){
  function clear(){
   cancelAnimationFrame(frame);frame=0;removePreview();
   for(const node of [b,page()])if(node){node.style.removeProperty('transition');node.style.removeProperty('transform')}
-  o.style.removeProperty('--agShade');o.style.removeProperty('transition');
-  b.classList.remove('agSwipeMoving');axis='';offset=0;busy=false
+  b.classList.remove('agSwipeMoving','agSwipeDown');axis='';offset=0;busy=false
  }
  function prepare(i){
   if(i===shown)return preview;
@@ -4551,7 +4564,7 @@ function bindProfileGiftSwipes(b,seq){
    const n=i>=0?prepare(i):null;if(i<0)removePreview();
    xform(page(),value,0);if(n)xform(n,value+(i>seq.index?width():-width()),0)
   }else if(mode==='down'){
-   xform(b,0,value);o.style.setProperty('--agShade',String(.45*(1-Math.min(.94,value/Math.max(260,b.clientHeight)))))
+   b.classList.add('agSwipeDown');xform(b,0,value)
   }
  }
  function renderDrag(dx,dy){
@@ -4576,7 +4589,7 @@ function bindProfileGiftSwipes(b,seq){
      seq.index=i;b.scrollTop=0;clear();if(keyboard)b.focus({preventScroll:true});return
     }
    }
-   if(seq.owner===me&&accept&&mode==='down'){closeTop();return}
+   if(seq.owner===me&&accept&&mode==='down'){closeBackdrop();return}
    clear()
   };
   if(motion.matches||!mode){finish();return}
@@ -4587,7 +4600,6 @@ function bindProfileGiftSwipes(b,seq){
   // Read once to commit the last drag position before applying the release transition.
   void b.offsetWidth;
   for(const node of active)if(node)node.style.transition=`transform ${dur}ms ${curve}`;
-  if(mode==='down')o.style.transition=`background-color ${dur}ms ${curve}`;
   paint(mode,dest,mode==='x'?(accept?i:shown):-1);
   // Release also completes if WebView pauses a transition or the overlay is hidden.
   let done=false;
@@ -4597,6 +4609,7 @@ function bindProfileGiftSwipes(b,seq){
   node?.addEventListener('transitionend',onend);
   setTimeout(()=>{node?.removeEventListener('transitionend',onend);end()},dur+55)
  }
+ o.__agDismiss=()=>{start=null;settle('down',b.offsetHeight+12,-1,true)};
  b.classList.add('agGesture');b.classList.toggle('agOwnGesture',seq.own); b.setAttribute('role','dialog');b.setAttribute('aria-modal','true');b.setAttribute('aria-label',tr('Подарок','Gift'));b.tabIndex=-1;
  requestAnimationFrame(()=>{if(top())b.focus({preventScroll:true})});
  b.addEventListener('keydown',e=>{
