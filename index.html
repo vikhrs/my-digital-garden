@@ -818,7 +818,7 @@ function logout(keep){try{window.__safeSnap()}catch(e){}try{peer&&peer.destroy()
 function purgeBots(){const db=users();let ch=false;for(const k of Object.keys(db)){if(db[k].bot||k==='__botsSeeded'){delete db[k];ch=true}}if(ch){saveUsers(db);saveIdx(chatIdx().filter(k=>!k.split('::').some(x=>!db[x])))}}
 try{if(!localStorage.gBotsPurged){purgeBots();localStorage.gBotsPurged='1'}}catch(e){}
 function goRestore(){let v='chats',c='';try{v=localStorage.gView||'chats';c=localStorage.gChat||''}catch(e){}if(c&&localStorage.gChatMe===me&&c.split('::').includes(me)&&chatIdx().includes(c)){try{$$('.nb').forEach(b=>b.classList.toggle('on',b.dataset.view==='chats'));openChat(c);return}catch(e){}}if(!['chats','profile','settings'].includes(v))v='chats';go(v)}
-function go(v){try{drfSave()}catch(e){}try{localStorage.gView=v;localStorage.removeItem('gChat')}catch(e){}view=v;chat=null;resetChatUI();$$('.nb').forEach(b=>b.classList.toggle('on',b.dataset.view===v));try{window.__navSync&&window.__navSync()}catch(e){}render();setTimeout(()=>{try{window.__navSync&&window.__navSync()}catch(e){}try{if(v==='chats'){window.__M=0;const L=$('#clist');if(L)L.__h='';drawChatList();if(L)L.__h=''}}catch(e){}try{drfPaint()}catch(e){}},0)}
+function go(v){closeScheduledCapture();try{drfSave()}catch(e){}try{localStorage.gView=v;localStorage.removeItem('gChat')}catch(e){}view=v;chat=null;resetChatUI();$$('.nb').forEach(b=>b.classList.toggle('on',b.dataset.view===v));try{window.__navSync&&window.__navSync()}catch(e){}render();setTimeout(()=>{try{window.__navSync&&window.__navSync()}catch(e){}try{if(v==='chats'){window.__M=0;const L=$('#clist');if(L)L.__h='';drawChatList();if(L)L.__h=''}}catch(e){}try{drfPaint()}catch(e){}},0)}
 const grads=['#ff6b6b,#7c5cff','#00e5ff,#2b5cff','#ffb347,#ff5d7a','#7cf29a,#0ea5a5','#b06bff,#ff5da2','#37c8ff,#1c2b7a'];
 const gr=id=>grads[[...String(id)].reduce((a,c)=>a+c.charCodeAt(0),0)%grads.length];
 const avg=p=>{const v=Object.values(p.ratings||{});return v.length?(v.reduce((a,b)=>a+b,0)/v.length):0};
@@ -833,7 +833,7 @@ if(view==='chat')return renderChat();
 if(view==='profile')return renderProfile();
 if(view==='settings')return renderSettings(); if(view==='mesh')return renderMesh()}
 
-function openSheet(h){$('#sheetBox').innerHTML=h;$('#sheet').style.display='flex';setTimeout(()=>{try{if(window.uiTrWalk)window.uiTrWalk()}catch(e){}},0)}
+function openSheet(h){if($('#schedBody'))schedCleanup();$('#sheetBox').innerHTML=h;$('#sheet').style.display='flex';setTimeout(()=>{try{if(window.uiTrWalk)window.uiTrWalk()}catch(e){}},0)}
 function closeSheet(){try{schedCleanup()}catch(e){}try{closePop()}catch(e){}try{closeTpk()}catch(e){}$('#sheet').style.display='none';$('#sheetBox').innerHTML=''}
 let pq='';
 function renderChats(){const s=$('#screen');
@@ -860,7 +860,7 @@ function drfAll(){let o={};try{o=J('gDraft_'+me,{})||{}}catch(e){}try{Object.key
 function drfSave(){try{if(!chat)return;const v=$('#cIn')?$('#cIn').value:'';const o=drfAll();if(v&&v.trim())o[chat]=v;else delete o[chat];wr('gDraft_'+me,o);if(v&&v.trim())localStorage[drfPrefix()+chat]=v;else localStorage.removeItem(drfPrefix()+chat)}catch(e){}}
 function drfPaint(){try{const all=drfAll();document.querySelectorAll('#clist .chat[data-chat]').forEach(d=>{const k=d.dataset.chat,sm=d.querySelector('small');if(!sm)return;if(sm.dataset.snip===undefined)sm.dataset.snip=sm.innerHTML;const dv=all[k];if(dv&&String(dv).trim()){sm.innerHTML='<span class="drfw"><span class="drf">'+esc(AT('Черновик','Draft'))+':</span> '+esc(String(dv).slice(0,40))+'</span>'}else if(sm.dataset.snip!==undefined){sm.innerHTML=sm.dataset.snip}})}catch(e){}}
 function drfSet(k){try{const el=$('#cIn');if(!el)return;const v=drfAll()[k]||'';el.value=v;if(v){el.focus({preventScroll:true});try{el.setSelectionRange(v.length,v.length)}catch(e){}}}catch(e){}}
-function openChat(k){if(!me||!k||window.arevAccount.hidden(peerOf(k),users()[peerOf(k)]))return;try{drfSave()}catch(e){}
+function openChat(k){if(!me||!k||window.arevAccount.hidden(peerOf(k),users()[peerOf(k)]))return;if(k!==chat)closeScheduledCapture();try{drfSave()}catch(e){}
 try{setReply(null)}catch(e){}try{localStorage.gChat=k;localStorage.gChatMe=me}catch(e){}chat=k;view='chat';render();setTimeout(()=>drfSet(k),0)}
 function peerOf(k){return k.split('::').find(x=>x!==me)||me}
 function isOnline(u){return !!(conns[u]&&conns[u].open)}
@@ -1779,7 +1779,7 @@ async function recStart(kind){
  if(rec||recPending||!fam)return;
  const d=mediaTarget();if(!mediaAllowed(d,true)){mediaCancelled(d);return}
  let st,pipe=null;recPending=true;
- try{if(kind==='circle'){pipe=await circleStart(null);st=pipe.out}else st=await navigator.mediaDevices.getUserMedia({audio:voiceAC()})}
+ try{if(kind==='circle'){pipe=await circleStart(null,()=>mediaAllowed(d,true));st=pipe.out}else st=await navigator.mediaDevices.getUserMedia({audio:voiceAC()})}
  catch(e){if(mediaAllowed(d,true))toast(t('noMedia'));return}
  finally{recPending=false}
  if(!mediaAllowed(d,true)){st.getTracks().forEach(x=>x.stop());if(pipe)pipe.stop();return}
@@ -2194,31 +2194,45 @@ async function camGet(facing,sq,audio){return navigator.mediaDevices.getUserMedi
 async function camGetExact(facing,sq,audio){return navigator.mediaDevices.getUserMedia({video:{facingMode:{exact:facing},width:{ideal:sq?1080:1920},height:{ideal:1080},frameRate:{ideal:30}},audio:audio||false})}
 window.zoomBarRm=function(){const d=document.getElementById('zoomBar');if(d)d.remove()};
 window.zoomBar=function(min,max,step,val,cb){window.zoomBarRm();const d=document.createElement('div');d.id='zoomBar';d.style.cssText='position:fixed;left:50%;transform:translateX(-50%);bottom:calc(150px + env(safe-area-inset-bottom));width:min(78vw,320px);z-index:2147483000;display:flex;align-items:center;gap:10px;padding:8px 14px;border-radius:22px;background:rgba(0,0,0,.45);color:#fff;font:700 12px system-ui,sans-serif;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)';d.innerHTML='<span>−</span><input type="range" style="flex:1;min-width:0;accent-color:#fff"><span>+</span><b id="zbv" style="min-width:34px;text-align:right"></b>';const r=d.querySelector('input'),l=d.querySelector('#zbv');r.min=min;r.max=max;r.step=step||0.05;r.value=val;l.textContent=(+val).toFixed(1)+'×';r.addEventListener('input',()=>{const v=parseFloat(r.value);l.textContent=v.toFixed(1)+'×';try{cb(v)}catch(e){}});document.body.appendChild(d)};
-async function circleStart(prevEl){const p=await circleStart0(prevEl);window.__cz=1;window.zoomBar(1,4,0.05,1,v=>{window.__cz=v});const st=p.stop;p.stop=function(){window.zoomBarRm();window.__cz=1;return st&&st.apply(this,arguments)};return p}
-async function circleStart0(prevEl){let mic=null,cam=null;
-try{mic=await navigator.mediaDevices.getUserMedia({audio:voiceAC()});cam=await camGet('user',true)}catch(e){if(mic)mic.getTracks().forEach(x=>x.stop());if(cam)cam.getTracks().forEach(x=>x.stop());throw e}
-let facing='user',alive=true;const vid=document.createElement('video');vid.muted=true;vid.playsInline=true;vid.style.cssText='position:fixed;width:2px;height:2px;opacity:0;pointer-events:none;left:0;top:0';document.body.appendChild(vid);vid.srcObject=cam;try{await vid.play()}catch(e){}
+async function circleStart(prevEl,valid=()=>true){const p=await circleStart0(prevEl,valid);if(!valid()){p.stop();throw Error('capture closed')}window.__cz=1;window.zoomBar(1,4,0.05,1,v=>{window.__cz=v});const st=p.stop,zoom=$('#zoomBar');p.stop=function(){if(zoom&&$('#zoomBar')===zoom){window.zoomBarRm();window.__cz=1}return st&&st.apply(this,arguments)};return p}
+async function circleStart0(prevEl,valid){let mic=null,cam=null;
+try{mic=await navigator.mediaDevices.getUserMedia({audio:voiceAC()});if(!valid())throw Error('capture closed');cam=await camGet('user',true);if(!valid())throw Error('capture closed')}catch(e){if(mic)mic.getTracks().forEach(x=>x.stop());if(cam)cam.getTracks().forEach(x=>x.stop());throw e}
+let facing='user',alive=true,flipping=false;const vid=document.createElement('video');vid.muted=true;vid.playsInline=true;vid.style.cssText='position:fixed;width:2px;height:2px;opacity:0;pointer-events:none;left:0;top:0';document.body.appendChild(vid);vid.srcObject=cam;try{await vid.play()}catch(e){}
+if(!valid()){stopCapture(cam);stopCapture(mic);vid.remove();throw Error('capture closed')}
 const S=1080,cv=document.createElement('canvas');cv.width=cv.height=S;const cx=cv.getContext('2d');cx.imageSmoothingEnabled=true;cx.imageSmoothingQuality='high';
 const draw=()=>{if(!alive)return;const w=vid.videoWidth,h=vid.videoHeight;if(w&&h){const m=Math.min(w,h),zz=window.__cz||1,sm=m/zz;if(facing==='user'){cx.setTransform(-1,0,0,1,S,0)}else{cx.setTransform(1,0,0,1,0,0)}const fb=!!window.__flOn&&facing==='user',hf=typeof cx.filter==='string';if(hf)cx.filter=fb?'brightness(1.9) contrast(1.1) saturate(1.1)':'none';cx.drawImage(vid,(w-sm)/2,(h-sm)/2,sm,sm,0,0,S,S);if(fb&&!hf){cx.save();cx.setTransform(1,0,0,1,0,0);cx.globalCompositeOperation='screen';cx.fillStyle='rgb(110,110,110)';cx.fillRect(0,0,S,S);cx.restore()}}setTimeout(draw,33)};draw();
 const out=new MediaStream([...cv.captureStream(30).getVideoTracks(),...mic.getAudioTracks()]);
 const show=()=>{if(prevEl){prevEl.srcObject=new MediaStream(out.getVideoTracks());prevEl.classList.remove('mir');try{const p=prevEl.play();if(p&&p.catch)p.catch(()=>{})}catch(e){}}};show();
-return {out,getTrack(){return cam&&cam.getVideoTracks()[0]},getFacing(){return facing},attach(el){prevEl=el;show()},async flip(){const nf=facing==='user'?'environment':'user';cam.getTracks().forEach(x=>x.stop());let nc=null;try{nc=await camGetExact(nf,true)}catch(e){try{nc=await camGet(nf,true)}catch(e2){}}if(nc){facing=nf}else{try{nc=await camGet(facing,true)}catch(e3){}toast('Could not switch the camera');if(!nc)return}cam=nc;vid.srcObject=nc;try{await vid.play()}catch(e){}show();try{window.gfFlipHook&&window.gfFlipHook()}catch(e){}},stop(){alive=false;try{cam.getTracks().forEach(x=>x.stop());mic.getTracks().forEach(x=>x.stop())}catch(e){}vid.remove()}}}
-let schedTarget=null,schedSaving=false,schedTab=null,schedAtt={},schedRec=null,schedChunks=[],schedStream=null,schedPipe=null,schedTick=null,schedT0=0,schedCamOn=false,schedFacing='environment';
+return {out,getTrack(){return cam&&cam.getVideoTracks()[0]},getFacing(){return facing},attach(el){prevEl=el;show()},async flip(){
+ if(!alive||flipping)return;flipping=true;const nf=facing==='user'?'environment':'user';
+ stopCapture(cam);let nc;
+ try{
+  try{nc=await camGetExact(nf,true)}catch(e){if(alive)try{nc=await camGet(nf,true)}catch(_){}}
+  if(!alive){stopCapture(nc);return}
+  if(nc)facing=nf;
+  else{try{nc=await camGet(facing,true)}catch(e){}if(!alive){stopCapture(nc);return}toast('Could not switch the camera');if(!nc)return}
+  cam=nc;vid.srcObject=nc;try{await vid.play()}catch(e){}
+  if(!alive)return;
+  show();try{window.gfFlipHook&&window.gfFlipHook()}catch(e){}
+ }finally{flipping=false}
+ },stop(){if(!alive)return;alive=false;stopCapture(cam);stopCapture(mic);stopCapture(out);vid.remove()}}}
+
+let schedCaptureEpoch=0,schedSaving=false,schedTarget=null,schedTab=null,schedAtt={},schedRec=null,schedChunks=[],schedStream=null,schedPipe=null,schedTick=null,schedT0=0,schedCamOn=false,schedFacing='environment';
 const schedCur=()=>schedTab?schedAtt[schedTab]:null;
-function schedLiveStop(){try{if(schedRec&&schedRec.state!=='inactive'){schedRec.onstop=null;schedRec.stop()}}catch(e){}schedRec=null;if(schedPipe){try{schedPipe.stop()}catch(e){}schedPipe=null}if(schedStream){schedStream.getTracks().forEach(x=>x.stop());schedStream=null}clearInterval(schedTick);schedCamOn=false}
+function schedLiveStop(){schedCaptureEpoch++;try{if(schedRec&&schedRec.state!=='inactive'){schedRec.onstop=null;schedRec.stop()}}catch(e){}schedRec=null;if(schedPipe){try{schedPipe.stop()}catch(e){}schedPipe=null}if(schedStream){schedStream.getTracks().forEach(x=>x.stop());schedStream=null}clearInterval(schedTick);schedCamOn=false}
 function schedCleanup(){schedTarget=null;schedLiveStop();Object.keys(schedAtt).forEach(k=>{try{URL.revokeObjectURL(schedAtt[k].url)}catch(e){}});schedAtt={};schedTab=null}
 function toLocalInput(ts){const d=new Date(ts);return d.getFullYear()+'-'+pad2(d.getMonth()+1)+'-'+pad2(d.getDate())+'T'+pad2(d.getHours())+':'+pad2(d.getMinutes())}
 function schedHuman(ts){const d=new Date(ts),n=new Date();const day=d.toDateString()===n.toDateString()?X('today'):(d.toDateString()===new Date(n.getTime()+864e5).toDateString()?X('tomorrow'):new Intl.DateTimeFormat(lang).format(d));return day+', '+pad2(d.getHours())+':'+pad2(d.getMinutes())}
 function fmtCd(ms){const rel=unit=>new Intl.NumberFormat(lang,{style:'unit',unit,unitDisplay:'short'});if(ms<=0){try{return new Intl.RelativeTimeFormat(lang,{numeric:'auto'}).format(0,'second')}catch(e){return 'now'}}const s=Math.ceil(ms/1000),d=Math.floor(s/86400),h=Math.floor(s%86400/3600),m=Math.floor(s%3600/60),x=s%60;try{if(d)return rel('day').format(d)+' '+rel('hour').format(h)+' '+rel('minute').format(m);if(h)return rel('hour').format(h)+' '+rel('minute').format(m)+' '+rel('second').format(x);if(m)return rel('minute').format(m)+' '+rel('second').format(x);return rel('second').format(x)}catch(e){if(d)return d+'d '+h+'h '+m+'m';if(h)return h+'h '+pad2(m)+'m '+pad2(x)+'s';if(m)return m+'m '+pad2(x)+'s';return x+'s'}}
 setInterval(()=>{document.querySelectorAll('.cd[data-when]').forEach(e=>{e.textContent=fmtCd(+e.dataset.when-Date.now())});try{if(document.getElementById('schedHuman')&&document.getElementById('schedWhen'))schedWhenUpd()}catch(e){}},1000);
-function schedWhenUpd(){try{schedPickLabel()}catch(e){}const w=$('#schedWhen'),h=$('#schedHuman');if(!w||!h)return;const ts=new Date(w.value).getTime();h.innerHTML=ts&&ts>Date.now()?(X('Will be sent')+' '+schedHuman(ts)+' · '+X('in')+' <b class="cd" data-when="'+ts+'">'+fmtCd(ts-Date.now())+'</b>'):X('Choose a time in the future')}
+function schedWhenUpd(){try{schedPickLabel()}catch(e){}const w=$('#schedWhen'),h=$('#schedHuman');if(!w||!h)return;const ts=new Date(w.value).getTime();h.innerHTML=ts&&ts>Date.now()?(AT('Запланировано на','Scheduled for')+' '+schedHuman(ts)+' · '+X('in')+' <b class="cd" data-when="'+ts+'">'+fmtCd(ts-Date.now())+'</b>'):X('Choose a time in the future')}
 function schedQuick(v){const n=new Date();let d;if(v==='h1')d=new Date(Date.now()+36e5);else if(v==='eve'){d=new Date();d.setHours(20,0,0,0);if(d<=n)d=new Date(d.getTime()+864e5)}else{d=new Date(Date.now()+864e5);d.setHours(9,0,0,0)}const w=$('#schedWhen');if(w)w.value=toLocalInput(d.getTime());schedWhenUpd()}
 const SCH_TABS=[['voice','🎤','Voice'],['photo','📷','Photo'],['video','🎬','Video'],['circle','⭕','Circle']];
 function drawSchedChips(){const c=$('#schedChips');if(!c)return;c.innerHTML=SCH_TABS.map(([k,i,n])=>`<button class="tab ${schedTab===k?'on':''}" data-act="schedTab" data-v="${k}">${i}<span>${n}${schedAtt[k]?' ✓':''}</span></button>`).join('')}
-function scheduleSheetFull(){const d=mediaTarget(chat,false);if(!mediaAllowed(d,true)){mediaCancelled(d);return}schedCleanup();schedTarget=d;const def=Date.now()+36e5;
+function scheduleSheetFull(){const d=mediaTarget(chat,false);if(!mediaAllowed(d,true)){mediaCancelled(d);return}schedCleanup();const def=Date.now()+36e5;
 openSheet(`<div class="bar" style="justify-content:space-between"><b>${t('schedT')} · ${esc(nickOf(d.peer))}</b><button class="ibtn" data-act="close">${ic('close')}</button></div>
 <textarea id="schedText" placeholder="${X("Message text")}" style="min-height:70px"></textarea>
-<div class="sub">${X("You can add several attachments at once: everything will be sent at the chosen time.")}</div>
+<div class="sub">${schedLocalNote()}</div>
 <div class="tabs" id="schedChips"></div>
 <div id="schedBody"></div>
 <div class="sub" style="margin-top:10px">${t('schedWhen')}</div>
@@ -2226,12 +2240,12 @@ openSheet(`<div class="bar" style="justify-content:space-between"><b>${t('schedT
 <input type="hidden" id="schedWhen" value="${toLocalInput(def)}"><button type="button" class="btn ghost" id="schedPickBtn" data-act="popTime"></button>
 <div class="sub" id="schedHuman" style="color:var(--a)"></div>
 <button class="btn" id="schedGo" data-act="saveSched">${ic('clock')} ${t('schedSave')}</button>
-<div class="err" id="schedErr"></div>`);const w=$('#schedWhen');if(w){w.oninput=schedWhenUpd;w.onchange=schedWhenUpd}drawSchedChips();drawSchedBody();schedWhenUpd()}
+<div class="err" id="schedErr"></div>`);schedTarget=d;const w=$('#schedWhen');if(w){w.oninput=schedWhenUpd;w.onchange=schedWhenUpd}drawSchedChips();drawSchedBody();schedWhenUpd()}
 function schedTabSet(v){schedLiveStop();schedTab=v;drawSchedChips();drawSchedBody()}
 function schedAgain(){const k=schedTab;if(k&&schedAtt[k]){try{URL.revokeObjectURL(schedAtt[k].url)}catch(e){}delete schedAtt[k]}schedLiveStop();drawSchedChips();drawSchedBody()}
 function schedTimeTxt(){const s=Math.floor((Date.now()-schedT0)/1000);return '● '+Math.floor(s/60)+':'+pad2(s%60)}
 function schedPreviewHTML(a){const tb=schedTab;if(tb==='file')return '<div class="mfile">📄 <b>'+esc((a.file&&a.file.name)||'file')+'</b></div>';if(tb==='voice')return `<audio controls src="${a.url}" style="width:100%;margin:10px 0"></audio>`;if(tb==='circle')return `<video id="schedPrev" class="sprev" src="${a.url}" playsinline loop></video><div class="sub" style="text-align:center">Tap the circle to watch</div>`;if(tb==='photo')return `<img src="${a.url}" class="slive" style="object-fit:contain">`;return `<video src="${a.url}" controls playsinline class="slive" style="object-fit:contain"></video>`}
-function drawSchedBody(){const b=$('#schedBody');if(!b)return;const tb=schedTab;if(!tb){b.innerHTML='';return}
+function drawSchedBody(){const b=$('#schedBody');if(!b)return;const tb=schedTab,d=schedTarget,epoch=schedCaptureEpoch;if(!tb){b.innerHTML='';return}
 if(tb==='file'&&!schedAtt.file){b.innerHTML='<button class="btn ghost" data-act="popSched" data-v="file">📁 '+X('Choose a file')+'</button>';return}
 const cur=schedAtt[tb];
 if(cur&&!schedRec){b.innerHTML=schedPreviewHTML(cur)+`<button class="btn ghost" data-act="schedAgain">🔄 ${tb==='voice'||tb==='circle'?'Overwrite':'Choose again'}</button>`;if(tb==='circle'){const v=$('#schedPrev');if(v)v.onclick=()=>{v.paused?v.play():v.pause()}}return}
@@ -2240,36 +2254,33 @@ const circ=tb==='circle';
 if(schedCamOn){b.innerHTML=`<video id="schedPrev" class="${circ?'sprev':'slive'}" muted playsinline autoplay></video><div class="sub" id="schedRecState" style="text-align:center">${schedRec?schedTimeTxt():''}</div><div style="display:flex;gap:10px;align-items:center;justify-content:center"><button class="ibtn" data-act="schedFlip" style="font-size:20px">🔄</button><button class="btn" style="flex:1" data-act="schedShot">${tb==='photo'?'📸 Take photo':(schedRec?'⏹ Stop':'● Record')}</button><button class="ibtn" data-act="schedCamOff">✕</button></div>`;
 const el=$('#schedPrev');if(el){if(schedPipe)schedPipe.attach(el);else if(schedStream){el.srcObject=schedStream;el.classList.toggle('mir',schedFacing==='user');el.play().catch(()=>{})}}return}
 b.innerHTML=circ?`<div class="sprev" style="display:grid;place-items:center;font-size:40px;color:#666">⭕</div><button class="btn" data-act="schedCamOn">📷 Turn on camera</button>`:`<div style="display:flex;gap:10px"><button class="btn" style="flex:1" data-act="schedCamOn">📷 Capture</button><label class="btn ghost" style="flex:1;text-align:center;cursor:pointer">🖼 From gallery<input type="file" id="schedFile" accept="${tb==='photo'?'image/*':'video/*'}" style="display:none"></label></div>`;
-const f=$('#schedFile');if(f)f.onchange=()=>{const x=f.files[0];if(!x)return;if(schedAtt[tb])try{URL.revokeObjectURL(schedAtt[tb].url)}catch(e){}schedAtt[tb]={file:x,url:URL.createObjectURL(x)};drawSchedChips();drawSchedBody()}}
-async function schedOpenStream(){if(schedStream){schedStream.getTracks().forEach(x=>x.stop());schedStream=null}const aud=schedTab==='video'?voiceAC():false;let s;try{s=await camGetExact(schedFacing,false,aud)}catch(e){s=await camGet(schedFacing,false,aud)}if(schedFacing==='user'){try{s=mirrorStream(s)}catch(e){}}schedStream=s;const el=$('#schedPrev');if(el){el.srcObject=s;el.play().catch(()=>{})}}
-async function schedCamOpen(){schedLiveStop();schedCamOn=true;drawSchedBody();try{if(schedTab==='circle'){schedPipe=await circleStart($('#schedPrev'))}else{schedFacing='environment';await schedOpenStream()}}catch(e){schedCamOn=false;drawSchedBody();toast(t('noMedia'))}}
-async function schedFlip(){if(schedPipe){await schedPipe.flip();return}if(schedRec){toast('You can switch cameras before recording starts');return}const old=schedFacing;schedFacing=old==='user'?'environment':'user';try{await schedOpenStream()}catch(e){schedFacing=old;toast('Could not switch the camera');try{await schedOpenStream()}catch(x){}}}
-function schedShot(){const tb=schedTab,d=schedTarget;if(!mediaAllowed(d,true))return;
-if(tb==='photo'){const v=$('#schedPrev');if(!v||!v.videoWidth)return;const c=document.createElement('canvas');c.width=v.videoWidth;c.height=v.videoHeight;c.getContext('2d').drawImage(v,0,0);c.toBlob(bl=>{if(!bl||schedTarget!==d||!mediaAllowed(d,true))return;if(schedStream){schedStream.getTracks().forEach(x=>x.stop());schedStream=null}schedCamOn=false;if(schedAtt.photo)try{URL.revokeObjectURL(schedAtt.photo.url)}catch(e){}schedAtt.photo={file:bl,url:URL.createObjectURL(bl)};drawSchedChips();drawSchedBody()},'image/jpeg',.95);return}
+const f=$('#schedFile');if(f)f.onchange=()=>{const x=f.files[0];if(!x||!schedCaptureCurrent(d,tb,epoch)||$('#schedFile')!==f)return;if(schedAtt[tb])try{URL.revokeObjectURL(schedAtt[tb].url)}catch(e){}schedAtt[tb]={file:x,url:URL.createObjectURL(x)};drawSchedChips();drawSchedBody()}}
+function schedShot(){const tb=schedTab,d=schedTarget,epoch=schedCaptureEpoch;if(!schedCaptureCurrent(d,tb,epoch))return;
+if(tb==='photo'){const v=$('#schedPrev');if(!v||!v.videoWidth)return;const c=document.createElement('canvas');c.width=v.videoWidth;c.height=v.videoHeight;c.getContext('2d').drawImage(v,0,0);c.toBlob(bl=>{if(!bl||!schedCaptureCurrent(d,tb,epoch)||$('#schedPrev')!==v)return;if(schedStream){schedStream.getTracks().forEach(x=>x.stop());schedStream=null}schedCamOn=false;if(schedAtt.photo)try{URL.revokeObjectURL(schedAtt.photo.url)}catch(e){}schedAtt.photo={file:bl,url:URL.createObjectURL(bl)};drawSchedChips();drawSchedBody()},'image/jpeg',.95);return}
 if(schedRec){schedRecStop();return}schedRecStart()}
-async function schedRecStart(){const tb=schedTab,isV=tb!=='voice',d=schedTarget;if(!mediaAllowed(d,true))return;let src=null;
-if(!isV){try{src=await navigator.mediaDevices.getUserMedia({audio:voiceAC()});if(schedTarget!==d||schedTab!==tb||!mediaAllowed(d,true)||schedRec){src.getTracks().forEach(x=>x.stop());return}schedStream=src}catch(e){schedStream=null;const s=$('#schedRecState');if(s)s.textContent='No access to the microphone';return}src=schedStream}else src=schedPipe?schedPipe.out:schedStream;
+async function schedRecStart(){const tb=schedTab,isV=tb!=='voice',d=schedTarget,epoch=schedCaptureEpoch;if(!schedCaptureCurrent(d,tb,epoch))return;let src=null;
+if(!isV){try{src=await navigator.mediaDevices.getUserMedia({audio:voiceAC()});if(!schedCaptureCurrent(d,tb,epoch)||schedRec){src.getTracks().forEach(x=>x.stop());return}schedStream=src}catch(e){if(schedCaptureCurrent(d,tb,epoch)){const s=$('#schedRecState');if(s)s.textContent=t('noMedia')}return}src=schedStream}else src=schedPipe?schedPipe.out:schedStream;
 if(!src)return;
 const mimes=isV?['video/webm;codecs=vp8,opus','video/webm;codecs=vp9,opus','video/webm','video/mp4']:['audio/webm;codecs=opus','audio/webm','audio/mp4','audio/ogg;codecs=opus'];
 const mime=(window.MediaRecorder&&mimes.find(x=>MediaRecorder.isTypeSupported(x)))||'';let mr;
 try{mr=new MediaRecorder(src,Object.assign(mime?{mimeType:mime}:{},isV?{videoBitsPerSecond:tb==='circle'?4500000:6500000,audioBitsPerSecond:96000}:{audioBitsPerSecond:32000}))}catch(e){toast(t('noMedia'));return}
 schedRec=mr;const chunks=[];schedChunks=chunks;
 mr.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data)};
-mr.onstop=()=>{clearInterval(schedTick);const type=mr.mimeType||mime||(isV?'video/webm':'audio/webm');if(schedRec!==mr)return;const blob=new Blob(chunks,{type});if(schedPipe){schedPipe.stop();schedPipe=null}if(schedStream){schedStream.getTracks().forEach(x=>x.stop());schedStream=null}schedRec=null;schedCamOn=false;if(schedTarget!==d||!mediaAllowed(d,true))return;if(blob.size<500){toast(t('recShort'))}else{if(schedAtt[tb])try{URL.revokeObjectURL(schedAtt[tb].url)}catch(e){}schedAtt[tb]={file:blob,url:URL.createObjectURL(blob)}}drawSchedChips();drawSchedBody()};
+mr.onstop=()=>{if(schedRec!==mr)return;clearInterval(schedTick);const type=mr.mimeType||mime||(isV?'video/webm':'audio/webm');const blob=new Blob(chunks,{type});if(schedPipe){schedPipe.stop();schedPipe=null}if(schedStream){schedStream.getTracks().forEach(x=>x.stop());schedStream=null}schedRec=null;schedCamOn=false;if(!schedCaptureCurrent(d,tb,epoch))return;if(blob.size<500){toast(t('recShort'))}else{if(schedAtt[tb])try{URL.revokeObjectURL(schedAtt[tb].url)}catch(e){}schedAtt[tb]={file:blob,url:URL.createObjectURL(blob)}}drawSchedChips();drawSchedBody()};
 mr.start(500);schedT0=Date.now();clearInterval(schedTick);const lim=tb==='circle'?60000:300000;schedTick=setInterval(()=>{const s=$('#schedRecState');if(s)s.textContent=schedTimeTxt();if(Date.now()-schedT0>lim)schedRecStop()},250);
 drawSchedBody()}
 function schedRecStop(){if(schedRec&&schedRec.state!=='inactive')schedRec.stop()}
 function updateSchedGo(){}
-function checkSched(){if(!me)return;const a=schedList();if(!a.length)return;let ch=false;const now=Date.now();
-a.filter(s=>s.when<=now&&!s.sent).sort((x,y)=>x.when-y.when).forEach(s=>{s.sent=true;ch=true;try{const k=s.chat,pe=peerOf(k);if(s.target&&!mediaAllowed(s.target)){if(s.mid)void mediaDiscard(s.mid);mediaCancelled(s.target);return}if(!canMessage(pe)){toast(t('restricted'));return}const m={id:s.id,from:me,to:pe,text:s.text||'',t:Date.now(),ok:false,sch:1};if(s.kind&&s.kind!=='text'){m.kind=s.kind==='photo'?'image':s.kind;m.mid=s.mid;if(s.kind==='file')m.name=s.name||'file'}addMsg(k,m);if(view==='chat'&&chat===k)drawMsgs()}catch(e){console.error(e)}});
-if(ch){saveSchedList(a.filter(x=>!x.sent));if(view==='chats')drawChatList();flushRelay()}}
 setInterval(checkSched,3000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)void checkSched()});
+window.addEventListener('pageshow',()=>void checkSched());
+window.addEventListener('online',()=>void checkSched());
 const SK={voice:['🎤','Voice message'],photo:['📷','Photo'],video:['🎬','Video'],circle:['⭕','Circle'],file:['📁','File'],text:['✏️','']};
 function schedSheet(){const a=schedList().sort((x,y)=>x.when-y.when);
-const items=a.length?a.map(s=>`<div class="r2" data-act="schedView" data-sid="${s.id}"><div class="ico" style="background:var(--card)">${(SK[s.kind]||SK.text)[0]}</div><div class="grow"><b>${esc((s.text||(SK[s.kind]||SK.text)[1]).slice(0,60))}</b><small>${esc(nickOf(peerOf(s.chat)))} · ${schedHuman(s.when)} · ${X('in')} <span class="cd" data-when="${s.when}">${fmtCd(s.when-Date.now())}</span></small></div><button class="ibtn" data-act="schedCancel" data-id="${s.id}">${ic('trash')}</button></div>`).join(''):`<div class="sub" style="text-align:center">${t('schedEmpty')}</div>`;
+const items=a.length?a.map(s=>`<div class="r2" data-act="schedView" data-sid="${s.id}"><div class="ico" style="background:var(--card)">${(SK[s.kind]||SK.text)[0]}</div><div class="grow"><b>${esc((s.text||(SK[s.kind]||SK.text)[1]).slice(0,60))}</b><small>${esc(schedStatus(s))}</small></div><button class="ibtn" data-act="schedCancel" data-id="${s.id}">${ic('trash')}</button></div>`).join(''):`<div class="sub" style="text-align:center">${t('schedEmpty')}</div>`;
 openSheet(`<div class="bar" style="justify-content:space-between"><b>${t('schedList')}</b><button class="ibtn" data-act="close">${ic('close')}</button></div>${items}`)}
 async function schedView(id){const s=schedList().find(x=>x.id===id);if(!s)return;
-openSheet(`<div class="bar" style="justify-content:space-between"><b>${X('Scheduled')}</b><button class="ibtn" data-act="close">${ic('close')}</button></div><div class="sub">${esc(nickOf(peerOf(s.chat)))} · ${schedHuman(s.when)}</div><div style="text-align:center;font-size:24px;font-weight:800;margin:10px 0;color:var(--a)">${X('in')} <span class="cd" data-when="${s.when}">${fmtCd(s.when-Date.now())}</span></div><div id="svBody">${s.kind==='text'?`<div class="bubble me">${esc(s.text)}</div>`:'<div class="sub">'+X('Loading…')+'</div>'}</div><button class="btn" data-act="schedNow" data-id="${s.id}">${X('Send now')}</button><button class="btn ghost" data-act="schedCancel" data-id="${s.id}">${X('Cancel sending')}</button>`);
+openSheet(`<div class="bar" style="justify-content:space-between"><b>${X('Scheduled')}</b><button class="ibtn" data-act="close">${ic('close')}</button></div><div class="sub">${esc(schedStatus(s))}</div><div id="svBody">${s.kind==='text'?`<div class="bubble me">${esc(s.text)}</div>`:'<div class="sub">'+X('Loading…')+'</div>'}</div>${schedScopeOK(s)?`<button class="btn" data-act="schedNow" data-id="${esc(s.id)}">${X('Send now')}</button>`:`<div class="sub">${AT('Получатель не подтверждён. Это сообщение не отправится автоматически. Откройте нужный чат и создайте новое.','Recipient not verified. This message will not send automatically. Open the intended chat and create a new one.')}</div>`}<button class="btn ghost" data-act="schedCancel" data-id="${s.id}">${X('Cancel sending')}</button>`);
 if(s.kind!=='text'){try{const bl=await idbGet(s.mid);const b=$('#svBody');if(!b)return;if(!bl){b.innerHTML='<div class="sub">'+X('File not found')+'</div>';return}const u=URL.createObjectURL(bl);b.innerHTML=s.kind==='file'?'<div class="mfile">📄 <b>'+esc(s.name||'file')+'</b></div>':s.kind==='voice'?`<audio controls src="${u}" style="width:100%"></audio>`:s.kind==='photo'?`<img src="${u}" class="slive" style="object-fit:contain">`:s.kind==='circle'?`<video class="sprev" src="${u}" playsinline loop onclick="this.paused?this.play():this.pause()"></video>`:`<video src="${u}" controls playsinline class="slive" style="object-fit:contain"></video>`}catch(e){}}}
 /* link transfer */
 const APP_URL=''; /* put your domain here, for example 'https://arevchat.example/' - otherwise the address the app was opened from is used */
@@ -2868,8 +2879,8 @@ case 'schedFlip':schedFlip();return true;
 case 'schedCamOn':schedCamOpen();return true;
 case 'schedCamOff':schedLiveStop();drawSchedBody();return true;
 case 'schedView':schedView((b&&b.dataset.sid)||id);return true;
-case 'schedNow':{const l=schedList(),s=l.find(x=>x.id===id);if(s){s.when=Date.now()-1;saveSchedList(l);closeSheet();checkSched()}return true}
-case 'schedCancel':saveSchedList(schedList().filter(x=>x.id!==id));closeSheet();if(view==='chat')drawMsgs();toast('Cancelled');return true;
+case 'schedNow':{const l=schedList(),s=l.find(x=>x.id===id);if(s&&schedScopeOK(s)){s.when=Date.now()-1;saveSchedList(l);closeSheet();void checkSched()}else if(s)toast(schedReviewNote());return true}
+case 'schedCancel':cancelSched(id);closeSheet();if(view==='chat')drawMsgs();toast('Cancelled');return true;
 case 'recFlip':if(rec&&rec.pipe)rec.pipe.flip();return true;
 case 'decor':{if(v==='all')localStorage.psDecorOff=localStorage.psDecorOff==='1'?'0':'1';else{const was=decSet(v);if(/^r(Conf|Heart|Star|Snow)$/.test(v))['rConf','rHeart','rStar','rSnow'].forEach(q=>localStorage[DK[q]]='0');localStorage[DK[v]]=was?'0':'1'}decorApply();designSheet();return true}
 case 'design':designSheet();return true;
@@ -3406,7 +3417,7 @@ document.addEventListener('click',function(e){
   const open=!!document.getElementById('schedBody');
   if(v==='file'){
    if(!open)schedOpenKind('file');
-   const inp=document.getElementById('schF');if(inp&&mediaAllowed(schedTarget,true)){const i=inp.cloneNode();inp.replaceWith(i);mediaPicks.set(i,schedTarget);i.click()}
+   const inp=document.getElementById('schF');if(inp&&mediaAllowed(schedTarget,true)){const i=inp.cloneNode();inp.replaceWith(i);mediaPicks.set(i,{d:schedTarget,tab:schedTab,epoch:schedCaptureEpoch});i.click()}
    return;
   }
   schedOpenKind(v);
@@ -3419,10 +3430,10 @@ document.addEventListener('change',async function(e){
  if(i.id==='attF'){
   await mediaPickerResult(i);
  }else if(i.id==='schF'){
-  const schedulePick=mediaPicks.get(i);mediaPicks.delete(i);
+  const pick=mediaPicks.get(i);mediaPicks.delete(i);
   const f=i.files&&i.files[0];if(!f)return;
   const k=/^video\//.test(f.type||'')?'video':(/^image\//.test(f.type||'')?'photo':'file');
-  if(!document.getElementById('schedBody')||schedulePick!==schedTarget||!mediaAllowed(schedulePick,true))return;
+  if(!document.getElementById('schedBody')||!pick||!schedCaptureCurrent(pick.d,pick.tab,pick.epoch))return;
   schedTabSet(k);
   try{if(schedAtt[k])URL.revokeObjectURL(schedAtt[k].url)}catch(x){}
   schedAtt[k]={file:f,url:URL.createObjectURL(f)};
