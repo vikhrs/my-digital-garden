@@ -302,7 +302,7 @@ let GMODE='m';const gFill=()=>{const s=$('#gk');if(!s)return;const h=$('#gh');if
 document.querySelectorAll('.gm').forEach(b=>b.onclick=()=>{GMODE=b.dataset.m;document.querySelectorAll('.gm').forEach(x=>x.classList.toggle('on',x===b));gFill()});gFill();
 $('#gb').onclick=async()=>{const q=Math.round(+$('#gq').value);if(!q||q<1||q>100){toast('Сумма: от 1 до 100 за раз',true);return}const k=$('#gk').value;const b=$('#gb');b.disabled=true;try{await cmd('gift',u.u,u.i,JSON.stringify({m:GMODE,k,q,profile:2}));toast('Начисление записано: '+q+' → @'+u.u)}catch(e){toast('Не получилось: '+e.message,true)}b.disabled=false};
 $('#rp').onclick=grant('rays','#rn',1,'Лучей');$('#rm').onclick=grant('rays','#rn',-1,'Лучей');$('#tp').onclick=grant('tickets','#tn',1,'билетов');$('#tm').onclick=grant('tickets','#tn',-1,'билетов');
-$('#a3').onclick=async()=>{if(!await ask('Удалить аккаунт?','Для выбранной регистрации @'+u.u+' будет отозван доступ в ArevChat. Обновлённые устройства применят команду после подключения. Имя останется занято в Supabase.','Удалить',true,u.u))return;await act('delete',u,'Команда удаления доступа отправлена')}}
+$('#a3').onclick=async()=>{if(!await ask('Удалить аккаунт?','У выбранной регистрации @'+u.u+' будет отозван доступ в обновлённых приложениях при подключении. Запись Auth и имя в Supabase не удаляются.','Удалить',true,u.u))return;await act('delete',u,'Команда удаления доступа отправлена')}}
 function fmtCode(c){return (String(c).match(/.{1,4}/g)||[]).join('-')}
 function copyTxt(s,ok){try{if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(s).then(()=>toast(ok));else{const i=document.createElement('textarea');i.value=s;document.body.appendChild(i);i.select();document.execCommand('copy');i.remove();toast(ok)}}catch(e){toast('Не получилось скопировать',true)}}
 function mtime(t){const d=new Date(t),td=new Date();return (d.toDateString()===td.toDateString()?'':d.toLocaleDateString('ru-RU')+' ')+d.toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'})}
@@ -329,9 +329,13 @@ $('#cx').onclick=()=>userSheet(u.i);const b1=$('#cc');if(b1)b1.onclick=()=>copyT
 async function cmd(act,user,uid,code,exp){const badgeAct=act==='verify'||act==='unverify';if(badgeAct){await loadChain();await loadCmds();await loadBadgeHistory()}const top=KEYS[KEYS.length-1],pk=PRIV.find(k=>k.seq===top.seq);if(!pk)throw new Error('Нет ключа подписи');if(['delete','verify','unverify','gift','rays','tickets'].includes(act)&&(!user||!uid||uid===user||PR[uid]?.u!==user))throw new Error('Пользователь не подтвердил аккаунт. Обновите список пользователей.');
 if(badgeAct&&Object.values(PR).some(p=>p.u===user&&p.i!==uid&&p.i!==p.u&&+p.rt>0&&+PR[uid]?.rt>0&&+p.rt>+PR[uid].rt))throw new Error('Это старая запись пользователя. Откройте более новый аккаунт с этим именем.');
 const previous=badgeAct?ST.badges?.[JSON.stringify([user,uid])]?.ts:0;const ts=Math.max(Date.now(),(cmd.lastTs||0)+1,(previous||0)+1);if(badgeAct&&ts>Date.now()+5*60000)throw new Error('Включите автоматическую установку времени и попробуйте снова.');
-if(act==='delete'&&adminProfileId.test(PR[uid]?.pid||'')){
+if(act==='delete'){
+ const expected=String(PR[uid]?.pid||'').toLowerCase();
+ if(!adminProfileId.test(expected))throw new Error('Профиль не связан с этой записью. Пользователь должен открыть актуальную версию приложения; затем обновите список.');
  const query=new URLSearchParams({select:'id',username:'eq.'+user,limit:'2',apikey:SB_KEY});
- try{const same=await sbRequest('GET',SB_URL+'/rest/v1/profiles?'+query.toString());if(same?.length===1&&same[0].id===PR[uid].pid)code='p:'+same[0].id}catch(_){}
+ const same=await sbRequest('GET',SB_URL+'/rest/v1/profiles?'+query.toString());
+ if(same?.length!==1||String(same[0].id).toLowerCase()!==expected)throw new Error('Серверный профиль отсутствует или уже сменился. Ничего не изменилось.');
+ code='p:'+expected;
 }
 const c={kid:top.seq,act,user:user||'',uid:uid||'',ts,code:code||'',exp:exp||0};cmd.lastTs=c.ts;
 c.sig=await sign(pk.s,cmdData(c));await post(T_CMD,JSON.stringify(c));

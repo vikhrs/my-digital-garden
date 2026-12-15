@@ -789,10 +789,10 @@ async function start(u,history){
  const starting=users()[u];if(!starting||starting.peer)return;
  const check=await window.arevAccount.state(u,starting,{fresh:true});
  if(users()[u]?.ruid!==starting.ruid||me&&me!==u)return;
- if(check!=='ok'&&check!=='unknown'){me=u;regGateShow(check);return}
- me=u;localStorage.psMe=u;void window.arevAccount.bindAuthorized(u,starting);try{await loadMsgStore()}catch(e){}if(history){try{if(!await window.arevHistoryTransfer.apply(u,history))toast(arevCaptchaWord('История загружена, но не вся сохранилась на устройстве.','History loaded, but some could not be saved on this device.'))}catch(e){toast(arevCaptchaWord('Не удалось сохранить историю на устройстве.','Could not save chat history on this device.'))}}try{await idKeys()}catch(e){}try{addMyAcc(u)}catch(e){}setTimeout(checkSched,3000);$('#auth').style.display='none';$('#app').style.display='flex';updateMeAv();purgeBots();migrateSeen();famStart(u).catch(e=>{console.error(e);toast('Could not connect to the family channel: '+(e&&e.message?e.message:e))}).finally(()=>{try{render()}catch(e){}});try{if(localStorage.gView==='chat'&&(!localStorage.gChat||localStorage.gChatMe!==me||!String(localStorage.gChat).split('::').includes(me))){localStorage.gView='chats';localStorage.removeItem('gChat')}}catch(e){}
+ if(check!=='ok'&&check!=='unknown'){me=u;await regGateShow(check);return}
+ me=u;localStorage.psMe=u;void window.arevAccount.bindAuthorized(u,starting);try{await loadMsgStore()}catch(e){}if(history){try{if(!await window.arevHistoryTransfer.apply(u,history))toast(arevCaptchaWord('История загружена, но не вся сохранилась на устройстве.','History loaded, but some could not be saved on this device.'))}catch(e){toast(arevCaptchaWord('Не удалось сохранить историю на устройстве.','Could not save chat history on this device.'))}}try{await idKeys()}catch(e){}try{addMyAcc(u)}catch(e){}lockApp();setTimeout(checkSched,3000);$('#auth').style.display='none';$('#app').style.display='flex';updateMeAv();purgeBots();migrateSeen();famStart(u).catch(e=>{console.error(e);toast('Could not connect to the family channel: '+(e&&e.message?e.message:e))}).finally(()=>{try{render()}catch(e){}});try{if(localStorage.gView==='chat'&&(!localStorage.gChat||localStorage.gChatMe!==me||!String(localStorage.gChat).split('::').includes(me))){localStorage.gView='chats';localStorage.removeItem('gChat')}}catch(e){}
 goRestore();const __nav=document.querySelector('nav');if(__nav&&view!=='chat')__nav.style.display='';
-setTimeout(lockApp,300);codeEnsure();
+codeEnsure();
 window.__annNeeded=false;
 try{const pending=localStorage.gLoginPend==='1';localStorage.removeItem('gLoginPend');const switched=localStorage.gAccSwitched==='1';localStorage.removeItem('gAccSwitched');window.__annNeeded=pending&&!switched}catch(e){window.__annNeeded=false}sysEnsure();setTimeout(devAnnounce,2500);setTimeout(devAnnounce,8000);try{localStorage.removeItem('gAddFrom');localStorage.removeItem('psPushText');const ab=document.getElementById('addBack');if(ab)ab.remove()}catch(e){}setTimeout(sbDiag,1500);setTimeout(pushSync,2500);setTimeout(regSync,300)}
 function logout(keep){try{window.__safeSnap()}catch(e){}try{peer&&peer.destroy()}catch{}try{const o={};Object.keys(localStorage).forEach(k=>{if(k!=='psMe'&&/^(ps|g)/.test(k)&&(keep===true||k!=='psLang2'))o[k]=localStorage.getItem(k)});window.name='ARV:'+JSON.stringify(o)}catch(e){}if(keep!==true){try{localStorage.gAccs=JSON.stringify(myAccs().filter(x=>x!==me))}catch(e){}try{localStorage.removeItem('psLang2')}catch(e){}}try{localStorage.removeItem('psMe')}catch(e){}try{sessionStorage.setItem('psForcedOut','1')}catch(e){}location.reload()}
@@ -824,7 +824,7 @@ drawStories();const draw=()=>{pq.trim()?drawPeople():drawChatList()};draw();cons
 function resetChatUI(){searchOpen=false;newOpen=false;q='';pq=''}
 function drawChatList(){if(window.__swp){window.__swpPending=true;return}if(window.__M)return __drawChatListRaw();return __memo(__drawChatListRaw)}
 function __drawChatListRaw(){try{sysEnsure();favEnsure();fixSysLang()}catch(e){}if(pq&&pq.trim()&&view==='chats'){drawPeople();return}const L=$('#clist');if(!L)return;const ql=q.trim().toLowerCase();L.innerHTML='';const items=[];
-chatIdx().filter(k=>k.split('::').includes(me)&&(msgs(k).some(x=>!x.del)||sysC(k))&&(window.__arch?isArch(k):!isArch(k))).forEach(k=>{const peer=k.split('::').find(x=>x!==me)||me,m=msgs(k),last=m.slice().reverse().find(x=>!x.del);
+chatIdx().filter(k=>k.split('::').includes(me)&&(msgs(k).some(x=>!x.del)||sysC(k))&&(window.__arch?isArch(k):!isArch(k))).forEach(k=>{const peer=k.split('::').find(x=>x!==me)||me;if(window.arevAccount.hidden(peer,users()[peer]))return;const m=msgs(k),last=m.slice().reverse().find(x=>!x.del);
 let snip=last?preview(last):'';if(ql){const hit=m.slice().reverse().find(x=>(x.text||'').toLowerCase().includes(ql));const nameHit=peer.includes(ql)||nickOf(peer).toLowerCase().includes(ql);if(!hit&&!nameHit)return;if(hit)snip=hit.text}
 items.push({k,peer,snip,t:last?last.t:0,n:unreadOf(k)})});
 items.sort((a,b)=>(sysC(b.k)-sysC(a.k))||(pinnedC(b.k)-pinnedC(a.k))||(b.t-a.t));
@@ -836,12 +836,12 @@ else if(AK.length&&localStorage['psArchHide_'+me]!=='1'){let n=0;AK.forEach(k=>n
 updateNavBadge()}
 function drawPeople(){window.arevDirectory?.draw($('#clist'),pq)}
 function restrictSheet(u){const d=users()[u]||{},byBlock=(d.bk||[]).includes(me);openSheet(`<div style="text-align:center;padding:10px 6px">${av(u,72)}<div style="font-size:34px;margin:10px 0 4px">${byBlock?'🚫':'🔒'}</div><div style="font-weight:800;font-size:17px;margin-bottom:6px">${byBlock?'This user has blocked you':'This user has restricted incoming messages'}</div><div class="sub">${byBlock?'You can’t message or call them.':(d.pm==='contacts'?'They only accept messages from people they wrote to first.':'You can’t message them right now.')}</div><button class="btn" data-act="close" style="margin-top:12px">Got it</button></div>`)}
-function openPerson(u){if(u===SYSU){resetChatUI();openChat(ckey(me,SYSU));return}const db=users();if(!db[u]){toast(t('notFound'));return}if(!isBlocked(u)&&!canMessage(u)){restrictSheet(u);return}resetChatUI();openChat(ckey(me,u))}
+function openPerson(u){if(window.arevAccount.hidden(u,users()[u])){toast(t('notFound'));return}if(u===SYSU){resetChatUI();openChat(ckey(me,SYSU));return}const db=users();if(!db[u]){toast(t('notFound'));return}if(!isBlocked(u)&&!canMessage(u)){restrictSheet(u);return}resetChatUI();openChat(ckey(me,u))}
 function drfAll(){let o={};try{o=J('gDraft_'+me,{})||{}}catch(e){}try{Object.keys(localStorage).forEach(k=>{const p='psDr_'+(me||'')+'_';if(k.indexOf(p)===0&&localStorage[k])o[k.slice(p.length)]=localStorage[k]})}catch(e){}return o}
 function drfSave(){try{if(!chat)return;const v=$('#cIn')?$('#cIn').value:'';const o=drfAll();if(v&&v.trim())o[chat]=v;else delete o[chat];wr('gDraft_'+me,o);if(v&&v.trim())localStorage['psDr_'+(me||'')+'_'+chat]=v;else localStorage.removeItem('psDr_'+(me||'')+'_'+chat)}catch(e){}}
 function drfPaint(){try{const all=drfAll();document.querySelectorAll('#clist .chat[data-chat]').forEach(d=>{const k=d.dataset.chat,sm=d.querySelector('small');if(!sm)return;if(sm.dataset.snip===undefined)sm.dataset.snip=sm.innerHTML;const dv=all[k];if(dv&&String(dv).trim()){sm.innerHTML='<span class="drfw"><span class="drf">'+esc(AT('Черновик','Draft'))+':</span> '+esc(String(dv).slice(0,40))+'</span>'}else if(sm.dataset.snip!==undefined){sm.innerHTML=sm.dataset.snip}})}catch(e){}}
 function drfSet(k){try{const el=$('#cIn');if(!el)return;const v=drfAll()[k]||'';el.value=v;if(v){el.focus({preventScroll:true});try{el.setSelectionRange(v.length,v.length)}catch(e){}}}catch(e){}}
-function openChat(k){try{drfSave()}catch(e){}
+function openChat(k){if(!me||!k||window.arevAccount.hidden(peerOf(k),users()[peerOf(k)]))return;try{drfSave()}catch(e){}
 try{setReply(null)}catch(e){}try{localStorage.gChat=k;localStorage.gChatMe=me}catch(e){}chat=k;view='chat';render();setTimeout(()=>drfSet(k),0)}
 function peerOf(k){return k.split('::').find(x=>x!==me)||me}
 function isOnline(u){return !!(conns[u]&&conns[u].open)}
@@ -989,13 +989,13 @@ ${m.from===me&&m.text&&!m.kind&&!m.mid?`<div class="r2" data-act="editMsg" data-
 <div class="r2" data-act="delMine" data-id="${id}"><div class="ico" style="background:#ff9f0a">${ic('trash')}</div><div class="grow"><b>Delete for me</b></div></div>
 ${m.from===me?`<div class="r2" data-act="delMsg" data-id="${id}"><div class="ico" style="background:#ff3b30">${ic('trash')}</div><div class="grow"><b>${t('delete')}</b><small>${t('delBoth')}</small></div></div>`:''}</div>`)}
 function peerFor(){return peerOf(chat)}
-function toggleRx(id,e){const {a,m}=findMsg(id);if(!m)return;m.rx=m.rx||{};if(m.rx[me]===e)delete m.rx[me];else m.rx[me]=e;saveMsgs(chat,a);drawMsgs();closeSheet();sendEvt({t:'rx',from:me,to:peerFor(),id,e:m.rx[me]||''})}
+function toggleRx(id,e){if(!chat||window.arevAccount.hidden(peerOf(chat),users()[peerOf(chat)]))return;const {a,m}=findMsg(id);if(!m)return;m.rx=m.rx||{};if(m.rx[me]===e)delete m.rx[me];else m.rx[me]=e;saveMsgs(chat,a);drawMsgs();closeSheet();sendEvt({t:'rx',from:me,to:peerFor(),id,e:m.rx[me]||''})}
 function togglePin(id){const {a,m}=findMsg(id);if(!m)return;m.pin=!m.pin;saveMsgs(chat,a);drawMsgs();closeSheet();sendEvt({t:'pin',from:me,to:peerFor(),id,on:!!m.pin})}
 function deleteMsg(id){const {a,m}=findMsg(id);if(!m||m.from!==me)return;m.del=Date.now();delete m.pin;delete m.rx;saveMsgs(chat,a);drawMsgs();closeSheet();sendEvt({t:'del',from:me,to:peerFor(),id})}
 function copyMsg(id){const {m}=findMsg(id);if(m&&navigator.clipboard)navigator.clipboard.writeText(m.text||'').then(()=>toast(t('copied')));closeSheet()}
 async function sendEvt(o){const owner=me;try{if(!fam)throw 0;await pub(o);return true}catch(e){const q=J('psOut_'+owner,[]);q.push(o);localStorage['psOut_'+owner]=JSON.stringify(q.slice(-300));setTimeout(flushRelay,3000);return false}}
 /* contact profile */
-function contactSheet(u){if(u===SYSU)return;const d=users()[u]||{},al=aliasMap()[u]||'';
+function contactSheet(u){if(u===SYSU||window.arevAccount.hidden(u,users()[u]))return;const d=users()[u]||{},al=aliasMap()[u]||'';
 openSheet(`<div class="bar" style="justify-content:flex-end"><button class="ibtn" data-act="close">${ic('close')}</button></div>
 <div style="text-align:center;display:flex;flex-direction:column;align-items:center">${av(u,96)}<h2 style="margin:10px 0 2px">${esc(nickOf(u))}${vb(u)}</h2><div class="sub">@${esc(u)}</div>${al&&d.nick?`<div class="sub">${t('theirName')}: ${esc(d.nick)}</div>`:''}${d.bio?`<p style="margin:8px 0">${esc(d.bio)}</p>`:''}</div>
 <div class="row" style="justify-content:center;margin:12px 0"><button class="pill" data-act="callA">${ic('phone')}</button><button class="pill" data-act="callV">${ic('cam')}</button></div>
@@ -1419,7 +1419,7 @@ async function adSync(){
    }
    ADS.cm=id;
   }
-  adSave();if(badge)adPaintBadges();if(gift)adPaintProjectedGifts();if(ev.length<100){if(chainReady)adSync.statusAt=Date.now();break;}
+  adSave();window.arevAccount.repaint();if(badge)adPaintBadges();if(gift)adPaintProjectedGifts();if(ev.length<100){if(chainReady)adSync.statusAt=Date.now();break;}
  }
  // Replay only historical signed removals, never applying an exact UID removal to an unrelated incarnation.
  if((+ADS.deletionReplay||0)<(+ADS.cm||0)){
@@ -1427,7 +1427,7 @@ async function adSync(){
   for(const e of prev){const id=+e.time;if(!Number.isSafeInteger(id)||id<=(+ADS.deletionReplay||0)||id>(+ADS.cm||0))continue;
    const c=parse(e);if(c?.act==='delete'&&await VALID(c,id))adApply(c);ADS.deletionReplay=id;
   }
-  adSave();
+  adSave();window.arevAccount.repaint();
  }
  // Rebuild canonical badges and public gifts once, independently of the live cursor.
  if((+ADS.adReplay||0)<(+ADS.cm||0)){
@@ -1486,24 +1486,35 @@ function badgeStatus(u){
  return {v:!!badge?.v,k:badge?.k||'genuine',d:auth.d,b:auth.b}
 }
 function vb(u){if(u===SYSU)return VB_SVG;const x=badgeStatus(u);return (x&&x.v&&!x.d&&!x.b)?VB_SVG:''}
-const regBad=u=>{const x=REG[u];return !!(x&&(x.b||x.d))};
+const regBad=u=>{const x=REG[u];return !!(x&&(x.b||x.d))||window.arevAccount.inactive(u,users()[u])};
 const regWhy=u=>{const x=REG[u];return x&&x.d?'This account has been deleted':x&&x.b?'This user has been blocked':''};
 function newUid(){try{if(crypto.randomUUID)return crypto.randomUUID().replace(/-/g,'')}catch(e){}return [...crypto.getRandomValues(new Uint8Array(16))].map(b=>b.toString(16).padStart(2,'0')).join('')}
 let regBusy=false,regGate=false,adHintPending=false;
 function regWipeLocal(u){try{const db=users();delete db[u];saveUsers(db);const idx=chatIdx(),keep=[];idx.forEach(k=>{if(k.split('::').includes(u)){try{localStorage.removeItem('psM2_'+k)}catch(e){}}else keep.push(k)});saveIdx(keep);Object.keys(localStorage).forEach(k=>{if(k.endsWith('_'+u)&&/^(ps|g)/.test(k))localStorage.removeItem(k)});localStorage.gAccs=JSON.stringify(myAccs().filter(x=>x!==u))}catch(e){}}
 function wipeSweep(){return;try{if(!ADS.wipe)return;const db=users();Object.keys(db).forEach(u=>{const c=db[u];if(!c||c.bot||u===SYSU||u===me)return;if((c.rt||c.t||0)<ADS.wipe)regWipeLocal(u)});try{renderAuthTiles()}catch(e){}}catch(e){}}
 setInterval(()=>{if(!me&&!document.hidden){adSync().then(()=>{regRebuild();wipeSweep()}).catch(()=>{})}},4000);
-function regGateShow(st){if(regGate)return;regGate=true;const who=me,del=st==='deleted',blocked=st==='blocked';
+async function regGateShow(st){if(regGate)return;regGate=true;const who=me,del=st==='deleted',blocked=st==='blocked';
  const wording=(ru,en)=>arevCaptchaWord(ru,en);
  const title=del?wording('Аккаунт удалён администратором','Account deleted by an administrator'):blocked?wording('Доступ к аккаунту заблокирован','Account access blocked'):wording('Аккаунт больше недоступен','Account unavailable');
- try{localStorage.removeItem('psMe');sessionStorage.setItem('psForcedOut','1')}catch(_){}
- if(del&&who){try{window.__safeDrop(who)}catch(_){}regWipeLocal(who)}
+ try{localStorage.removeItem('psMe');localStorage.removeItem('gAddFrom');sessionStorage.setItem('psForcedOut','1')}catch(_){}
+ const roster=myAccs().filter(u=>u!==who),account=users()[who];
+ if(who&&window.arevAccount.gone(st)){
+  localStorage.gAccs=JSON.stringify(roster);
+  // Keep the revoked identity and historical data inaccessible, rather than deleting
+  // chats or keys that another account on this device may still own.
+  window.arevAccount.mark(who,account,st);
+ }
  me=null;
  try{es?.close()}catch(_){}try{window.__rtCh?.unsubscribe()}catch(_){}try{peer?.destroy()}catch(_){}try{cs=null;const pending=pendingCall;pendingCall=null;pending?.close();endCall();recStop(false);camOvClose()}catch(_){}
  $('#app').style.display='none';
  const el=document.createElement('div');el.id='regGate';el.style.cssText='position:fixed;inset:0;background:var(--bg);color:var(--text);z-index:10000;display:grid;place-content:center;text-align:center;padding:24px;gap:12px';
  el.innerHTML=`<b style="font-size:22px">${esc(title)}</b><div class="sub">${esc(window.arevAccount.word(st))}</div><button type="button" class="btn" id="regGateOk">${esc(wording('На экран входа','Back to sign-in'))}</button>`;
- document.body.append(el);$('#regGateOk').onclick=()=>location.reload()
+ document.body.append(el);const ok=$('#regGateOk');ok.hidden=roster.length>0;
+ // Prefer the most recently added available saved account. Never pick an ordinary contact
+ // or any account currently known to be revoked; an outage alone isn't revocation.
+ const next=await window.arevAccount.fallback(roster);
+ if(next&&!me){accPick(next);return}
+ ok.hidden=false;ok.onclick=()=>location.reload()
 }
 async function regSync(){if(!me||regBusy||regGate)return;if(document.hidden&&Date.now()-(regSync.t||0)<120000)return;regBusy=true;regSync.t=Date.now();
 try{const db=users(),a=db[me];if(!a||a.peer||a.hash==='peer:')return;if(!a.ruid){a.ruid=newUid();a.rt=a.rt||Date.now();saveUsers(db)}else if(!a.rt){a.rt=a.t||Date.now();saveUsers(db)}const owner=me;
@@ -1514,7 +1525,7 @@ try{const db=users(),a=db[me];if(!a||a.peer||a.hash==='peer:')return;if(!a.ruid)
  if(stopped){regGateShow(stopped);return}
  const check=probe?await probe:'unknown';if(owner!==me)return;
  if(check!=='ok'&&check!=='unknown'){regGateShow(check);return}
- regRebuild();wipeSweep();const sig1=JSON.stringify(ADS.u)+JSON.stringify(ADS.del)+ADS.wipe;try{if(+localStorage.gAdDump){localStorage.gAdDump='0';adDump().catch(()=>{})}if(+localStorage.gAdCode){localStorage.gAdCode='0';adCodeReq().catch(()=>{})}}catch(e){}const s=REG[me];if(s&&(s.b||s.d)){regGateShow(s.d?'deleted':'blocked');return}
+ regRebuild();wipeSweep();void window.arevAccount.sweep();const sig1=JSON.stringify(ADS.u)+JSON.stringify(ADS.del)+ADS.wipe;try{if(+localStorage.gAdDump){localStorage.gAdDump='0';adDump().catch(()=>{})}if(+localStorage.gAdCode){localStorage.gAdCode='0';adCodeReq().catch(()=>{})}}catch(e){}const s=REG[me];if(s&&(s.b||s.d)){regGateShow(s.d?'deleted':'blocked');return}
  if(!a.lc||!a.lcT||Date.now()-a.lcT>19*60000){const live=users();if(live[owner]?.ruid===a.ruid){live[owner].lc=genCode();live[owner].lcT=Date.now();saveUsers(live);void codePush()}}
  adPresence();
 try{if(sig1!==sig0){updateMeAv();if(view==='chats')drawChatList();else if(view==='chat'){const peer=peerOf(chat),name=$('#onl')?.parentElement?.querySelector('b');if(name&&peer!==me)name.innerHTML=esc(nickOf(peer))+vb(peer);chatState();drawMsgs()}else if(view==='profile')renderProfile();else if(view==='settings')renderSettings()}}catch(e){}
@@ -1592,7 +1603,7 @@ if(o.t==='edit'&&o.from===me&&o.to){const k=ckey(me,o.to),a=msgs(k),m=a.find(x=>
 if(o.user===me||o.from===me)return;
 if((o.t==='msg'||o.t==='media')&&o.to===me&&!allowIn(o.from)){pubX({t:'deny',from:me,to:o.from,id:o.id},o.from);return}
 if((o.t==='csig'||o.t==='callrec'||o.t==='rx'||o.t==='pin'||o.t==='edit')&&o.to===me&&!allowIn(o.from))return;
-if(o.t==='pbg'){try{window.gfPbg(o)}catch(e){}return}if(o.t==='hello'){const u=o.user,db=users();if(!db[u])db[u]={nick:o.nick||u,salt:'',hash:'peer:',peer:true,t:Date.now()};else if(db[u].peer)db[u].nick=o.nick||u;if(db[u].peer&&o.bio!==undefined)db[u].bio=o.bio;if(o.ek&&db[u].ek!==o.ek){db[u].ek=o.ek;delete PEK[u];delete PUBKEYS[u];const owner=me;setTimeout(()=>{if(me===owner)void guardRetry(owner,u).catch(()=>{})},350);}if(o.uid&&/^\d{7,9}$/.test(String(o.uid)))db[u].uid=String(o.uid);if(o.reg&&+o.reg>0)db[u].reg=+o.reg;if(o.gf&&typeof o.gf==='object'){
+if(o.t==='pbg'){try{window.gfPbg(o)}catch(e){}return}if(o.t==='hello'){const u=o.user,db=users();if(o.ru&&ADS.del[o.ru]||window.arevAccount.hidden(u,db[u]))return;if(!db[u])db[u]={nick:o.nick||u,salt:'',hash:'peer:',peer:true,t:Date.now()};else if(db[u].peer)db[u].nick=o.nick||u;if(db[u].peer&&o.bio!==undefined)db[u].bio=o.bio;if(o.ek&&db[u].ek!==o.ek){db[u].ek=o.ek;delete PEK[u];delete PUBKEYS[u];const owner=me;setTimeout(()=>{if(me===owner)void guardRetry(owner,u).catch(()=>{})},350);}if(o.uid&&/^\d{7,9}$/.test(String(o.uid)))db[u].uid=String(o.uid);if(o.reg&&+o.reg>0)db[u].reg=+o.reg;if(o.gf&&typeof o.gf==='object'){
  const a=db[u],stamp=+o.gf.rev||0,known=a.gfRevUid===o.ru?+a.gfRev||0:0;
  if(!known||(stamp>=known&&stamp<Date.now()+300000)){
   const opened=document.querySelectorAll('.gfL[data-prof]');
@@ -1785,7 +1796,7 @@ function helloObj(){const pv=privOf();return {t:'hello',user:me,ek:IDPUB,ru:((us
 function canMessage(u){if(u===me)return true;const d=users()[u]||{};if(regBad(u))return false;if(isBlocked(u))return false;if((d.bk||[]).includes(me))return false;if(d.pm==='none')return false;if(d.pm==='contacts')return (d.pc||[]).includes(me);return true}
 function allowIn(u){if(regBad(u))return false;if(isBlocked(u))return false;const pv=privOf();if(pv.msg==='all')return true;if(pv.msg==='none')return false;return mutualContacts().includes(u)}
 let lastPing=0,lastAct=Date.now();
-function pubX(o,to){pub(o).catch(()=>{});const d=users()[to];if(d&&d.ext)pubP(o).catch(()=>{})}
+function pubX(o,to){if(window.arevAccount.hidden(to,users()[to]))return;pub(o).catch(()=>{});const d=users()[to];if(d&&d.ext)pubP(o).catch(()=>{})}
 function pubLS(o){if(o.ts&&!o.off&&window.__lsB&&Date.now()-window.__lsB<4000)return;window.__lsB=Date.now();pub(o).catch(()=>{}).finally(()=>{window.__lsB=0});if(hasExt())pubP(o).catch(()=>{})}
 function pingSeen(force,hid){if(!fam||!me)return;if(document.hidden&&!hid)return;const pv=privOf();
 if(pv.seen==='none'){if(force||!pingSeen.h||Date.now()-pingSeen.h>120000){pingSeen.h=Date.now();pubLS({t:'ls',user:me,ts:0,sp:'none'})}return}
@@ -2304,7 +2315,7 @@ document.addEventListener('touchstart',e=>{if(view!=='chat'){el=null;return}cons
 document.addEventListener('touchmove',e=>{if(!el)return;const p=e.touches[0];dx=p.clientX-sx;const dy=p.clientY-sy;if(!act){if(dx<-12&&Math.abs(dx)>Math.abs(dy)*1.5)act=true;else if(Math.abs(dy)>12){el=null;return}}if(act){el.style.transition='none';el.style.transform='translateX('+Math.max(dx,-90)+'px)'}},{passive:true});
 document.addEventListener('touchend',()=>{if(!el)return;const b=el;el=null;b.style.transition='transform .2s';b.style.transform='';if(act&&dx<-60){window.__lp=Date.now();setReply(b.dataset.id)}act=false},{passive:true})})();
 const arKey=()=>'psArch_'+me;const archList=()=>J(arKey(),[]);const isArch=k=>archList().includes(k);
-const archKeys=()=>{const AL=archList();return chatIdx().filter(k=>k.split('::').includes(me)&&AL.includes(k)&&msgs(k).some(x=>!x.del))};
+const archKeys=()=>{const AL=archList();return chatIdx().filter(k=>k.split('::').includes(me)&&AL.includes(k)&&!window.arevAccount.hidden(peerOf(k),users()[peerOf(k)])&&msgs(k).some(x=>!x.del))};
 function toggleArch(k,quiet){if(!k)return;let pe='';try{pe=peerOf(k)}catch(x){}window.__swp=false;if(pe===SYSU||pe===me){closeSheet();return}const a=archList(),i=a.indexOf(k);if(i>=0)a.splice(i,1);else a.push(k);localStorage[arKey()]=JSON.stringify(a);closeSheet();const nowA=i<0;if(window.__arch&&!a.some(x=>chatIdx().includes(x)))window.__arch=false;toast(nowA?AT('Чат перенесён в архив','Chat moved to archive'):AT('Чат возвращён из архива','Chat restored from archive'));if(view==='chats')drawChatList()}
 function archMenu(){const n=archKeys().length;openSheet(`<div class="bar" style="justify-content:space-between"><b>${AT('Архив','Archive')}</b><button class="ibtn" data-act="close">${ic('close')}</button></div><div class="grp"><div class="r2" data-act="archReadAll"><div class="ico" style="background:#2f9bff">✓</div><div class="grow"><b>${AT('Прочитать все','Mark all as read')}</b><small>${AT('Прочитать все чаты в архиве','Mark all archived chats as read')}</small></div></div><div class="r2" data-act="archHide"><div class="ico" style="background:#8e8e93">🙈</div><div class="grow"><b>${AT('Скрыть','Hide')}</b><small>${AT('Потяните список вниз, чтобы открыть архив','Pull the list down to show the archive')}</small></div></div></div>`)}
 function archReadAll(){let c=0;archKeys().forEach(k=>{if(unreadOf(k)){c++;const a=msgs(k);a.forEach(m=>{if(m.from!==me)m.s=true});saveMsgs(k,a)}try{markRead(k)}catch(x){}});closeSheet();toast(c?AT('Все чаты в архиве прочитаны','All chats in the archive are read'):AT('В архиве нет непрочитанных чатов','No unread chats in the archive'));try{updateNavBadge()}catch(x){}if(view==='chats')drawChatList()}
@@ -2743,10 +2754,10 @@ function onDot(u,sz){try{if(!me||!u||u===me)return '';const s=seenText(u);if(!s)
 const myAccs=()=>{const a=J('gAccs',[]);return Array.isArray(a)?a:[]};
 function addMyAcc(u){const a=myAccs();if(u&&!a.includes(u)){a.push(u);localStorage.gAccs=JSON.stringify(a)}}
 
-const accList=()=>{const db=users();let a=myAccs().filter(u=>db[u]);if(me&&db[me]&&!a.includes(me))a.unshift(me);return a};
+const accList=()=>{const db=users();let a=myAccs().filter(u=>window.arevAccount.saved(u,db[u]));if(me&&window.arevAccount.saved(me,db[me])&&!a.includes(me))a.unshift(me);return a};
 const accNick=u=>(users()[u]&&users()[u].nick)||u;
 function accountsSheet(){openSheet(`<div class="bar" style="justify-content:space-between"><b>${X('My accounts')}</b><button class="ibtn" data-act="close">${ic('close')}</button></div><div class="sub">${X('You are now signed in as @')}${esc(me)}. ${X('Only accounts you signed in to on this device are listed here. Each has its own chats.')}</div><div class="grp">${accList().map(u=>`<div class="r2" data-act="accPick" data-id="${esc(u)}">${av(u,40)}<div class="grow"><b>${esc(accNick(u))}${vb(u)}</b><small>@${esc(u)}${u===me?' '+X('· you are here now'):''}</small></div>${u===me?'':`<button class="ibtn" data-act="accDel" data-id="${esc(u)}">${ic('close')}</button>`}</div>`).join('')}</div><button class="btn" data-act="accAdd">＋ ${X('Add account')}</button>`)}
-function accPick(u){if(u===me){closeSheet();return}try{peer&&peer.destroy()}catch(e){}try{localStorage.removeItem('gLoginPend');localStorage.removeItem('gChat');localStorage.removeItem('gChatMe');localStorage.gView='chats';localStorage.gAccSwitched='1'}catch(e){}localStorage.psMe=u;location.reload()}
+function accPick(u){if(!window.arevAccount.saved(u,users()[u])){toast(window.arevAccount.word('deleted'));return}if(u===me){closeSheet();return}try{peer&&peer.destroy()}catch(e){}try{localStorage.removeItem('gLoginPend');localStorage.removeItem('gChat');localStorage.removeItem('gChatMe');localStorage.gView='chats';localStorage.gAccSwitched='1'}catch(e){}localStorage.psMe=u;location.reload()}
 async function accDel(u){if(u===me||!await uiAsk('Remove @'+u+' from the list on this device? The account itself is not deleted.'))return;localStorage.gAccs=JSON.stringify(myAccs().filter(x=>x!==u));accountsSheet()}
 async function accGo(u){accPick(u)}
 /* devices */
@@ -3626,7 +3637,7 @@ official:[tr('Официальный аккаунт','Official account'),tr('Э�
 const t0=T[K];layer(`<div class="gfS" style="text-align:center"><div style="display:flex;justify-content:flex-end"><button class="gfX" data-gf="close">✕</button></div><div style="width:86px;height:86px;margin:2px auto 12px;display:flex;align-items:center;justify-content:center">${badgeSvg(c)}</div><div style="font-weight:800;font-size:18px;margin-bottom:10px">${esc(t0[0])}</div><div style="opacity:.88;line-height:1.5;font-size:14.5px;margin-bottom:18px;text-align:center">${esc(t0[1]).replace(/\.\s+/g,'.<br>')}</div><button class="gfBtn" data-gf="close">${L('Close')}</button></div>`,'sh')}
 function orgSheet(n,i){layer(`<div class="gfS" style="text-align:center"><div style="display:flex;justify-content:flex-end"><button class="gfX" data-gf="close">✕</button></div><div class="orgb csBig" style="margin:0 auto;width:92px;height:92px;font-size:46px;cursor:default">${orgIcon({i})}</div><div style="font-weight:800;font-size:17px;margin:16px 0">${esc(orgTxt(n))}</div><button class="gfBtn" data-gf="close">${L('Close')}</button></div>`,'sh')}
 function orgOwnSheet(){layer(`<div class="gfS"><div style="display:flex;justify-content:flex-end"><button class="gfX" data-gf="close">✕</button></div><div class="csBig">${ORG_SVG}</div><div style="font-weight:800;font-size:18px;text-align:center;margin:14px 0 8px">${esc(t('orgOwn'))}</div><div style="text-align:center;margin-bottom:12px"><span class="csDev">${esc(t('inDev'))}</span></div><div style="opacity:.85;line-height:1.45;font-size:14px;text-align:center">${esc(t('orgOwnD'))}</div><button class="gfBtn" data-gf="close">${L('Close')}</button></div>`,'sh')}
-function prof(u,fromChat){if(!users()[u]){toast(t('notFound'));return}document.querySelectorAll('.gfL[data-prof]').forEach(x=>x.remove());const d=layer('','',{'data-prof':u});d.dataset.chat=fromChat?'1':'';drawProf(d);peerFetch(u)}
+function prof(u,fromChat){if(!users()[u]||window.arevAccount.hidden(u,users()[u])){toast(t('notFound'));return}document.querySelectorAll('.gfL[data-prof]').forEach(x=>x.remove());const d=layer('','',{'data-prof':u});d.dataset.chat=fromChat?'1':'';drawProf(d);peerFetch(u)}
 window.arevShowDirectoryProfile=(u,fromChat)=>prof(u,fromChat);
 function drawProf(d){if(window.__agProfileDefer?.(d,()=>{if(d.isConnected)drawProf(d)}))return;const u=d.dataset.prof,db=users()[u]||{};const hb=pbgCss(pbgOf(u))||PBG[0];const online=(typeof seenText==='function')?seenText(u):'';const o=orgOf(u);
 const info=infoRows(db,u).map(([a,b])=>`<div class="rw"><small>${esc(a)}</small><div>${esc(b)}</div></div>`).join('');
@@ -4510,7 +4521,7 @@ function settingsGiftAllowed(scope,owner,to){
  if(!me||owner!==me)return false;
  return scope==='settings-buy'?to===me:scope==='settings-send'&&settingsGiftPeers().includes(to)
 }
-const peersList=()=>{try{const o=chatIdx().map(k=>peerOf(k)).filter((u,i,a)=>u&&u!==me&&u!==SYSU&&a.indexOf(u)===i&&users()[u]);return [me].concat(o)}catch(e){return[me]}};
+const peersList=()=>{try{const o=chatIdx().map(k=>peerOf(k)).filter((u,i,a)=>u&&u!==me&&u!==SYSU&&a.indexOf(u)===i&&users()[u]&&!window.arevAccount.hidden(u,users()[u]));return [me].concat(o)}catch(e){return[me]}};
 const toName=u=>u===me?tr('Себе','Myself'):nickOf(u);
 const avOf=u=>{if(u===me)return '<div class="agav">⭐</div>';try{return av(u,40)}catch(e){return '<div class="agav">👤</div>'}};
 function shop(to,scope='',stack=false){if(!me)return;SH.owner=me;SH.scope=scope;SH.to=to||'';SH.step=to?'shop':'to';SH.sel=null;SH.hide=false;SH.cm='';drawShop(ov(stack))}
@@ -4531,7 +4542,7 @@ function postGift(u,text){const k=mirrorEnsure(u),nid=uid(),now=Date.now();
  if(fast){window.__fast[nid]=1;fastSend(k,nid)}else flushRelay();
  if(view==='chat'&&chat===k){try{drawMsgs()}catch(e){}}
  return {k,nid,now}}
-function sendGift(u,g,hide,cm){if(!u||(u!==me&&!users()[u])){toast(tr('Выбери получателя','Pick a recipient'));return false}
+function sendGift(u,g,hide,cm){if(window.arevAccount.hidden(u,users()[u]))return false;if(!u||(u!==me&&!users()[u])){toast(tr('Выбери получателя','Pick a recipient'));return false}
  if(!canMessage(u)){toast(t('restricted'));return false}
  if(bal()<g.p){toast(tr('Недостаточно Лучей','Not enough Rays'));return false}
  const self=u===me,c=String(cm||'').trim().slice(0,120);

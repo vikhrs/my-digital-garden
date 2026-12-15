@@ -4,7 +4,7 @@
  const norm=s=>String(s||'').normalize('NFKC').replace(/[\u200b-\u200f\u202a-\u202e\u2060\u2066-\u2069\ufeff]/g,'').trim().replace(/^@/,'').trim().toLowerCase();
  const locale=(ru,en)=>typeof lang==='string'&&lang==='ru'?ru:en;
  let query=null;
- const valid=(u,profile,pid)=>username.test(u)&&!regBad(u)&&!window.arevAccount.local(u,profile,pid);
+ const valid=(u,profile,pid)=>username.test(u)&&!(profile?regBad(u):!pid&&regBad(u))&&!window.arevAccount.local(u,profile,pid);
  async function lookup(q,{exact=false,signal}={}){
   if(!username.test(q))return [];
   const pattern=q.replace(/_/g,'\\_')+(exact?'':'%');
@@ -59,6 +59,7 @@
  function remember(d){
   const db=users(),u=d.user;if(!valid(u,db[u],d.pid))return false;
   if(!db[u]){db[u]={nick:d.nick,peer:true,hash:'peer:',publicId:d.pid||'',t:Date.now()};saveUsers(db)}
+  else if(db[u].peer&&!db[u].publicId&&d.pid){db[u].publicId=d.pid;saveUsers(db)}
   return true;
  }
  let pickSeq=0;
@@ -100,7 +101,7 @@
   for(const m of s.matchAll(tokens)){
    html+=highlight(s.slice(i,m.index));const raw=m[0];i=m.index+raw.length;
    if(raw[0]==='@'){
-    const u=norm(raw);html+=`<button type="button" class="arev-mention" data-username="${esc(u)}">${highlight(raw)}</button>`;
+    const u=norm(raw);if(window.arevAccount.hidden(u,users()[u])){html+=highlight(raw);continue}html+=`<button type="button" class="arev-mention" data-username="${esc(u)}">${highlight(raw)}</button>`;
    }else{
     const u=raw.replace(/[.,;:!?)}\]]+$/g,'');
     html+=`<a class="mlink" href="${esc(u)}" data-u="${esc(u)}">${highlight(u)}</a>`+highlight(raw.slice(u.length));

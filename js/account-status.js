@@ -24,10 +24,79 @@
   flights.set(u,run);void run.finally(()=>{if(flights.get(u)===run)flights.delete(u)});return run
  }
  function local(u,a,id){
-  const legacy=adStatus(u,a?.ruid,a?.rt);
-  if(legacy.d||UUID.test(id||a?.publicId||'')&&ADS.accountDel?.[JSON.stringify([u,id||a.publicId])])return 'deleted';
+  if(!NAME.test(u||'')||u===SYSU)return '';
+  const legacy=adStatus(u,a?.ruid,a?.rt||a?.t),pid=String(id||a?.publicId||'').toLowerCase();
+  const canonical=NAME.test(a?.publicName||'')?a.publicName:u;
+  const removed=ADS.accountDel||{};
+  if(UUID.test(pid)&&(removed[JSON.stringify([u,pid])]||removed[JSON.stringify([canonical,pid])]))return 'deleted';
+  if(legacy.d){
+   // A historic, UUID-bound removal must not hide a different server
+   // registration found later under the same name.
+   const boundHistory=!a?.ruid&&UUID.test(pid)&&!ADS.u[u]?.dlLegacy&&
+    Object.keys(removed).some(k=>k.startsWith('["'+u+'",'));
+   if(!boundHistory)return 'deleted';
+  }
   if(legacy.b)return 'blocked';
   return ''
+ }
+ const keyFor=(u,a)=>'arevAccountStatus:'+JSON.stringify([u,a?.ruid||'',a?.publicId||'']);
+ const gone=s=>['deleted','missing','stale'].includes(s);
+ function remembered(u,a){try{return localStorage.getItem(keyFor(u,a))||''}catch(_){return ''}}
+ function mark(u,a,s){try{localStorage.setItem(keyFor(u,a),s)}catch(_){}}
+ function hidden(u,a){
+  return NAME.test(u||'')&&u!==SYSU&&(local(u,a)==='deleted'||!!a&&gone(remembered(u,a)))
+ }
+ function inactive(u,a){return hidden(u,a)||local(u,a)==='blocked'||!!a&&remembered(u,a)==='blocked'}
+ const saved=(u,a)=>!!a&&!a.peer&&!a.bot&&!a.sys&&a.hash!=='peer:'&&!inactive(u,a);
+ async function fallback(names){
+  const db=users(),options=[...new Set(names)].reverse().filter(u=>saved(u,db[u]));let offline=null;
+  for(let i=0;i<options.length;i+=6){
+   const results=await Promise.all(options.slice(i,i+6).map(async u=>[u,await state(u,db[u])]));
+   // Unknown candidates may be valid offline, but favor a positively verified one.
+   const ok=results.find(([u,s])=>s==='ok'&&saved(u,users()[u]));if(ok)return ok[0];
+   offline||=results.find(([u,s])=>s==='unknown'&&saved(u,users()[u]))?.[0]||null;
+  }
+  return offline&&saved(offline,users()[offline])?offline:null;
+ }
+ let paints='',sweepAt=0,sweepOffset=0,flight=null;
+ function repaint(){
+  if(!me)return;
+  const db=users(),bad=Object.keys(db).filter(u=>hidden(u,db[u])).sort().join(',');
+  const stamp=me+'|'+bad+'|'+JSON.stringify(ADS.accountDel||{});
+  if(stamp===paints)return;paints=stamp;
+  if(view==='chat'&&chat&&hidden(peerOf(chat),db[peerOf(chat)])){try{closeSheet();closePop()}catch(_){}go('chats')}
+  document.querySelectorAll('.gfL[data-prof]').forEach(x=>{if(hidden(x.dataset.prof,db[x.dataset.prof]))x.remove()});
+  try{if(call&&hidden(call.u,db[call.u]))endCall()}catch(_){}
+  if(view==='chats'){const list=document.querySelector('#clist');if(list)list.__h='';window.__M=0;drawChatList()}
+  else if(view==='settings'&&!document.querySelector('#sheet[style*="flex"]'))renderSettings();
+ }
+ async function sweep(){
+  if(!me||document.hidden||Date.now()-sweepAt<16000)return;
+  if(flight)return flight;
+  sweepAt=Date.now();const owner=me,d=users();
+  const candidates=[...new Set([...myAccs(),...chatIdx().filter(k=>k.split('::').includes(owner)).map(peerOf)])]
+    .filter(u=>u!==owner&&u!==SYSU&&UUID.test(d[u]?.publicId||'')&&!gone(remembered(u,d[u])));
+  const group=candidates.slice(sweepOffset,sweepOffset+40);sweepOffset=sweepOffset+40>=candidates.length?0:sweepOffset+40;
+  if(!group.length)return;
+  const name=u=>NAME.test(d[u].publicName||'')?d[u].publicName:u;
+  const names=[...new Set(group.map(name))].filter(u=>NAME.test(u));
+  flight=(async()=>{
+   const c=new AbortController(),timer=setTimeout(()=>c.abort(),4200);
+   try{
+    const url=new URL(SB_URL+'/rest/v1/profiles');
+    url.search=new URLSearchParams({select:'username,id,is_banned',username:'in.('+names.join(',')+')',limit:String(names.length+1)}).toString();
+    const res=await fetch(url,{headers:{apikey:SB_KEY},signal:c.signal,cache:'no-store'});if(!res.ok||me!==owner)return;
+    const rows=await res.json();if(!Array.isArray(rows)||rows.some(p=>!names.includes(p.username)||!UUID.test(p.id)))return;
+    const observed=new Map(rows.map(p=>[p.username,p]));if(observed.size!==rows.length||me!==owner)return;
+    const db=users();
+    for(const u of group){
+     if(!db[u]||d[u].ruid!==db[u].ruid||d[u].publicId!==db[u].publicId)continue;
+     const p=observed.get(name(u)),outcome=!p?'missing':p.id.toLowerCase()!==d[u].publicId.toLowerCase()?'stale':p.is_banned?'blocked':'';
+     if(outcome)mark(u,d[u],outcome);else if(remembered(u,d[u])==='blocked'){try{localStorage.removeItem(keyFor(u,d[u]))}catch(_){}}
+    }
+    repaint()
+   }catch(_){}finally{clearTimeout(timer);flight=null}
+  })();return flight
  }
  async function state(u,a,{fresh=false}={}){
   const stopped=local(u,a);if(stopped)return stopped;
@@ -38,7 +107,7 @@
   const ad=local(u,a,p.id)||canonical!==u&&local(canonical,a,p.id);if(ad)return ad;
   // A device that already received an authoritative denial should not
   // reopen the same cached session just because it is now offline.
-  const key='arevAccountStatus:'+JSON.stringify([u,a?.ruid||'',a?.publicId||'']);
+  const key=keyFor(u,a);
   let last='';try{last=localStorage.getItem(key)||''}catch(_){}
   if(p.state==='unknown')return ['missing','stale','blocked'].includes(last)?last:'unknown';
   const observed=p.state==='ok'&&a?.publicId&&(!UUID.test(a.publicId)||a.publicId.toLowerCase()!==p.id)?'stale':p.state;
@@ -65,5 +134,5 @@
   if(status==='deleted'||status==='missing'||status==='stale')return W('Этот аккаунт больше недоступен. Старый код входа не действует.','This account is no longer available. Its old sign-in code no longer works.');
   return W('Не удалось проверить аккаунт. Проверь интернет и попробуй снова.','Could not check the account. Check your connection and try again.');
  }
- window.arevAccount=Object.freeze({profile,state,local,bindAuthorized,word,uuid:s=>UUID.test(s||'')})
+ window.arevAccount=Object.freeze({profile,state,local,bindAuthorized,word,gone,mark,hidden,inactive,saved,fallback,repaint,sweep,uuid:s=>UUID.test(s||'')})
 })();
