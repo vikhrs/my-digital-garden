@@ -8,17 +8,19 @@ try{Object.defineProperty(window,'localStorage',{configurable:true,get:function(
 <script>try{if(String(window.name).indexOf('ARV:')===0){var __o=JSON.parse(window.name.slice(4));window.name='';Object.keys(__o).forEach(function(k){if(localStorage.getItem(k)==null)localStorage.setItem(k,__o[k])})}}catch(e){}</script>
 <script>(function(){
 var DB='arevSafe';
+window.reuseOwnedStorage=function(k,u){return ['aGC','aG','aGm','aGv','aR','aT','aTk','gDevGone','gDevs','gDevSince','gDraft','gFavW','gSysW','psAl','psArch','psArchHide','psBio','psBlk','psLO','psLR','psLS','psMesh','psMute','psNotifOn','psOut','psPbgv','psPinC','psPriv','psSK','psSbP','psSb','psSched','psSeen','psStSeen','psSt','psTurn','psVerReq','psWa'].some(function(prefix){return k===prefix+'_'+u})};
 function op(cb){try{var r=indexedDB.open(DB,1);r.onupgradeneeded=function(){r.result.createObjectStore('s')};r.onsuccess=function(){try{cb(r.result)}catch(e){}};}catch(e){}}
 function J(k,d){try{return JSON.parse(localStorage.getItem(k))||d}catch(e){return d}}
 function getAll(db,cb){var a=db.transaction('s').objectStore('s'),x=a.get('all'),y=a.get('drop'),res={};x.onsuccess=function(){res.all=x.result;y.onsuccess=function(){res.drop=y.result||'[]';cb(res)}}}
+function staleReuseKey(k,lu,bu){return Object.keys(lu).some(function(u){var a=lu[u],b=bu[u];return a&&a.generationSince&&(!b||a.ruid!==b.ruid)&&reuseOwnedStorage(k,u)})}
 window.__safeSnap=function(){try{var cu=J('psUsers2',{});if(!Object.keys(cu).length)return;var o={};Object.keys(localStorage).forEach(function(k){if(k!=='psMe'&&/^(ps|g|a)/.test(k))o[k]=localStorage.getItem(k)});
 op(function(db){getAll(db,function(r){var drop=JSON.parse(r.drop),old=r.all?JSON.parse(r.all):null;if(old){var bu=JSON.parse(old.psUsers2||'{}');var lost=Object.keys(bu).some(function(u){return !bu[u].bot&&u!=='arevchat'&&!cu[u]&&drop.indexOf(u)<0});if(lost)return}
-db.transaction('s','readwrite').objectStore('s').put(JSON.stringify(o),'all')})})}catch(e){}};
+var st=db.transaction('s','readwrite').objectStore('s');st.put(JSON.stringify(o),'all');st.put(JSON.stringify(drop.filter(function(u){return !cu[u]||!cu[u].generationSince})),'drop')})})}catch(e){}};
 window.__safeDrop=function(u){try{op(function(db){getAll(db,function(r){var d=JSON.parse(r.drop);if(d.indexOf(u)<0)d.push(u);db.transaction('s','readwrite').objectStore('s').put(JSON.stringify(d),'drop')})})}catch(e){}};
 op(function(db){getAll(db,function(r){try{if(!r.all)return;var o=JSON.parse(r.all),drop=JSON.parse(r.drop);var lu=J('psUsers2',{}),bu=JSON.parse(o.psUsers2||'{}');
-var gone=Object.keys(bu).filter(function(u){return !lu[u]&&!bu[u].bot&&u!=='arevchat'&&drop.indexOf(u)<0});if(!gone.length){var ch=0;Object.keys(o).forEach(function(k){if(k==='psUsers2'||k==='psChatIdx2'||k==='psMe'||k==='psLang2'||/^psM2_/.test(k))return;if(drop.some(function(u){return k.slice(-(u.length+1))==='_'+u}))return;if(localStorage.getItem(k)==null){localStorage.setItem(k,o[k]);ch=1}});if(ch){try{if(!sessionStorage.getItem('gSafeR2')){sessionStorage.setItem('gSafeR2','1');location.reload()}}catch(e){}}return}
+var gone=Object.keys(bu).filter(function(u){return !lu[u]&&!bu[u].bot&&u!=='arevchat'&&drop.indexOf(u)<0});if(!gone.length){var ch=0;Object.keys(o).forEach(function(k){if(k==='psUsers2'||k==='psChatIdx2'||k==='psMe'||k==='psLang2'||/^psM2_/.test(k))return;if(drop.some(function(u){return k.slice(-(u.length+1))==='_'+u})||staleReuseKey(k,lu,bu))return;if(localStorage.getItem(k)==null){localStorage.setItem(k,o[k]);ch=1}});if(ch){try{if(!sessionStorage.getItem('gSafeR2')){sessionStorage.setItem('gSafeR2','1');location.reload()}}catch(e){}}return}
 gone.forEach(function(u){lu[u]=bu[u]});
-Object.keys(o).forEach(function(k){if(k==='psUsers2'||k==='psChatIdx2'||k==='psLang2')return;if(localStorage.getItem(k)==null)localStorage.setItem(k,o[k])});
+Object.keys(o).forEach(function(k){if(k==='psUsers2'||k==='psChatIdx2'||k==='psLang2'||staleReuseKey(k,lu,bu))return;if(localStorage.getItem(k)==null)localStorage.setItem(k,o[k])});
 var li=J('psChatIdx2',[]),bi=JSON.parse(o.psChatIdx2||'[]');bi.forEach(function(k){if(li.indexOf(k)<0)li.push(k)});
 localStorage.setItem('psUsers2',JSON.stringify(lu));localStorage.setItem('psChatIdx2',JSON.stringify(li));
 try{if(!sessionStorage.getItem('gSafeR')){sessionStorage.setItem('gSafeR','1');location.reload()}}catch(e){}}catch(e){}})});
@@ -588,6 +590,7 @@ html.arev-boot #arevBoot{position:fixed;inset:0;z-index:2147483647;display:flex;
 <script src="js/chat-history.js"></script>
 <script src="js/history-transfer.js"></script>
 <script src="js/account-status.js"></script>
+<script src="js/account-reuse.js"></script>
 <script src="js/device-auth.js"></script>
 <script src="js/directory.js"></script>
 <script>
@@ -647,7 +650,7 @@ async function persistMsgs(k){if(!DEVK)return;const owner=me,cut=arevChatCutoff(
 async function devKey(){const d=await kdb();const st=d.transaction('k','readwrite').objectStore('k');const got=await new Promise((res,rej)=>{const r=st.get('device');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});if(got)return got;const k=await crypto.subtle.generateKey({name:'AES-GCM',length:256},false,['encrypt','decrypt']);d.transaction('k','readwrite').objectStore('k').put(k,'device');return k}
 async function loadMsgStore(){try{DEVK=await devKey()}catch(e){return}
 const owner=me,prefix=arevScopedMessagePrefix(owner),keys=Object.keys(localStorage);
-for(const key of keys.filter(k=>k.startsWith('psM2_')).concat(keys.filter(k=>k.startsWith(prefix)))){
+for(const key of (arevGenerationSince(owner)?[]:keys.filter(k=>k.startsWith('psM2_'))).concat(keys.filter(k=>k.startsWith(prefix)))){
  const scoped=key.startsWith(prefix),k=key.slice(scoped?prefix.length:5);
  if(me!==owner||!k.split('::').includes(owner))continue;
  try{const v=JSON.parse(localStorage.getItem(key));let read=[];
@@ -764,29 +767,6 @@ async function arevCaptchaTransfer(topic){
  const proof=await arevCaptchaSolve('transfer');if(!proof)return null;
  return arevCaptchaPost('transfer',proof,topic?{topic}:{});
 }
-async function serverRegister(n,u,p,fc,proof,consent){
-  const sb=getSupabase();
-  const response=await arevCaptchaPost('register',proof,{username:u,nickname:n,password:p,consent});
-  if(!response.user?.id||!response.access_token||!response.refresh_token)throw new Error('Signup session missing');
-  const {data,error}=await sb.auth.setSession({access_token:response.access_token,refresh_token:response.refresh_token});
-  if(error||data?.user?.id!==response.user.id)throw new Error('Signup session could not be opened');
-  const {error:perr}=await sb.from('profiles').upsert({id:data.user.id,username:u,nick:n,is_verified:false,is_banned:false});
-  if(perr)throw perr;
-  return data.user;
-}
-async function register(){const n=$('#rNick').value.trim(),u=$('#rUser').value.trim().toLowerCase(),p=genCode(),fc='',E=k=>$('#rErr').textContent=t(k);
-if(!n||!u||!p)return E('e1r');if(!/^[a-z0-9_]{3,20}$/.test(u))return E('e5');if(u===SYSU)return E('e3');
-if(users()[u]&&!users()[u].peer){
- const saved=accList().includes(u);
- $('#rErr').textContent=saved?arevCaptchaWord('Этот аккаунт уже сохранён на устройстве. Открой список и выбери @'+u+'; код не нужен.','This account is already saved on this device. Choose @'+u+' from the list; no code is needed.'):
- arevCaptchaWord('На устройстве остались данные этого аккаунта, но сохранённого входа нет. Чтобы войти, нужен код с устройства, где аккаунт ещё открыт. Для новой регистрации выбери другое имя.','This device still has data for that account, but no saved sign-in. Use a code from a device where you are still signed in, or choose another name to register.');
- renderAuthTiles();return
-}
-const getConsent=()=>window.arevSignupConsent?.read();if(!getConsent()){$('#rErr').textContent=arevConsentMessage();return}if(arevAuthBusy)return;arevAuthBusy=true;let canonical;try{const proof=await arevCaptchaSolve('register');if(!proof)return;const consent=getConsent();if(!consent||$('#pageReg').classList.contains('hidden'))return;canonical=await serverRegister(n,u,p,fc,proof,consent)}catch(e){const em=String(e&&e.message||e);if((e&&['USERNAME_TAKEN','username_taken'].includes(e.code))||/already registered|already been registered|already exists|duplicate key|unique constraint/i.test(em)){$('#rErr').textContent=t('usernameTaken');return}$('#rErr').textContent=em.slice(0,180);return}finally{arevAuthBusy=false}
-try{await adSync()}catch(e){}
-if(ADS.u[u]&&ADS.u[u].b)return E('e3');
-const db=users();
-const salt=Math.random().toString(36).slice(2);db[u]={nick:n,salt,hash:await hashPw(p,salt),fam:fc,lc:genCode(),lcT:Date.now(),t:Date.now(),ruid:newUid(),rt:Date.now(),publicId:canonical.id,publicName:u};saveUsers(db);start(u)}
 async function serverLogin(u,p){try{const r=await fetch('/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({user:u,password:p})});if(!r.ok)return null;return await r.json()}catch(e){return null}}
 function renderAuthTiles(){
  const section=$('#accTiles');if(!section)return;
@@ -874,8 +854,9 @@ updateNavBadge()}
 function drawPeople(){window.arevDirectory?.draw($('#clist'),pq)}
 function restrictSheet(u){const d=users()[u]||{},byBlock=(d.bk||[]).includes(me);openSheet(`<div style="text-align:center;padding:10px 6px">${av(u,72)}<div style="font-size:34px;margin:10px 0 4px">${byBlock?'🚫':'🔒'}</div><div style="font-weight:800;font-size:17px;margin-bottom:6px">${byBlock?'This user has blocked you':'This user has restricted incoming messages'}</div><div class="sub">${byBlock?'You can’t message or call them.':(d.pm==='contacts'?'They only accept messages from people they wrote to first.':'You can’t message them right now.')}</div><button class="btn" data-act="close" style="margin-top:12px">Got it</button></div>`)}
 function openPerson(u){if(window.arevAccount.hidden(u,users()[u])){toast(t('notFound'));return}if(u===SYSU){resetChatUI();openChat(ckey(me,SYSU));return}const db=users();if(!db[u]){toast(t('notFound'));return}if(!isBlocked(u)&&!canMessage(u)){restrictSheet(u);return}resetChatUI();openChat(ckey(me,u))}
-function drfAll(){let o={};try{o=J('gDraft_'+me,{})||{}}catch(e){}try{Object.keys(localStorage).forEach(k=>{const p='psDr_'+(me||'')+'_';if(k.indexOf(p)===0&&localStorage[k])o[k.slice(p.length)]=localStorage[k]})}catch(e){}return o}
-function drfSave(){try{if(!chat)return;const v=$('#cIn')?$('#cIn').value:'';const o=drfAll();if(v&&v.trim())o[chat]=v;else delete o[chat];wr('gDraft_'+me,o);if(v&&v.trim())localStorage['psDr_'+(me||'')+'_'+chat]=v;else localStorage.removeItem('psDr_'+(me||'')+'_'+chat)}catch(e){}}
+const drfPrefix=()=>arevGenerationSince()?'arevDraft:'+arevHistoryKey(me)+':':'psDr_'+(me||'')+'_';
+function drfAll(){let o={};try{o=J('gDraft_'+me,{})||{}}catch(e){}try{Object.keys(localStorage).forEach(k=>{const p=drfPrefix();if(k.indexOf(p)===0&&localStorage[k])o[k.slice(p.length)]=localStorage[k]})}catch(e){}return o}
+function drfSave(){try{if(!chat)return;const v=$('#cIn')?$('#cIn').value:'';const o=drfAll();if(v&&v.trim())o[chat]=v;else delete o[chat];wr('gDraft_'+me,o);if(v&&v.trim())localStorage[drfPrefix()+chat]=v;else localStorage.removeItem(drfPrefix()+chat)}catch(e){}}
 function drfPaint(){try{const all=drfAll();document.querySelectorAll('#clist .chat[data-chat]').forEach(d=>{const k=d.dataset.chat,sm=d.querySelector('small');if(!sm)return;if(sm.dataset.snip===undefined)sm.dataset.snip=sm.innerHTML;const dv=all[k];if(dv&&String(dv).trim()){sm.innerHTML='<span class="drfw"><span class="drf">'+esc(AT('Черновик','Draft'))+':</span> '+esc(String(dv).slice(0,40))+'</span>'}else if(sm.dataset.snip!==undefined){sm.innerHTML=sm.dataset.snip}})}catch(e){}}
 function drfSet(k){try{const el=$('#cIn');if(!el)return;const v=drfAll()[k]||'';el.value=v;if(v){el.focus({preventScroll:true});try{el.setSelectionRange(v.length,v.length)}catch(e){}}}catch(e){}}
 function openChat(k){if(!me||!k||window.arevAccount.hidden(peerOf(k),users()[peerOf(k)]))return;try{drfSave()}catch(e){}
@@ -1043,7 +1024,7 @@ window.__fast={};
 function hasContent(s){s=String(s||'').replace(/[\u200B-\u200F\u2060\u2800\u3164\u115F\u1160\uFEFF\u00AD\u034F\u180E]/g,'').trim();return /[\p{L}\p{N}\p{P}\p{S}]/u.test(s)}
 async function fastSend(k,id){window.__txHold=Date.now();try{const a=msgs(k),m=a.find(x=>x.id===id);if(!m||m.ok||m.mid||m.kind)return;const to=peerOf(k);let et,fbk=0;const wireReply=guardSafeReply(m.rp);window.__fStage='encrypt text';et=await __to(encText(to,m.text),15000,'encText timeout');const sg=await signPayload({t:'msg',id:m.id,from:me,to,et,ts:m.t,rp:wireReply,fw:m.fw});const pp=pub({t:'msg',id:m.id,from:me,to,et,sg,ts:m.t,nick:nickOf(me),rp:wireReply,fw:m.fw,fbk});let early=false;try{const jn=window.__rtCh&&window.__rtCh.state==='joined';await Promise.race([pp.catch(()=>{}),new Promise(z=>setTimeout(z,jn?300:1200))]);early=true}catch(e){}if(!early)await pp;else pp.catch(()=>{const c=msgs(k),y=c.find(z=>z.id===id);if(y&&y.ok){y.ok=false;saveMsgs(k,c);try{flushRelay()}catch(e){}}});const b=msgs(k),x=b.find(y=>y.id===id);if(x){x.ok=true;saveMsgs(k,b)}if(view==='chat'&&chat===k)drawMsgs();try{pushRemote(to,'ArevChat · '+nickOf(me),t('newMsg'),4)}catch(e){}}catch(e){try{flushErr(e)}catch(_){}}finally{delete window.__fast[id];try{flushRelay()}catch(e){}}}
 function sendMsg(){window.__txHold=Date.now();const v=$('#cIn').value.trim().slice(0,1500);if(!hasContent(v)||!chat)return;if(!canMessage(peerOf(chat))){toast(t('restricted'));return}
-const nid=uid();addMsg(chat,{id:nid,from:me,to:peerOf(chat),text:v,t:Date.now(),ok:false});$('#cIn').value='';try{const d0=drfAll();delete d0[chat];wr('gDraft_'+me,d0);localStorage.removeItem('psDr_'+(me||'')+'_'+chat)}catch(e){}drawMsgs();try{const ci=$('#cIn');if(ci){ci.focus({preventScroll:true});try{ci.setSelectionRange(0,0)}catch(e){}}}catch(e){}let useFast=true;try{const pv=privOf();if(pv.msg==='contacts'||pv.seen==='contacts')useFast=false}catch(e){}if(useFast){window.__fast[nid]=1;fastSend(chat,nid)}else flushRelay()}
+const nid=uid();addMsg(chat,{id:nid,from:me,to:peerOf(chat),text:v,t:Date.now(),ok:false});$('#cIn').value='';try{const d0=drfAll();delete d0[chat];wr('gDraft_'+me,d0);localStorage.removeItem(drfPrefix()+chat)}catch(e){}drawMsgs();try{const ci=$('#cIn');if(ci){ci.focus({preventScroll:true});try{ci.setSelectionRange(0,0)}catch(e){}}}catch(e){}let useFast=true;try{const pv=privOf();if(pv.msg==='contacts'||pv.seen==='contacts')useFast=false}catch(e){}if(useFast){window.__fast[nid]=1;fastSend(chat,nid)}else flushRelay()}
 async function sendFile(f){if(!f||!f.size||!chat)return;if(!canMessage(peerOf(chat))){toast(t('restricted'));return}
 if(!/^(image|video)\//.test(f.type||'')){if(f.size>MEDIA_MAX){toast(t('tooBig'));return}const fid=uid(),fm='m'+fid;await idbPut(fm,f);addMsg(chat,{id:fid,from:me,text:'',kind:'file',mid:fm,name:f.name||'file',size:f.size,t:Date.now(),ok:false});drawMsgs();flushRelay();return}const pe=peerOf(chat);if(f.size>MEDIA_MAX*(f.type.startsWith('video/')?1:6)){toast(t('tooBig'));return}
 const isV=f.type.startsWith('video/');let blob=f,prev='';if(!isV&&f.size>MEDIA_MAX)blob=await shrinkImg(f,3200);if(!blob.size||blob.size>MEDIA_MAX){toast(t('tooBig'));return}
@@ -1110,8 +1091,8 @@ async function encFamBuf(buf){const iv=crypto.getRandomValues(new Uint8Array(12)
 async function decFamBuf(buf){return await crypto.subtle.decrypt({name:'AES-GCM',iv:buf.slice(0,12)},fam.key,buf.slice(12))}
 let IDK=null,IDSIG=null,IDPUB=null;const PEK={},PUBKEYS={};
 let kdbp;function kdb(){return kdbp||(kdbp=new Promise((res,rej)=>{const r=indexedDB.open('arevchatKeys',1);r.onupgradeneeded=()=>{const d=r.result;if(!d.objectStoreNames.contains('k'))d.createObjectStore('k')};r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}))}
-async function idKeys(){if(IDK&&IDSIG)return IDPUB;const d=await kdb();const st=d.transaction('k','readwrite').objectStore('k');const got=await new Promise((res,rej)=>{const r=st.get('identity');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});
-if(got&&got.priv&&got.sign&&got.pub){IDK=got.priv;IDSIG=got.sign;IDPUB=got.pub}else{const kp=await crypto.subtle.generateKey({name:'ECDH',namedCurve:'P-256'},false,['deriveKey','deriveBits']);const skp=await crypto.subtle.generateKey({name:'ECDSA',namedCurve:'P-256'},false,['sign','verify']);IDPUB=b64u(new Uint8Array(await crypto.subtle.exportKey('raw',kp.publicKey)))+'.'+b64u(new Uint8Array(await crypto.subtle.exportKey('raw',skp.publicKey)));const st2=d.transaction('k','readwrite').objectStore('k');st2.put({priv:kp.privateKey,sign:skp.privateKey,pub:IDPUB},'identity')}
+async function idKeys(){if(IDK&&IDSIG)return IDPUB;const d=await kdb();const st=d.transaction('k','readwrite').objectStore('k');const slot=arevGenerationSince()?'identity:'+arevHistoryKey(me):'identity';const got=await new Promise((res,rej)=>{const r=st.get(slot);r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});
+if(got&&got.priv&&got.sign&&got.pub){IDK=got.priv;IDSIG=got.sign;IDPUB=got.pub}else{const kp=await crypto.subtle.generateKey({name:'ECDH',namedCurve:'P-256'},false,['deriveKey','deriveBits']);const skp=await crypto.subtle.generateKey({name:'ECDSA',namedCurve:'P-256'},false,['sign','verify']);IDPUB=b64u(new Uint8Array(await crypto.subtle.exportKey('raw',kp.publicKey)))+'.'+b64u(new Uint8Array(await crypto.subtle.exportKey('raw',skp.publicKey)));const st2=d.transaction('k','readwrite').objectStore('k');st2.put({priv:kp.privateKey,sign:skp.privateKey,pub:IDPUB},slot)}
 return IDPUB}
 async function peerKey(u){if(PEK[u])return PEK[u];const ek=(users()[u]||{}).ek;if(!ek)throw new Error('no-peer-key');const raw=String(ek).split('.')[0]||ek;const k=await crypto.subtle.importKey('raw',unb64u(raw),{name:'ECDH',namedCurve:'P-256'},false,[]);PEK[u]=k;return k}
 async function verifyKey(u){if(PUBKEYS[u])return PUBKEYS[u];const ek=(users()[u]||{}).ek;if(!ek)throw new Error('no-peer-key');const raw=String(ek).split('.')[1]||ek;const k=await crypto.subtle.importKey('raw',unb64u(raw),{name:'ECDSA',namedCurve:'P-256'},false,['verify']);PUBKEYS[u]=k;return k}
@@ -1128,8 +1109,8 @@ const chatGuardId=/^[a-zA-Z0-9._:-]{1,100}$/;
 const guardSlots=new Map(), guardBacklogs=new Map();
 const guardBytes=x=>new TextEncoder().encode(x);
 const guardPair=(a,b)=>[a,b].sort();
-const guardSlot=(a,b)=>'chat-guard/v1/'+JSON.stringify([a,b]);
-const guardQueueSlot=a=>'chat-guard-pending/v1/'+a;
+const guardSlot=(a,b)=>'chat-guard/v1/'+JSON.stringify(arevGenerationSince(a)?[a,b,arevHistoryKey(a)]:[a,b]);
+const guardQueueSlot=a=>'chat-guard-pending/v1/'+a+(arevGenerationSince(a)?'/'+arevHistoryKey(a):'');
 const guardLabel=(ru,en)=>typeof lang!=='undefined'&&lang==='ru'?ru:en;
 const guardOwner=(u)=>!!me&&!!u&&me!==u&&u!==SYSU&&chatGuardName.test(me)&&chatGuardName.test(u);
 async function guardRead(slot){
@@ -1611,7 +1592,7 @@ async function pull(urgent=false){
  }}catch(e){}finally{polling=false;if(pullAgain){pullAgain=false;void pull()}}
 }
 async function gotEvent(j,P){if(window.__geoBlocked)return;if(!j||j.event!=='message'||!j.message)return;const old=!!(j.at&&Date.now()-Date.parse(j.at)>600000),vold=!!(j.at&&Date.now()-Date.parse(j.at)>3*864e5);if(P){if(j.time)localStorage['psSbP_'+me]=j.time}else{if(j.time)sinceT=Math.max(sinceT,j.time);localStorage['psSb_'+me]=sinceT}
-if(seen[j.id])return;seen[j.id]=1;try{const a0=users()[me];if(a0&&a0.rt&&j.at&&Date.parse(j.at)<a0.rt-120000)return}catch(e){}let o;try{o=await (P?unsealP(j.message):unseal(j.message))}catch{return}if(!o)return;
+if(seen[j.id])return;seen[j.id]=1;try{const a0=users()[me];if(j.at&&(arevGenerationSince()?Date.parse(j.at)<=arevGenerationSince():a0&&a0.rt&&Date.parse(j.at)<a0.rt-120000))return}catch(e){}let o;try{o=await (P?unsealP(j.message):unseal(j.message))}catch{return}if(!o)return;
 if(o.t==='protected1'){
   if(P||!(o.to===me||o.from===me))return;
   const owner=me,frame=o;
@@ -3007,7 +2988,7 @@ function scheduleCloudSave(){if(!me)return;clearTimeout(__cloudT);__cloudT=setTi
 async function cloudSave(){
  try{
   if(!me||!fam||!fam.key)return;
-  if(cloudReadOK.get(me)!==fam)return;
+  if(arevGenerationSince()||cloudReadOK.get(me)!==fam)return;
   if(typeof flushing!=='undefined'&&flushing){scheduleCloudSave();return}
   const chats=chatIdx().filter(k=>k.split('::').includes(me));
   if(!chats.length)return;
@@ -3023,7 +3004,7 @@ async function cloudSave(){
 async function cloudRestore(){
  try{
   if(!me||!fam||!fam.key)return;
-  const owner=me,current=fam;
+  const owner=me,current=fam;if(arevGenerationSince(owner))return;
   const r=await fetch(SB_URL+'/storage/v1/object/public/'+SB_BUCKET+'/cloud/'+encodeURIComponent(owner)+'.bin',{cache:'no-store',signal:window.__sg(8000)});
   if(me!==owner||fam!==current)return;
   if(r.status===404){cloudReadOK.set(owner,current);return}
@@ -5259,8 +5240,8 @@ function collect(){const db=users(),others=Object.keys(db).filter(u=>u!==me),key
  Object.keys(localStorage).forEach(k=>{if(!/^(ps|g)/.test(k)||EXC.test(k))return;if(others.some(u=>k.endsWith('_'+u)))return;const v=localStorage.getItem(k);if(v==null||v.length>1500000)return;keys[k]=v});
  const u=db[me]?Object.assign({},db[me]):null;return {v:1,ts:Date.now(),keys,user:u}}
 async function enc(o){const iv=crypto.getRandomValues(new Uint8Array(12));const ct=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},fam.key,new TextEncoder().encode(JSON.stringify(o))));const b=new Uint8Array(12+ct.length);b.set(iv);b.set(ct,12);return b}
-window.profSave=async function(){try{if(!me||!fam||!fam.key||!ready||busy)return;const o=collect();if(!o.user)return;const h=JSON.stringify([o.keys,o.user]);if(h===lastH)return;busy=true;const r=await fetch(URLP(),{method:'POST',headers:{apikey:SB_KEY,'Content-Type':'application/octet-stream','x-upsert':'true'},body:await enc(o)});if(r.ok)lastH=h}catch(e){console.warn('profSave',e)}finally{busy=false}};
-window.profRestore=async function(){try{if(!me||!fam||!fam.key)return;const r=await fetch(URLP(),{cache:'no-store'});if(r.status>=500)return;if(!r.ok){ready=true;return}
+window.profSave=async function(){try{if(!me||!fam||!fam.key||!ready||busy||arevGenerationSince())return;const o=collect();if(!o.user)return;const h=JSON.stringify([o.keys,o.user]);if(h===lastH)return;busy=true;const r=await fetch(URLP(),{method:'POST',headers:{apikey:SB_KEY,'Content-Type':'application/octet-stream','x-upsert':'true'},body:await enc(o)});if(r.ok)lastH=h}catch(e){console.warn('profSave',e)}finally{busy=false}};
+window.profRestore=async function(){try{if(!me||!fam||!fam.key||arevGenerationSince())return;const r=await fetch(URLP(),{cache:'no-store'});if(r.status>=500)return;if(!r.ok){ready=true;return}
  const buf=new Uint8Array(await r.arrayBuffer());const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:buf.slice(0,12)},fam.key,buf.slice(12));const d=JSON.parse(new TextDecoder().decode(pt));let ch=false;
  Object.keys(d.keys||{}).forEach(k=>{if(localStorage.getItem(k)==null){localStorage.setItem(k,d.keys[k]);ch=true}});
  if(d.user){const db=users();const lu=db[me];if(lu){Object.keys(d.user).forEach(f=>{if(/^(hash|salt|t|uid|reg)$/.test(f))return;const lv=lu[f];if(lv==null||lv===''||lv===false){if(d.user[f]!=null&&d.user[f]!==''){lu[f]=d.user[f];ch=true}}});if(ch)saveUsers(db)}}

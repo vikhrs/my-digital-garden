@@ -25,7 +25,7 @@ async function codePush(strict,history){
    const still=()=>!codeNewBusy&&me===owner&&users()[owner]?.lc===c&&codeLeft(users()[owner])>0;
    if(last?.rev)return false;
    if(!still())return false;
-   const rec={u:owner,n:a.nick||owner,f:a.fam||'',b:String(a.bio||'').slice(0,200),t:a.lcT,r:a.ruid||'',rt:a.rt||0,pid:a.publicId||'',pn:a.publicName||owner};
+   const rec={u:owner,n:a.nick||owner,f:a.fam||'',b:String(a.bio||'').slice(0,200),t:a.lcT,r:a.ruid||'',rt:a.rt||0,pid:a.publicId||'',pn:a.publicName||owner,gs:arevGenerationSince(owner)||undefined};
    if(last&&(last.u!==owner||last.t!==a.lcT))return false;
    if(history||last?.history)rec.history=history||last.history;
    if(last?.u&&!['u','n','f','b','t','r','rt','pid','pn'].some(k=>last[k]!==rec[k])&&last.history?.topic===rec.history?.topic)return true;
@@ -138,7 +138,9 @@ async function login(cArg){
   }
   try{await codeConsume(c,rec.u)}catch(e){E.textContent=w('Не удалось подтвердить вход. Проверь интернет и попробуй снова.','Could not redeem the code. Check your connection and try again.');return}
   const db=users(),old=db[rec.u]||{};
-  db[rec.u]=Object.assign(old.ruid===rec.r?old:{},{publicId:claim.publicId,publicName:claim.publicName,nick:rec.n,salt:'',hash:'code:'+rec.u,fam:rec.f||'',bio:rec.b||'',ruid:rec.r,rt:claim.rt,lc:'',lcT:0,t:Date.now()});
+  const gen=Number(rec.gs)||0;
+  const generationSince=Number.isSafeInteger(gen)&&gen>0&&gen<=Date.now()+120000&&claim.publicId?gen:(old.ruid===rec.r?old.generationSince||0:0);
+  db[rec.u]=Object.assign(old.ruid===rec.r?old:{},{publicId:claim.publicId,publicName:claim.publicName,nick:rec.n,salt:'',hash:'code:'+rec.u,fam:rec.f||'',bio:rec.b||'',ruid:rec.r,rt:claim.rt,generationSince,lc:'',lcT:0,t:Date.now()});
   saveUsers(db);E.textContent='';localStorage.gLoginPend='1';await start(rec.u,history);
  }catch(e){E.textContent=e?.message||w('Не удалось войти.','Sign-in failed.')}finally{arevAuthBusy=false}
 }

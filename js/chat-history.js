@@ -7,7 +7,14 @@ function arevHistoryOwner(k,u){
 function arevHistoryKey(u){return 'arevChatCutoffs:'+u+':'+String(users()[u]?.ruid||'')}
 function arevScopedMessagePrefix(u=me){return arevHistoryKey(u)+':messages:'}
 function arevHistoryMarks(u=me){return u?J(arevHistoryKey(u),{}):{}}
-function arevChatCutoff(k,u=me){return Number(arevHistoryMarks(u)?.[k])||0}
+function arevGenerationSince(u=me){
+ const value=Number(users()[u]?.generationSince)||0;
+ return Number.isSafeInteger(value)&&value>0&&value<=Date.now()+120000?value:0
+}
+function arevChatCutoff(k,u=me){
+ const boundary=typeof k==='string'&&k.split('::').includes(u)?arevGenerationSince(u):0;
+ return Math.max(boundary,Number(arevHistoryMarks(u)?.[k])||0)
+}
 function arevHistoryAfter(k,t){const cut=arevChatCutoff(k);return !cut||Number(t)>cut}
 function arevHistoryFilter(k,list){const cut=arevChatCutoff(k);return cut?list.filter(m=>Number(m?.t)>cut):list}
 function arevHistoryStamp(k,t,arrival){const n=Number(t)||Date.parse(arrival||'')||0;return n||(!arevChatCutoff(k)?Date.now():0)}

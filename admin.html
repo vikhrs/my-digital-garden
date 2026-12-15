@@ -292,6 +292,7 @@ modal(`<div class="mh">${avatar(u,52)}<div class="g"><h2 style="display:flex;ali
 <div class="sec"><div class="h">Доступ</div><button class="btn w ${u.s.b?'p':'d'}" id="a1" ${u.bot?'disabled':''}>${u.s.b?'Разблокировать':'Заблокировать'}</button></div>
 <div class="sec"><div class="h">Опасно</div><button class="btn w d" id="a3" ${u.bot?'disabled':''}>Отозвать доступ в ArevChat</button><button class="btn w" id="aAuth" style="margin-top:8px" ${u.bot?'disabled':''}>Открыть запись в Supabase</button></div>`);
 $('#a4').onclick=closeM;
+$('#aAuth').onclick=()=>{void arevOpenAuthUser(u).catch(()=>toast('Не удалось открыть карточку Supabase',true))};
 $('#a5').onclick=()=>dumpsModal(u);
 $('#a6').onclick=()=>{const code=Array.from(crypto.getRandomValues(new Uint8Array(6))).map(b=>b.toString(16).padStart(2,'0')).join('').toUpperCase();const exp=Date.now()+24*60*60*1000;modal(`<div class="mh"><h2>Код админа</h2></div><div class="dim">@${esc(u.u)} · действует 24 часа</div><div class="card pad" style="text-align:center;font-size:24px;font-weight:800;letter-spacing:2px">${esc(code)}</div><button class="btn w" id="cc">Скопировать код</button>`);$('#cc').onclick=()=>copyTxt(code,'Код скопирован');cmd('admincode',u.u,u.i,code,exp).catch(e=>toast('Код создан, но не отправлен: '+e.message,true))};
 $('#a1').onclick=async()=>{if(!u.s.b&&!await ask('Заблокировать?','Человека выкинет из аккаунта. При входе он увидит, что аккаунт заблокирован. Юзернейм останется за ним.','Заблокировать',true))return;await act(u.s.b?'unblock':'block',u,u.s.b?'Аккаунт разблокирован':'Аккаунт заблокирован')};
@@ -302,7 +303,6 @@ let GMODE='m';const gFill=()=>{const s=$('#gk');if(!s)return;const h=$('#gh');if
 document.querySelectorAll('.gm').forEach(b=>b.onclick=()=>{GMODE=b.dataset.m;document.querySelectorAll('.gm').forEach(x=>x.classList.toggle('on',x===b));gFill()});gFill();
 $('#gb').onclick=async()=>{const q=Math.round(+$('#gq').value);if(!q||q<1||q>100){toast('Сумма: от 1 до 100 за раз',true);return}const k=$('#gk').value;const b=$('#gb');b.disabled=true;try{await cmd('gift',u.u,u.i,JSON.stringify({m:GMODE,k,q,profile:2}));toast('Начисление записано: '+q+' → @'+u.u)}catch(e){toast('Не получилось: '+e.message,true)}b.disabled=false};
 $('#rp').onclick=grant('rays','#rn',1,'Лучей');$('#rm').onclick=grant('rays','#rn',-1,'Лучей');$('#tp').onclick=grant('tickets','#tn',1,'билетов');$('#tm').onclick=grant('tickets','#tn',-1,'билетов');
-$('#aAuth').onclick=()=>void arevOpenAuthUser(u);
 $('#a3').onclick=async()=>{if(!await ask('Отозвать доступ?','У выбранной регистрации @'+u.u+' будет отозван доступ в обновлённых приложениях при подключении. Запись Supabase Auth этим не удаляется.','Отозвать',true,u.u))return;await act('delete',u,'Команда отзыва доступа отправлена')}}
 function fmtCode(c){return (String(c).match(/.{1,4}/g)||[]).join('-')}
 function copyTxt(s,ok){try{if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(s).then(()=>toast(ok));else{const i=document.createElement('textarea');i.value=s;document.body.appendChild(i);i.select();document.execCommand('copy');i.remove();toast(ok)}}catch(e){toast('Не получилось скопировать',true)}}
@@ -358,29 +358,59 @@ const AREV_SUPABASE_AUTH_USERS='https://supabase.com/dashboard/project/sokswjqgt
 async function arevAuthTarget(row,lookup){
  const raw=typeof row?.pid==='string'?row.pid:'';
  const id=raw.toLowerCase(),name=row?.u;
- if(!adminProfileId.test(id)||typeof name!=='string'||!/^[a-z0-9_]{3,20}$/.test(name)||row.bot)return {state:'unlinked'};
+ if(!adminProfileId.test(id)||id==='00000000-0000-0000-0000-000000000000'||typeof name!=='string'||!/^[a-z0-9_]{3,20}$/.test(name)||row.bot)return {state:'unlinked'};
  const found=await lookup(id);
  if(!Array.isArray(found)||found.length>1)return {state:'unknown'};
- if(!found.length)return {state:'missing_profile',id,name};
- if(String(found[0].id).toLowerCase()!==id||found[0].username!==name)return {state:'mismatch'};
+ if(!found.length)return {state:'unverified'};
+ if(!found[0]||typeof found[0].id!=='string'||found[0].id.toLowerCase()!==id||found[0].username!==name)return {state:'mismatch'};
  return {state:'found',id,name};
 }
+function arevDashboardLaunchStatus(result){
+ const box=$('#auLaunch');if(!box||!$('#md').classList.contains('show')||!PRIV)return;
+ const states={launched:'Ссылка передана браузеру. Если нужно, войди в Supabase.',
+  failed:'Не удалось запустить браузер. Скопируй ссылку или открой её вручную в Chrome.',
+  cancelled:'Браузер не открыт. Нажми ссылку ещё раз или скопируй её.'};
+ if(Object.hasOwn(states,result))box.textContent=states[result];
+}
 async function arevOpenAuthUser(row){
- modal('<div id="auCard"><div class="mh"><h2>Учётная запись Supabase</h2></div><p class="dim" role="status" id="auState">Проверяю ID в Supabase…</p><div id="auDetails"></div><div class="row"><button id="auClose" class="btn">Закрыть</button></div></div>');
+ if(row?.bot||!PRIV||sessExpired())return;
+ const owner=PRIV;
+ modal('<div id="auCard"><div class="mh"><h2>Учётная запись Supabase</h2></div>'+
+  '<p class="dim" role="status" id="auState">Проверяю ID в Supabase…</p><div id="auDetails"></div>'+
+  '<div class="row" style="margin:12px 0"><a class="btn p" id="auOpen" href="'+AREV_SUPABASE_AUTH_USERS+'" rel="noreferrer">Открыть список Auth в браузере</a><button type="button" class="btn" id="auCopyLink">Скопировать ссылку</button></div>'+
+  '<input class="f" readonly id="auLink" aria-label="Ссылка на список Supabase Auth" style="user-select:all"><p class="dim" role="status" id="auLaunch">В браузере может потребоваться войти в Supabase.</p>'+
+  '<div class="row"><button id="auClose" class="btn" type="button">Закрыть</button></div></div>');
+ const card=$('#auCard'),state=$('#auState'),details=$('#auDetails'),link=$('#auLink');
+ const active=()=>card.isConnected&&$('#md').classList.contains('show')&&PRIV===owner&&!sessExpired();
+ const copy=async (field,ok,note)=>{
+  if(!active())return;
+  try{await navigator.clipboard.writeText(field.value);if(active())note.textContent=ok;}
+  catch(_){if(active()){field.focus();field.select();note.textContent='Текст выделен. Скопируй его вручную.';}}
+ };
+ link.value=AREV_SUPABASE_AUTH_USERS;
  $('#auClose').onclick=closeM;
- const card=$('#auCard'),state=$('#auState'),details=$('#auDetails');
+ $('#auCopyLink').onclick=()=>void copy(link,'Ссылка скопирована. Вставь её в браузер.',$('#auLaunch'));
+ $('#auOpen').onclick=e=>{
+  if(!active()){e.preventDefault();return;}
+  $('#auLaunch').textContent='Открываю браузер… Если он не появился, скопируй ссылку.';
+ };
  let target;
  try{
   target=await arevAuthTarget(row,id=>sbRequest('GET',SB_URL+'/rest/v1/profiles?'+new URLSearchParams({select:'id,username',id:'eq.'+id,limit:'2',apikey:SB_KEY})));
  }catch(_){target={state:'unknown'}}
- if(!card.isConnected||!$('#md').classList.contains('show'))return;
- if(target.state==='unlinked'){state.textContent='У этой записи нет подтверждённого ID Supabase. Обнови список пользователей. Удалять по одному нику небезопасно.';return}
- if(target.state==='mismatch'){state.textContent='Ник в Supabase не совпал с выбранной записью. Обнови список пользователей.';return}
- if(target.state==='unknown'){state.textContent='Не удалось проверить ID. Проверь интернет и попробуй снова.';return}
- state.textContent=target.state==='found'?'Скопируй ID, открой Supabase, найди по нему запись и нажми Delete user. Запись удаляется только в Supabase.':'Профиля в мессенджере уже нет. Проверь по этому ID, осталась ли отдельно запись Supabase Auth.';
- details.innerHTML='<div class="card pad"><b>@'+esc(target.name)+'</b><input class="f" id="auUid" readonly aria-label="ID записи Supabase Auth" style="margin-top:8px;user-select:all"></div><div class="row" style="margin:12px 0"><button type="button" class="btn" id="auCopy">Скопировать ID</button><a class="btn p" href="'+AREV_SUPABASE_AUTH_USERS+'" rel="noreferrer">Открыть в Supabase</a></div>';
+ if(!active())return;
+ if(target.state!=='found'){
+  const notes={unlinked:'У выбранной записи нет подтверждённого ID Supabase. Обнови список пользователей.',
+   mismatch:'ID и ник выбранной записи не совпали с профилем. Обнови список пользователей.',
+   unverified:'Supabase не вернул профиль по этому ID. Это не доказывает, что учётной записи Auth нет.',
+   unknown:'Не удалось проверить точный ID. Проверь интернет и попробуй снова.'};
+  state.textContent=(notes[target.state]||notes.unknown)+' Общий список можно открыть, но не выбирай запись по одному нику.';
+  return;
+ }
+ state.textContent='ID и ник совпали с профилем. В списке Supabase Auth проверь запись по полному UUID: наличие профиля не подтверждает, что запись Auth ещё существует.';
+ details.innerHTML='<div class="card pad"><b>@'+esc(target.name)+'</b><input class="f" id="auUid" readonly aria-label="Подтверждённый UUID профиля" style="margin-top:8px;user-select:all"></div><button type="button" class="btn" id="auCopy" style="margin-top:8px">Скопировать UUID</button>';
  const field=$('#auUid');field.value=target.id;
- $('#auCopy').onclick=async()=>{try{await navigator.clipboard.writeText(target.id);toast('ID скопирован');}catch(_){field.focus();field.select();}}
+ $('#auCopy').onclick=()=>void copy(field,'UUID скопирован. Найди запись в браузере по нему.',$('#auLaunch'));
 }
 
 function settings(V){V.innerHTML=`<div class="h">Безопасность</div><div class="card"><div class="item"><div class="g"><b>Имя и пароль администратора</b><small>После смены старые данные перестают работать</small></div><button class="btn" id="bs">Изменить</button></div></div>
