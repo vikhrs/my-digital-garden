@@ -827,12 +827,12 @@ async function start(u,history){
  const check=await window.arevAccount.state(u,starting,{fresh:true});
  if(users()[u]?.ruid!==starting.ruid||me&&me!==u)return;
  if(check!=='ok'&&check!=='unknown'){me=u;await regGateShow(check);return}
- me=u;localStorage.psMe=u;void window.arevAccount.bindAuthorized(u,starting);try{await loadMsgStore()}catch(e){}if(history){try{if(!await window.arevHistoryTransfer.apply(u,history))toast(arevCaptchaWord('История загружена, но не вся сохранилась на устройстве.','History loaded, but some could not be saved on this device.'))}catch(e){toast(arevCaptchaWord('Не удалось сохранить историю на устройстве.','Could not save chat history on this device.'))}}try{await idKeys()}catch(e){}try{addMyAcc(u)}catch(e){}lockApp();setTimeout(checkSched,3000);$('#auth').style.display='none';$('#app').style.display='flex';updateMeAv();purgeBots();migrateSeen();famStart(u).catch(e=>{console.error(e);toast('Could not connect to the family channel: '+(e&&e.message?e.message:e))}).finally(()=>{try{render()}catch(e){}});try{if(localStorage.gView==='chat'&&(!localStorage.gChat||localStorage.gChatMe!==me||!String(localStorage.gChat).split('::').includes(me))){localStorage.gView='chats';localStorage.removeItem('gChat')}}catch(e){}
+ me=u;localStorage.psMe=u;localStorage.removeItem('gAuthChoice');void window.arevAccount.bindAuthorized(u,starting);try{await loadMsgStore()}catch(e){}if(history){try{if(!await window.arevHistoryTransfer.apply(u,history))toast(arevCaptchaWord('История загружена, но не вся сохранилась на устройстве.','History loaded, but some could not be saved on this device.'))}catch(e){toast(arevCaptchaWord('Не удалось сохранить историю на устройстве.','Could not save chat history on this device.'))}}try{await idKeys()}catch(e){}try{addMyAcc(u)}catch(e){}lockApp();setTimeout(checkSched,3000);$('#auth').style.display='none';$('#app').style.display='flex';updateMeAv();purgeBots();migrateSeen();famStart(u).catch(e=>{console.error(e);toast('Could not connect to the family channel: '+(e&&e.message?e.message:e))}).finally(()=>{try{render()}catch(e){}});try{if(localStorage.gView==='chat'&&(!localStorage.gChat||localStorage.gChatMe!==me||!String(localStorage.gChat).split('::').includes(me))){localStorage.gView='chats';localStorage.removeItem('gChat')}}catch(e){}
 goRestore();const __nav=document.querySelector('nav');if(__nav&&view!=='chat')__nav.style.display='';
 codeEnsure();
 window.__annNeeded=false;
 try{const pending=localStorage.gLoginPend==='1';localStorage.removeItem('gLoginPend');const switched=localStorage.gAccSwitched==='1';localStorage.removeItem('gAccSwitched');window.__annNeeded=pending&&!switched}catch(e){window.__annNeeded=false}sysEnsure();setTimeout(devAnnounce,2500);setTimeout(devAnnounce,8000);try{localStorage.removeItem('gAddFrom');localStorage.removeItem('psPushText');const ab=document.getElementById('addBack');if(ab)ab.remove()}catch(e){}setTimeout(sbDiag,1500);setTimeout(pushSync,2500);setTimeout(regSync,300)}
-function logout(keep){try{window.__safeSnap()}catch(e){}try{peer&&peer.destroy()}catch{}try{const o={};Object.keys(localStorage).forEach(k=>{if(k!=='psMe'&&/^(ps|g)/.test(k)&&(keep===true||k!=='psLang2'))o[k]=localStorage.getItem(k)});window.name='ARV:'+JSON.stringify(o)}catch(e){}if(keep!==true){try{localStorage.gAccs=JSON.stringify(myAccs().filter(x=>x!==me))}catch(e){}try{localStorage.removeItem('psLang2')}catch(e){}}try{localStorage.removeItem('psMe')}catch(e){}try{sessionStorage.setItem('psForcedOut','1')}catch(e){}location.reload()}
+function logout(keep){try{window.__safeSnap()}catch(e){}try{peer&&peer.destroy()}catch{}try{const o={};Object.keys(localStorage).forEach(k=>{if(k!=='psMe'&&/^(ps|g)/.test(k)&&(keep===true||k!=='psLang2'))o[k]=localStorage.getItem(k)});window.name='ARV:'+JSON.stringify(o)}catch(e){}if(keep!==true){try{localStorage.gAuthChoice='1';localStorage.gAccs=JSON.stringify(myAccs().filter(x=>x!==me))}catch(e){}try{localStorage.removeItem('psLang2')}catch(e){}}try{localStorage.removeItem('psMe')}catch(e){}try{sessionStorage.setItem('psForcedOut','1')}catch(e){}location.reload()}
 
 function purgeBots(){const db=users();let ch=false;for(const k of Object.keys(db)){if(db[k].bot||k==='__botsSeeded'){delete db[k];ch=true}}if(ch){saveUsers(db);saveIdx(chatIdx().filter(k=>!k.split('::').some(x=>!db[x])))}}
 try{if(!localStorage.gBotsPurged){purgeBots();localStorage.gBotsPurged='1'}}catch(e){}
@@ -1536,7 +1536,7 @@ async function regGateShow(st){if(regGate)return;regGate=true;const who=me,del=s
  try{localStorage.removeItem('psMe');localStorage.removeItem('gAddFrom');sessionStorage.setItem('psForcedOut','1')}catch(_){}
  const roster=myAccs().filter(u=>u!==who),account=users()[who];
  if(who&&window.arevAccount.gone(st)){
-  localStorage.gAccs=JSON.stringify(roster);
+  localStorage.gAccs=JSON.stringify(roster);localStorage.removeItem('gAuthChoice');
   // Keep the revoked identity and historical data inaccessible, rather than deleting
   // chats or keys that another account on this device may still own.
   window.arevAccount.mark(who,account,st);
@@ -2799,7 +2799,27 @@ const accList=()=>{
 };
 const accNick=u=>(users()[u]&&users()[u].nick)||u;
 function accountsSheet(){openSheet(`<div class="bar" style="justify-content:space-between"><b>${X('My accounts')}</b><button class="ibtn" data-act="close">${ic('close')}</button></div><div class="sub">${X('You are now signed in as @')}${esc(me)}. ${X('Only accounts you signed in to on this device are listed here. Each has its own chats.')}</div><div class="grp">${accList().map(u=>`<div class="r2" data-act="accPick" data-id="${esc(u)}">${av(u,40)}<div class="grow"><b>${esc(accNick(u))}${vb(u)}</b><small>@${esc(u)}${u===me?' '+X('· you are here now'):''}</small></div>${u===me?'':`<button class="ibtn" data-act="accDel" data-id="${esc(u)}">${ic('close')}</button>`}</div>`).join('')}</div><button class="btn" data-act="accAdd">＋ ${X('Add account')}</button>`)}
-function accPick(u){const account=users()[u];if(!isOwnStoredAccount(u,account)||!window.arevAccount.saved(u,account)){toast(window.arevAccount.word('deleted'));return}if(u===me){closeSheet();return}try{peer&&peer.destroy()}catch(e){}try{localStorage.removeItem('gLoginPend');localStorage.removeItem('gChat');localStorage.removeItem('gChatMe');localStorage.gView='chats';localStorage.gAccSwitched='1';localStorage.removeItem('gAddFrom');sessionStorage.removeItem('gAddFlow')}catch(e){}localStorage.psMe=u;location.reload()}
+function accPrepareSwitch(){
+ try{localStorage.removeItem('gLoginPend');localStorage.removeItem('gChat');localStorage.removeItem('gChatMe');
+  localStorage.gView='chats';localStorage.gAccSwitched='1';localStorage.removeItem('gAddFrom');
+  localStorage.removeItem('gAuthChoice');sessionStorage.removeItem('gAddFlow')}catch(_){}
+}
+function accPick(u){const account=users()[u];if(!isOwnStoredAccount(u,account)||!window.arevAccount.saved(u,account)){toast(window.arevAccount.word('deleted'));return}if(u===me){closeSheet();return}try{peer&&peer.destroy()}catch(e){}accPrepareSwitch();localStorage.psMe=u;location.reload()}
+async function bootSavedAccount(){
+ const root=document.documentElement;
+ const owner=me;
+ if(owner&&isOwnStoredAccount(owner,users()[owner]))return start(owner);
+ me=null;localStorage.removeItem('psMe');root.classList.remove('hasme');
+ // Do not jump away from an intentional logout, Add Account, or an account transfer.
+ const manual=()=>localStorage.gAuthChoice==='1'||sessionStorage.getItem('gAddFlow')||/#(?:c|imp)=/.test(location.hash);
+ const saved=accList();if(manual()||!saved.length)return;
+ let timer;
+ try{
+  const next=await Promise.race([window.arevAccount.fallback(saved),new Promise(resolve=>{timer=setTimeout(()=>resolve(null),5000)})]);
+  if(me||manual()||!next||!accList().includes(next))return;
+  accPrepareSwitch();return await start(next)
+ }finally{clearTimeout(timer);if(!me){root.classList.remove('hasme');renderAuthTiles()}}
+}
 async function accDel(u){if(u===me||!await uiAsk('Remove @'+u+' from the list on this device? The account itself is not deleted.'))return;localStorage.gAccs=JSON.stringify(myAccs().filter(x=>x!==u));accountsSheet()}
 async function accGo(u){accPick(u)}
 /* devices */
@@ -2968,7 +2988,7 @@ document.addEventListener('keydown',e=>{if(e.key!=='Enter')return;if(e.target.id
 window.addEventListener('error',e=>{try{toast('Error: '+e.message)}catch{}});
 applyAll();
 if(savedLang==='ru'&&lang!=='ru'){loadLang('ru',true).then(ok=>{if(ok||Object.keys(T.ru||{}).length>=Object.keys(T.en).length*.6){lang='ru';localStorage.psLang2='ru';applyAll();if(me&&users()[me])render();else renderAuthTiles()}})}
-try{if(!me&&localStorage.gAddFrom&&isOwnStoredAccount(localStorage.gAddFrom,users()[localStorage.gAddFrom])&&!sessionStorage.getItem('gAddFlow')){me=localStorage.psMe=localStorage.gAddFrom;localStorage.removeItem('gAddFrom');document.documentElement.classList.add('hasme')}}catch(e){}if(me&&isOwnStoredAccount(me,users()[me]))window.arevInitialRender=start(me);else{me=null;localStorage.removeItem('psMe');document.documentElement.classList.remove('hasme')}
+try{if(!me&&localStorage.gAddFrom&&isOwnStoredAccount(localStorage.gAddFrom,users()[localStorage.gAddFrom])&&!sessionStorage.getItem('gAddFlow')){me=localStorage.psMe=localStorage.gAddFrom;localStorage.removeItem('gAddFrom');document.documentElement.classList.add('hasme')}}catch(e){}window.arevInitialRender=bootSavedAccount();
 try{if(!me&&localStorage.gAddFrom&&accList().includes(localStorage.gAddFrom)){const bk=document.createElement('button');bk.id='addBack';bk.textContent='✕';bk.setAttribute('aria-label','Back');bk.style.cssText='position:fixed;left:14px;top:14px;z-index:50;width:42px;height:42px;border-radius:50%;border:1px solid var(--line);background:var(--card);color:var(--text);font-size:20px;cursor:pointer';bk.onclick=()=>{try{localStorage.psMe=localStorage.gAddFrom;localStorage.removeItem('gAddFrom');sessionStorage.setItem('gOpenPriv','1');localStorage.gView='settings';localStorage.removeItem('gChat')}catch(e){}location.reload()};document.body.appendChild(bk)}else if(me&&sessionStorage.getItem('gOpenPriv')){sessionStorage.removeItem('gOpenPriv');try{go('settings');privacySheet()}catch(e){}}}catch(e){}
 
 
@@ -5232,7 +5252,7 @@ document.addEventListener('dragstart',function(e){if(!ed(e.target))e.preventDefa
 document.addEventListener('selectionchange',function(){try{var a=document.activeElement;if(a&&(a.tagName==='INPUT'||a.tagName==='TEXTAREA'||a.isContentEditable))return;var sl=getSelection();if(sl&&sl.rangeCount&&!sl.isCollapsed)sl.removeAllRanges()}catch(e){}});
 })();</script><script>
 (function(){
-const EXC=/^(psMe|psUsers2|psChatIdx2|psLang2|gAccs|gView|gChat|gLoginPend|gAccSwitched|gAddFrom|gKicked|gSafeR2?|gBotsPurged|gOpenPriv|psPushText|psForcedOut)$|^psM2_|^psTurn_|^(sb|tr)[A-Z]/;
+const EXC=/^(psMe|psUsers2|psChatIdx2|psLang2|gAccs|gAuthChoice|gView|gChat|gLoginPend|gAccSwitched|gAddFrom|gKicked|gSafeR2?|gBotsPurged|gOpenPriv|psPushText|psForcedOut)$|^psM2_|^psTurn_|^(sb|tr)[A-Z]/;
 let lastH='',ready=false,busy=false;
 const URLP=()=>SB_URL+'/storage/v1/object/'+SB_BUCKET+'/cloud/'+encodeURIComponent(me)+'.p.bin';
 function collect(){const db=users(),others=Object.keys(db).filter(u=>u!==me),keys={};
