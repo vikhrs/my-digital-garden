@@ -355,6 +355,10 @@ V.querySelectorAll('[data-rphoto]').forEach(b=>b.onclick=()=>reportPhotoModal(RE
 V.querySelectorAll('[data-ract]').forEach(b=>b.onclick=()=>rstat(b.dataset.rid,b.dataset.ract,b.dataset.rto))}
 async function rstat(id,st,to){try{await post(T_RST,JSON.stringify({id,status:st==='accept'?'accepted':'rejected',ts:Date.now()}));if(st==='accept'&&to){const u=ALL.find(x=>x.u===to);if(u&&!u.bot)await cmd('block',u.u,u.i)}await loadRstat();await refresh();view();toast(st==='accept'?'Жалоба принята, аккаунт заблокирован':'Жалоба отклонена')}catch(e){toast('Не получилось: '+e.message,true)}}
 const AREV_SUPABASE_AUTH_USERS='https://supabase.com/dashboard/project/sokswjqgtrovluexsokq/auth/users';
+function arevAuthRecordLink(id){
+ const value=typeof id==='string'?id.toLowerCase():'';
+ return AREV_SUPABASE_AUTH_USERS+(adminProfileId.test(value)&&value!=='00000000-0000-0000-0000-000000000000'?'?show='+encodeURIComponent(value):'')
+}
 async function arevAuthTarget(row,lookup){
  const raw=typeof row?.pid==='string'?row.pid:'';
  const id=raw.toLowerCase(),name=row?.u;
@@ -381,6 +385,8 @@ async function arevOpenAuthUser(row){
   '<input class="f" readonly id="auLink" aria-label="Ссылка на список Supabase Auth" style="user-select:all"><p class="dim" role="status" id="auLaunch">В браузере может потребоваться войти в Supabase.</p>'+
   '<div class="row"><button id="auClose" class="btn" type="button">Закрыть</button></div></div>');
  const card=$('#auCard'),state=$('#auState'),details=$('#auDetails'),link=$('#auLink');
+ if(typeof row?.u==='string'&&/^[a-z0-9_]{3,20}$/.test(row.u))
+  details.innerHTML='<div class="card pad"><b>@'+esc(row.u)+'</b><div class="dim">UUID пока не подтверждён.</div></div>';
  const active=()=>card.isConnected&&$('#md').classList.contains('show')&&PRIV===owner&&!sessExpired();
  const copy=async (field,ok,note)=>{
   if(!active())return;
@@ -407,10 +413,13 @@ async function arevOpenAuthUser(row){
   state.textContent=(notes[target.state]||notes.unknown)+' Общий список можно открыть, но не выбирай запись по одному нику.';
   return;
  }
- state.textContent='ID и ник совпали с профилем. В списке Supabase Auth проверь запись по полному UUID: наличие профиля не подтверждает, что запись Auth ещё существует.';
- details.innerHTML='<div class="card pad"><b>@'+esc(target.name)+'</b><input class="f" id="auUid" readonly aria-label="Подтверждённый UUID профиля" style="margin-top:8px;user-select:all"></div><button type="button" class="btn" id="auCopy" style="margin-top:8px">Скопировать UUID</button>';
+ const recordUrl=arevAuthRecordLink(target.id),open=$('#auOpen');
+ link.value=recordUrl;link.setAttribute('aria-label','Прямая ссылка на запись Supabase Auth');
+ open.href=recordUrl;open.textContent='Открыть карточку в Supabase';
+ state.textContent='Ник и UUID совпали с профилем ArevChat. Кнопка открывает запись именно по этому UUID.';
+ details.innerHTML='<div class="card pad"><div><b>Ник</b><div>@'+esc(target.name)+'</div></div><label for="auUid" style="display:block;margin-top:8px"><b>UUID</b></label><input class="f" id="auUid" readonly aria-label="Подтверждённый UUID профиля" style="margin-top:4px;user-select:all"><div class="dim" style="margin-top:8px">Email виден в карточке Supabase Auth после входа в Supabase.</div></div><button type="button" class="btn" id="auCopy" style="margin-top:8px">Скопировать UUID</button>';
  const field=$('#auUid');field.value=target.id;
- $('#auCopy').onclick=()=>void copy(field,'UUID скопирован. Найди запись в браузере по нему.',$('#auLaunch'));
+ $('#auCopy').onclick=()=>void copy(field,'UUID скопирован.',$('#auLaunch'));
 }
 
 function settings(V){V.innerHTML=`<div class="h">Безопасность</div><div class="card"><div class="item"><div class="g"><b>Имя и пароль администратора</b><small>После смены старые данные перестают работать</small></div><button class="btn" id="bs">Изменить</button></div></div>
