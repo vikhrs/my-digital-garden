@@ -147,19 +147,80 @@ function schedScopeOK(s){
 }
 function schedStatus(s){
  if(!schedScopeOK(s))return schedReviewNote();
+ if(s.failed==='missing_attachment')return schedMissingNote();
+ if(schedHandedOff(s))return AT('Передано на отправку','Handed off for sending');
  return nickOf(s.target.peer)+' · '+(s.when<=Date.now()?AT('Ожидает отправки','Waiting to send'):schedHuman(s.when));
+}
+function schedHandedOff(s){
+ return !!s&&(!!s.sent||msgs(s.chat).some(x=>x.id===s.id&&x.from===me&&x.sch));
+}
+const schedMissingNote=()=>AT('Файл недоступен. Прикрепите его заново.','File unavailable. Attach it again.');
+const schedTooLate=()=>AT('Сообщение уже передано на отправку. Отменить его здесь нельзя.','This message was already handed off and cannot be cancelled here.');
+function markScheduledMissing(id,mid){
+ const entries=schedList(),s=entries.find(x=>x.id===id&&x.mid===mid);
+ if(!s||s.failed||schedHandedOff(s))return;
+ s.failed='missing_attachment';saveSchedList(entries);
+ const root=$('#sheetBox');
+ const status=root?.querySelector('#svStatus');
+ if(status?.dataset.scheduleId===id){
+  status.textContent=schedStatus(s);
+  root.querySelector('[data-act="schedNow"]')?.remove()
+ }
+ // Refresh only an open list containing this exact draft, not an unrelated sheet.
+ if([...root?.querySelectorAll('[data-act="schedView"]')||[]].some(el=>el.dataset.sid===id))schedSheet()
 }
 function cancelSched(id){
  const list=schedList(),s=list.find(x=>x.id===id);
+ if(!s)return 'gone';
+ // addMsg() is a synchronous boundary: once present, any send loop may transmit it.
+ if(schedHandedOff(s))return 'handed_off';
  saveSchedList(list.filter(x=>x.id!==id));
- // Reclaim the draft only if it never entered the real chat queue.
- if(s?.mid&&!schedDispatching?.has(id)&&!msgs(s.chat).some(x=>x.id===id))void mediaDiscard(s.mid);
+ if(s.mid)void mediaDiscard(s.mid);
+ return 'cancelled';
+}
+function cancelScheduledAction(id){
+ try{
+  const result=cancelSched(id);
+  if(result==='handed_off'){toast(schedTooLate());return}
+  if(result==='gone'){toast(AT('Сообщения больше нет в расписании.','This message is no longer scheduled.'));return}
+  closeSheet();if(view==='chat')drawMsgs();toast(AT('Отправка отменена','Sending cancelled'))
+ }catch(e){toast(AT('Не удалось отменить отправку. Попробуйте ещё раз.','Could not cancel sending. Try again.'))}
+}
+function sendScheduledNow(id){
+ const list=schedList(),s=list.find(x=>x.id===id);if(!s)return;
+ if(schedHandedOff(s)){toast(schedTooLate());return}
+ if(s.failed){toast(schedMissingNote());return}
+ if(!schedScopeOK(s)){toast(schedReviewNote());return}
+ s.when=Date.now()-1;saveSchedList(list);closeSheet();void checkSched();
+}
+let scheduledPreviewUrl='';
+function releaseScheduledPreview(){
+ if(scheduledPreviewUrl){try{URL.revokeObjectURL(scheduledPreviewUrl)}catch(e){}scheduledPreviewUrl=''}
+}
+async function schedView(id){
+ const s=schedList().find(x=>x.id===id),owner=me,ownId=users()[me]?.ruid||'';
+ if(!s)return;
+ const eligible=schedScopeOK(s)&&!s.failed&&!schedHandedOff(s);
+ const note=s.failed?schedMissingNote():schedHandedOff(s)?schedTooLate():AT(
+  'Получатель не подтверждён. Это сообщение не отправится автоматически. Откройте нужный чат и создайте новое.',
+  'Recipient not verified. This message will not send automatically. Open the intended chat and create a new one.');
+ openSheet(`<div class="bar" style="justify-content:space-between"><b>${X('Scheduled')}</b><button class="ibtn" data-act="close">${ic('close')}</button></div><div class="sub" id="svStatus" data-schedule-id="${esc(s.id)}">${esc(schedStatus(s))}</div><div id="svBody">${s.kind==='text'?`<div class="bubble me">${esc(s.text)}</div>`:s.failed?`<div class="sub">${esc(schedMissingNote())}</div>`:'<div class="sub">'+X('Loading…')+'</div>'}</div>${eligible?`<button class="btn" data-act="schedNow" data-id="${esc(s.id)}">${X('Send now')}</button>`:`<div class="sub">${esc(note)}</div>`}${schedHandedOff(s)?'':`<button class="btn ghost" data-act="schedCancel" data-id="${esc(s.id)}">${X('Cancel sending')}</button>`}`);
+ if(s.kind==='text'||s.failed)return;
+ const b=$('#svBody');
+ const current=()=>b&&$('#svBody')===b&&me===owner&&(users()[owner]?.ruid||'')===ownId&&schedList().some(x=>x.id===id&&x.mid===s.mid);
+ try{
+  const blob=s.mid?await idbGet(s.mid):null;
+  if(!current())return;
+  if(!blob?.size){markScheduledMissing(id,s.mid);if(current())b.textContent=schedMissingNote();return}
+  if(s.kind==='file'){b.innerHTML='<div class="mfile">📄 <b>'+esc(s.name||'file')+'</b></div>';return}
+  releaseScheduledPreview();const u=scheduledPreviewUrl=URL.createObjectURL(blob);
+  b.innerHTML=s.kind==='voice'?`<audio controls src="${u}" style="width:100%"></audio>`:s.kind==='photo'?`<img src="${u}" class="slive" style="object-fit:contain">`:s.kind==='circle'?`<video class="sprev" src="${u}" playsinline loop onclick="this.paused?this.play():this.pause()"></video>`:`<video src="${u}" controls playsinline class="slive" style="object-fit:contain"></video>`;
+ }catch(e){if(current())b.textContent=AT('Не удалось открыть вложение. Попробуйте ещё раз.','Could not open the attachment. Try again.')}
 }
 let schedCheckBusy=false;
-const schedDispatching=new Set();
 async function checkSched(){
  if(!me||!fam||!DEVK||document.hidden||schedCheckBusy)return;
- const owner=me,due=schedList().filter(s=>!s.sent&&Number.isFinite(s.when)&&s.when<=Date.now()).sort((a,b)=>a.when-b.when);
+ const owner=me,due=schedList().filter(s=>!s.sent&&!s.failed&&Number.isFinite(s.when)&&s.when<=Date.now()).sort((a,b)=>a.when-b.when);
  if(!due.length)return;
  schedCheckBusy=true;
  try{
@@ -167,14 +228,13 @@ async function checkSched(){
    if(me!==owner||!fam||document.hidden)break;
    if(!schedScopeOK(s)||!schedList().some(x=>x.id===s.id&&x.when===s.when))continue;
    const k=s.target.k;
-   if(schedDispatching.has(s.id))continue;
-   schedDispatching.add(s.id);
    try{
     if(!msgs(k).some(x=>x.id===s.id)){
      const m={id:s.id,from:owner,to:s.target.peer,text:s.text||'',t:Date.now(),ok:false,sch:1};
      if(s.kind&&s.kind!=='text'){
-      if(!s.mid||!await idbGet(s.mid))continue;
-      if(me!==owner||!schedScopeOK(s)||!schedList().some(x=>x.id===s.id&&x.when===s.when))continue;
+      const blob=s.mid?await idbGet(s.mid):null;
+      if(me!==owner||!schedScopeOK(s)||!schedList().some(x=>x.id===s.id&&x.when===s.when&&!x.failed))continue;
+      if(!blob?.size){markScheduledMissing(s.id,s.mid);continue}
       m.kind=s.kind==='photo'?'image':s.kind;m.mid=s.mid;if(s.kind==='file')m.name=s.name||'file';
      }
      if(!addMsg(k,m,false))continue;
@@ -187,7 +247,6 @@ async function checkSched(){
     if(view==='chats')drawChatList();
     flushRelay()
    }catch(e){if(me===owner)mediaStoreError(s.target)}
-   finally{schedDispatching.delete(s.id)}
   }
  }finally{schedCheckBusy=false}
 }

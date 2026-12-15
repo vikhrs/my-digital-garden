@@ -833,8 +833,8 @@ if(view==='chat')return renderChat();
 if(view==='profile')return renderProfile();
 if(view==='settings')return renderSettings(); if(view==='mesh')return renderMesh()}
 
-function openSheet(h){if($('#schedBody'))schedCleanup();$('#sheetBox').innerHTML=h;$('#sheet').style.display='flex';setTimeout(()=>{try{if(window.uiTrWalk)window.uiTrWalk()}catch(e){}},0)}
-function closeSheet(){try{schedCleanup()}catch(e){}try{closePop()}catch(e){}try{closeTpk()}catch(e){}$('#sheet').style.display='none';$('#sheetBox').innerHTML=''}
+function openSheet(h){releaseScheduledPreview();if($('#schedBody'))schedCleanup();$('#sheetBox').innerHTML=h;$('#sheet').style.display='flex';setTimeout(()=>{try{if(window.uiTrWalk)window.uiTrWalk()}catch(e){}},0)}
+function closeSheet(){releaseScheduledPreview();try{schedCleanup()}catch(e){}try{closePop()}catch(e){}try{closeTpk()}catch(e){}$('#sheet').style.display='none';$('#sheetBox').innerHTML=''}
 let pq='';
 function renderChats(){const s=$('#screen');
 s.innerHTML=`<div class="stbar" id="stbar"></div><div class="sbar">${ic('search')}<input id="pIn" placeholder="${t('searchUser')}" value="${esc(pq)}" autocapitalize="none" autocomplete="off" spellcheck="false"></div><div id="clist"></div>`;
@@ -2279,9 +2279,6 @@ const SK={voice:['🎤','Voice message'],photo:['📷','Photo'],video:['🎬','V
 function schedSheet(){const a=schedList().sort((x,y)=>x.when-y.when);
 const items=a.length?a.map(s=>`<div class="r2" data-act="schedView" data-sid="${s.id}"><div class="ico" style="background:var(--card)">${(SK[s.kind]||SK.text)[0]}</div><div class="grow"><b>${esc((s.text||(SK[s.kind]||SK.text)[1]).slice(0,60))}</b><small>${esc(schedStatus(s))}</small></div><button class="ibtn" data-act="schedCancel" data-id="${s.id}">${ic('trash')}</button></div>`).join(''):`<div class="sub" style="text-align:center">${t('schedEmpty')}</div>`;
 openSheet(`<div class="bar" style="justify-content:space-between"><b>${t('schedList')}</b><button class="ibtn" data-act="close">${ic('close')}</button></div>${items}`)}
-async function schedView(id){const s=schedList().find(x=>x.id===id);if(!s)return;
-openSheet(`<div class="bar" style="justify-content:space-between"><b>${X('Scheduled')}</b><button class="ibtn" data-act="close">${ic('close')}</button></div><div class="sub">${esc(schedStatus(s))}</div><div id="svBody">${s.kind==='text'?`<div class="bubble me">${esc(s.text)}</div>`:'<div class="sub">'+X('Loading…')+'</div>'}</div>${schedScopeOK(s)?`<button class="btn" data-act="schedNow" data-id="${esc(s.id)}">${X('Send now')}</button>`:`<div class="sub">${AT('Получатель не подтверждён. Это сообщение не отправится автоматически. Откройте нужный чат и создайте новое.','Recipient not verified. This message will not send automatically. Open the intended chat and create a new one.')}</div>`}<button class="btn ghost" data-act="schedCancel" data-id="${s.id}">${X('Cancel sending')}</button>`);
-if(s.kind!=='text'){try{const bl=await idbGet(s.mid);const b=$('#svBody');if(!b)return;if(!bl){b.innerHTML='<div class="sub">'+X('File not found')+'</div>';return}const u=URL.createObjectURL(bl);b.innerHTML=s.kind==='file'?'<div class="mfile">📄 <b>'+esc(s.name||'file')+'</b></div>':s.kind==='voice'?`<audio controls src="${u}" style="width:100%"></audio>`:s.kind==='photo'?`<img src="${u}" class="slive" style="object-fit:contain">`:s.kind==='circle'?`<video class="sprev" src="${u}" playsinline loop onclick="this.paused?this.play():this.pause()"></video>`:`<video src="${u}" controls playsinline class="slive" style="object-fit:contain"></video>`}catch(e){}}}
 /* link transfer */
 const APP_URL=''; /* put your domain here, for example 'https://arevchat.example/' - otherwise the address the app was opened from is used */
 function appBase(){const u=String(APP_URL||'').trim();if(u)return u.replace(/#.*$/,'').replace(/\/?$/,'/');return location.origin+location.pathname.replace(/index\.html$/i,'')}
@@ -2879,8 +2876,8 @@ case 'schedFlip':schedFlip();return true;
 case 'schedCamOn':schedCamOpen();return true;
 case 'schedCamOff':schedLiveStop();drawSchedBody();return true;
 case 'schedView':schedView((b&&b.dataset.sid)||id);return true;
-case 'schedNow':{const l=schedList(),s=l.find(x=>x.id===id);if(s&&schedScopeOK(s)){s.when=Date.now()-1;saveSchedList(l);closeSheet();void checkSched()}else if(s)toast(schedReviewNote());return true}
-case 'schedCancel':cancelSched(id);closeSheet();if(view==='chat')drawMsgs();toast('Cancelled');return true;
+case 'schedNow':sendScheduledNow(id);return true;
+case 'schedCancel':cancelScheduledAction(id);return true;
 case 'recFlip':if(rec&&rec.pipe)rec.pipe.flip();return true;
 case 'decor':{if(v==='all')localStorage.psDecorOff=localStorage.psDecorOff==='1'?'0':'1';else{const was=decSet(v);if(/^r(Conf|Heart|Star|Snow)$/.test(v))['rConf','rHeart','rStar','rSnow'].forEach(q=>localStorage[DK[q]]='0');localStorage[DK[v]]=was?'0':'1'}decorApply();designSheet();return true}
 case 'design':designSheet();return true;
