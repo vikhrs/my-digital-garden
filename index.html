@@ -570,6 +570,7 @@ html.arev-boot #arevBoot{position:fixed;inset:0;z-index:2147483647;display:flex;
 <div id="sheet"><div class="box" id="sheetBox"></div></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js" onerror="document.write('<script src=&quot;https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js&quot;><\/script>')"></script>
+<script src="js/chat-history.js"></script>
 <script src="js/history-transfer.js"></script>
 <script src="js/device-auth.js"></script>
 <script src="js/directory.js"></script>
@@ -623,15 +624,26 @@ const users=()=>J('psUsers2',{}),saveUsers=u=>localStorage.psUsers2=JSON.stringi
 const posts=()=>J('psPosts2',[]),savePosts=p=>localStorage.psPosts2=JSON.stringify(p);
 const chatIdx=()=>J('psChatIdx2',[]),saveIdx=i=>localStorage.psChatIdx2=JSON.stringify(i);
 const MEM={};let DEVK=null;const MSGQ={};
-const msgs=k=>MEM[k]||[];
-function saveMsgs(k,m){if(m.length>400){const r=m.filter(x=>!x.del);m=m.filter(x=>x.del).concat(r).slice(-300)}MEM[k]=m;queueMsgSave(k);try{scheduleCloudSave()}catch(e){}}
+const msgs=k=>arevHistoryFilter(k,MEM[k]||[]);
+function saveMsgs(k,m){m=arevHistoryFilter(k,m);if(m.length>400){const r=m.filter(x=>!x.del);m=m.filter(x=>x.del).concat(r).slice(-300)}MEM[k]=m;queueMsgSave(k);try{scheduleCloudSave()}catch(e){}}
 function queueMsgSave(k){clearTimeout(MSGQ[k]);MSGQ[k]=setTimeout(()=>persistMsgs(k).catch(()=>{}),250)}
-async function persistMsgs(k){if(!DEVK)return;const data=new TextEncoder().encode(JSON.stringify(MEM[k]||[])),iv=crypto.getRandomValues(new Uint8Array(12)),ct=await crypto.subtle.encrypt({name:'AES-GCM',iv},DEVK,data);localStorage['psM2_'+k]=JSON.stringify({v:2,iv:b64u(iv),ct:b64u(new Uint8Array(ct))})}
+async function persistMsgs(k){if(!DEVK)return;const owner=me,cut=arevChatCutoff(k),history=msgs(k);if(cut&&!history.length)return;const data=new TextEncoder().encode(JSON.stringify(history)),iv=crypto.getRandomValues(new Uint8Array(12)),ct=await crypto.subtle.encrypt({name:'AES-GCM',iv},DEVK,data);if(me!==owner||arevChatCutoff(k)!==cut)return;localStorage[(cut?arevScopedMessagePrefix(owner):'psM2_')+k]=JSON.stringify({v:2,iv:b64u(iv),ct:b64u(new Uint8Array(ct))})}
 async function devKey(){const d=await kdb();const st=d.transaction('k','readwrite').objectStore('k');const got=await new Promise((res,rej)=>{const r=st.get('device');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});if(got)return got;const k=await crypto.subtle.generateKey({name:'AES-GCM',length:256},false,['encrypt','decrypt']);d.transaction('k','readwrite').objectStore('k').put(k,'device');return k}
 async function loadMsgStore(){try{DEVK=await devKey()}catch(e){return}
-for(let i=0;i<localStorage.length;i++){const key=localStorage.key(i);if(!key||!key.startsWith('psM2_'))continue;const k=key.slice(5);try{const v=JSON.parse(localStorage.getItem(key));
-if(v&&v.v===2){const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:unb64u(v.iv)},DEVK,unb64u(v.ct));MEM[k]=JSON.parse(new TextDecoder().decode(pt))}
-else{MEM[k]=Array.isArray(v)?v:[];await persistMsgs(k)}}catch(e){}}}
+const owner=me,prefix=arevScopedMessagePrefix(owner),keys=Object.keys(localStorage);
+for(const key of keys.filter(k=>k.startsWith('psM2_')).concat(keys.filter(k=>k.startsWith(prefix)))){
+ const scoped=key.startsWith(prefix),k=key.slice(scoped?prefix.length:5);
+ if(me!==owner||!k.split('::').includes(owner))continue;
+ try{const v=JSON.parse(localStorage.getItem(key));let read=[];
+  if(v?.v===2){const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:unb64u(v.iv)},DEVK,unb64u(v.ct));read=JSON.parse(new TextDecoder().decode(pt))}
+  else if(Array.isArray(v))read=v;
+  if(me!==owner||!Array.isArray(read))continue;
+  const kept=arevHistoryFilter(k,read);
+  if(scoped){const all=new Map(msgs(k).map(m=>[m.id,m]));for(const m of kept)all.set(m.id,m);MEM[k]=[...all.values()].sort((a,b)=>(a.t||0)-(b.t||0))}
+  else MEM[k]=kept;
+  if(Array.isArray(v))await persistMsgs(k);
+ }catch(e){}
+}}
 const ckey=(a,b)=>[a,b].sort().join('::');
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const BOT_AV='data:image/jpeg;base64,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';
@@ -642,11 +654,11 @@ function updateMeAv(){$('#meAv').innerHTML=av(me,36)}
 
 function uiAsk(text,yes,no){return new Promise(res=>{const d=document.createElement('div');d.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:10000;display:flex;align-items:center;justify-content:center;padding:20px';d.innerHTML='<div style="background:var(--bg,#fff);color:var(--text,#000);border-radius:18px;max-width:340px;width:100%;padding:18px;box-shadow:0 10px 40px rgba(0,0,0,.4)"><div style="font-size:15px;line-height:1.4;white-space:pre-line;margin-bottom:14px"></div><button class="btn" data-y="1">'+(yes||'OK')+'</button><button class="btn ghost" data-n="1" style="margin-top:8px">'+(no||'Cancel')+'</button></div>';d.firstChild.firstChild.textContent=text;const f=v=>{d.remove();res(v)};d.onclick=e=>{if(e.target===d)f(false);else if(e.target.dataset&&e.target.dataset.y)f(true);else if(e.target.dataset&&e.target.dataset.n)f(false)};document.body.appendChild(d)})}
 function uiAlert(text,buttonLabel='OK'){return new Promise(res=>{const d=document.createElement('div');d.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:10000;display:flex;align-items:center;justify-content:center;padding:20px';d.innerHTML='<div style="background:var(--bg,#fff);color:var(--text,#000);border-radius:18px;max-width:340px;width:100%;padding:18px"><div style="font-size:15px;line-height:1.4;white-space:pre-line;margin-bottom:14px"></div><button class="btn">OK</button></div>';d.firstChild.firstChild.textContent=text;d.querySelector('button').textContent=buttonLabel;d.onclick=e=>{if(e.target===d||e.target.tagName==='BUTTON'){d.remove();res()}};document.body.appendChild(d)})}
-function mirrorEnsure(u){const db=users();if(!db[u]){db[u]={nick:u,salt:'',hash:'peer:',peer:true,t:Date.now()};saveUsers(db)}const k=ckey(me,u),i=chatIdx();if(!i.includes(k)){i.push(k);saveIdx(i)}return k}
+function mirrorEnsure(u){const db=users();if(!db[u]){db[u]={nick:u,salt:'',hash:'peer:',peer:true,t:Date.now()};saveUsers(db)}return ckey(me,u)}
 function mirrorRedraw(k){if(view==='chat'&&chat===k)drawMsgs();else if(view==='chats')drawChatList()}
-async function mirrorOwn(o){try{const k=mirrorEnsure(o.to);if(msgs(k).some(x=>x.id===o.id))return;const text=await decText(o.to,o.et);if(!hasContent(text))return;if(addMsg(k,{id:o.id,from:me,to:o.to,text,t:o.ts||Date.now(),ok:true,rp:o.rp,fw:o.fw}))mirrorRedraw(k)}catch(e){}}
+async function mirrorOwn(o){try{const k=mirrorEnsure(o.to);if(msgs(k).some(x=>x.id===o.id))return;const text=await decText(o.to,o.et);if(!hasContent(text))return;if(addMsg(k,{id:o.id,from:me,to:o.to,text,t:arevHistoryStamp(k,o.ts),ok:true,rp:o.rp,fw:o.fw}))mirrorRedraw(k)}catch(e){}}
 function mirrorOwnCall(o){try{const k=mirrorEnsure(o.to);if(addMsg(k,{id:'c'+o.id,from:me,kind:'call',dir:'out',outcome:o.outcome,st:o.st,dur:o.dur||0,video:!!o.video,t:o.ts||Date.now(),s:true,ok:true}))mirrorRedraw(k)}catch(e){}}
-async function mirrorOwnMedia(o,url,evId){try{const u=o.to,k0=ckey(me,u);if(msgs(k0).some(x=>x.id===o.id))return;const r=await sbFileFetch(url);if(!r.ok)throw 0;const buf=new Uint8Array(await r.arrayBuffer()),pt=await guardDecryptMedia(buf,o,o.to);const mid='m'+o.id;await idbPut(mid,new Blob([pt],{type:o.mime||'application/octet-stream'}));const k=mirrorEnsure(u);if(addMsg(k,{id:o.id,from:me,to:u,text:'',kind:o.kind,mid,dur:o.dur||0,name:o.name,t:o.ts||Date.now(),ok:true,rp:o.rp,fw:o.fw}))mirrorRedraw(k)}catch(e){if(evId)delete seen[evId]}}
+async function mirrorOwnMedia(o,url,evId){try{const u=o.to,k0=ckey(me,u);if(msgs(k0).some(x=>x.id===o.id))return;const r=await sbFileFetch(url);if(!r.ok)throw 0;const buf=new Uint8Array(await r.arrayBuffer()),pt=await guardDecryptMedia(buf,o,o.to);const mid='m'+o.id;await idbPut(mid,new Blob([pt],{type:o.mime||'application/octet-stream'}));const k=mirrorEnsure(u);if(addMsg(k,{id:o.id,from:me,to:u,text:'',kind:o.kind,mid,dur:o.dur||0,name:o.name,t:arevHistoryStamp(k,o.ts),ok:true,rp:o.rp,fw:o.fw}))mirrorRedraw(k)}catch(e){if(evId)delete seen[evId]}}
 function editMsgSheet(id){const {m}=findMsg(id);if(!m||m.from!==me||!m.text)return;if(m.fav||m.sys){toast('The welcome message cannot be changed');return}openSheet(`<div class="bar" style="justify-content:space-between"><b>Edit message</b><button class="ibtn" data-act="close">${ic('close')}</button></div><textarea id="edTxt" maxlength="800" style="min-height:90px"></textarea><button class="btn" data-act="editSave" data-id="${id}">Save</button>`);setTimeout(()=>{const x=$('#edTxt');if(x){x.value=m.text;x.focus()}},60)}
 async function editSave(id){{const q0=findMsg(id).m;if(q0&&(q0.fav||q0.sys)){toast('The welcome message cannot be changed');return}}const x=$('#edTxt'),v=x?x.value.trim().slice(0,800):'';if(!v){toast('The message can’t be empty');return}const {a,m}=findMsg(id);if(!m||m.from!==me)return;if(v!==m.text){const et=await encText(peerFor(),v),sg=await signPayload({t:'edit',from:me,to:peerFor(),id,et});m.text=v;m.ed=true;saveMsgs(chat,a);drawMsgs();sendEvt({t:'edit',from:me,to:peerFor(),id,et,sg})}closeSheet()}
 (function(){
@@ -858,7 +870,7 @@ function hhmm(ts){return new Date(ts).toLocaleTimeString('en-GB',{hour:'2-digit'
 function preview(m){if(m.kind==='call'){const o=m.dir==='out';return '📞 '+(o?(m.video?t('outVid'):t('outCall')):(m.st==='missed'?t('missedCall'):(m.video?t('inVid'):t('inCall'))))}
 if(m.mid)return {voice:t('lblVoice'),circle:t('lblCircle'),video:t('lblVideo')}[m.kind]||(m.kind==='file'?'📎 '+(m.name||X('File')):t('lblPhoto'));return m.text||''}
 function renderChat(){window.__cq='';try{fixSysLang()}catch(e){}const s=$('#screen'),peer=peerOf(chat);s.className='chatv';
-s.innerHTML=`<div class="chead"><div class="bar"><button class="ibtn" data-act="backChats">${ic('back')}</button><div${(peer===SYSU||peer===me)?'':' data-act="contact" data-id="'+peer+'"'} style="display:flex;align-items:center;gap:10px;flex:1;${(peer===SYSU||peer===me)?'':'cursor:pointer;'}min-width:0">${peer===me?favAv(40):av(peer,40)}<div style="min-width:0"><b>${peer===me?t('favT'):esc(nickOf(peer))}${peer===me?'':vb(peer)}</b><div class="sub" style="margin:0;font-size:12px" id="onl">${seenText(peer)}</div></div></div><button class="ibtn" data-act="callA">${ic('phone')}</button><button class="ibtn" data-act="callV">${ic('cam')}</button><button class="ibtn" data-act="chatMenu" data-id="${chat}" style="font-size:20px">⋮</button></div><div id="pinbar"></div></div><div id="ml"></div><div id="restr" class="restr"></div>`;
+s.innerHTML=`<div class="chead"><div class="bar"><button class="ibtn" data-act="backChats">${ic('back')}</button><div${(peer===SYSU||peer===me)?'':' role="button" tabindex="0" data-act="contact" data-id="'+peer+'"'} style="display:flex;align-items:center;gap:10px;flex:1;${(peer===SYSU||peer===me)?'':'cursor:pointer;'}min-width:0">${peer===me?favAv(40):av(peer,40)}<div style="min-width:0"><b>${peer===me?t('favT'):esc(nickOf(peer))}${peer===me?'':vb(peer)}</b><div class="sub" style="margin:0;font-size:12px" id="onl">${seenText(peer)}</div></div></div><button class="ibtn" data-act="callA">${ic('phone')}</button><button class="ibtn" data-act="callV">${ic('cam')}</button><button class="ibtn" data-act="chatMenu" data-id="${chat}" style="font-size:20px">⋮</button></div><div id="pinbar"></div></div><div id="ml"></div><div id="restr" class="restr"></div>`;
 drawMsgs();markRead(chat);chatState();try{if(peer!==SYSU&&peer!==me){pubX({t:'lsreq',from:me,to:peer},peer);pull()}}catch(e){}setTimeout(()=>{const m=$('#ml');if(m&&view==='chat')m.scrollTop=m.scrollHeight},200)}
 function lkF(s){return String(s).split(/(<[^>]*>)/).map(p=>p.charAt(0)==='<'?p:p.replace(/\bhttps?:\/\/[^\s<]+[^\s<.,;:!?)\]]/gi,u=>'<a class="mlink" href="'+u+'" data-u="'+u+'">'+u+'</a>')).join('')}
 function hlQ(text){return lkF(hlQ0(text))}
@@ -1001,7 +1013,7 @@ function toggleRx(id,e){const {a,m}=findMsg(id);if(!m)return;m.rx=m.rx||{};if(m.
 function togglePin(id){const {a,m}=findMsg(id);if(!m)return;m.pin=!m.pin;saveMsgs(chat,a);drawMsgs();closeSheet();sendEvt({t:'pin',from:me,to:peerFor(),id,on:!!m.pin})}
 function deleteMsg(id){const {a,m}=findMsg(id);if(!m||m.from!==me)return;m.del=Date.now();delete m.pin;delete m.rx;saveMsgs(chat,a);drawMsgs();closeSheet();sendEvt({t:'del',from:me,to:peerFor(),id})}
 function copyMsg(id){const {m}=findMsg(id);if(m&&navigator.clipboard)navigator.clipboard.writeText(m.text||'').then(()=>toast(t('copied')));closeSheet()}
-async function sendEvt(o){try{if(!fam)throw 0;await pub(o)}catch(e){const q=J('psOut_'+me,[]);q.push(o);localStorage['psOut_'+me]=JSON.stringify(q.slice(-300));setTimeout(flushRelay,3000)}}
+async function sendEvt(o){const owner=me;try{if(!fam)throw 0;await pub(o);return true}catch(e){const q=J('psOut_'+owner,[]);q.push(o);localStorage['psOut_'+owner]=JSON.stringify(q.slice(-300));setTimeout(flushRelay,3000);return false}}
 /* contact profile */
 function contactSheet(u){if(u===SYSU)return;const d=users()[u]||{},al=aliasMap()[u]||'';
 openSheet(`<div class="bar" style="justify-content:flex-end"><button class="ibtn" data-act="close">${ic('close')}</button></div>
@@ -1009,7 +1021,7 @@ openSheet(`<div class="bar" style="justify-content:flex-end"><button class="ibtn
 <div class="row" style="justify-content:center;margin:12px 0"><button class="pill" data-act="callA">${ic('phone')}</button><button class="pill" data-act="callV">${ic('cam')}</button></div>
 <div class="sub">${t('aliasHint')}</div><input id="aliasIn" maxlength="40" placeholder="${esc(d.nick||u)}" value="${esc(al)}"><button class="btn" data-act="saveAlias" data-id="${u}">${t('save')}</button>`)}
 function saveAlias(u){const v=($('#aliasIn').value||'').trim().slice(0,40),m=aliasMap();if(v)m[u]=v;else delete m[u];localStorage['psAl_'+me]=JSON.stringify(m);closeSheet();render()}
-function addMsg(k,m){if(m&&m.from===me&&k===ckey(me,me)){m.ok=true;m.dl=true}if(m.from===me&&replyTo&&k===chat&&!m.rp&&!m.fw&&!m.sch&&m.kind!=='call'&&m.id){m.rp=replyTo;setReply(null)}const i0=chatIdx();if(!i0.includes(k)){i0.push(k);saveIdx(i0)}const a=msgs(k);if(m.id&&a.some(x=>x.id===m.id))return false;a.push(m);saveMsgs(k,a);try{adBump()}catch(e){}try{fxMsg(k,m)}catch(e){}if(m.from===me){window.__fb=1;setTimeout(()=>{window.__fb=0},1500)}return true}
+function addMsg(k,m){if(!m||!arevHistoryAfter(k,m.t))return false;if(m.from===me&&k===ckey(me,me)){m.ok=true;m.dl=true}if(m.from===me&&replyTo&&k===chat&&!m.rp&&!m.fw&&!m.sch&&m.kind!=='call'&&m.id){m.rp=replyTo;setReply(null)}const i0=chatIdx();if(!i0.includes(k)){i0.push(k);saveIdx(i0)}const a=msgs(k);if(m.id&&a.some(x=>x.id===m.id))return false;a.push(m);saveMsgs(k,a);try{adBump()}catch(e){}try{fxMsg(k,m)}catch(e){}if(m.from===me){window.__fb=1;setTimeout(()=>{window.__fb=0},1500)}return true}
 window.__fast={};
 function hasContent(s){s=String(s||'').replace(/[\u200B-\u200F\u2060\u2800\u3164\u115F\u1160\uFEFF\u00AD\u034F\u180E]/g,'').trim();return /[\p{L}\p{N}\p{P}\p{S}]/u.test(s)}
 async function fastSend(k,id){window.__txHold=Date.now();try{const a=msgs(k),m=a.find(x=>x.id===id);if(!m||m.ok||m.mid||m.kind)return;const to=peerOf(k);let et,fbk=0;const wireReply=guardSafeReply(m.rp);window.__fStage='encrypt text';et=await __to(encText(to,m.text),15000,'encText timeout');const sg=await signPayload({t:'msg',id:m.id,from:me,to,et,ts:m.t,rp:wireReply,fw:m.fw});const pp=pub({t:'msg',id:m.id,from:me,to,et,sg,ts:m.t,nick:nickOf(me),rp:wireReply,fw:m.fw,fbk});let early=false;try{const jn=window.__rtCh&&window.__rtCh.state==='joined';await Promise.race([pp.catch(()=>{}),new Promise(z=>setTimeout(z,jn?300:1200))]);early=true}catch(e){}if(!early)await pp;else pp.catch(()=>{const c=msgs(k),y=c.find(z=>z.id===id);if(y&&y.ok){y.ok=false;saveMsgs(k,c);try{flushRelay()}catch(e){}}});const b=msgs(k),x=b.find(y=>y.id===id);if(x){x.ok=true;saveMsgs(k,b)}if(view==='chat'&&chat===k)drawMsgs();try{pushRemote(to,'ArevChat · '+nickOf(me),t('newMsg'),4)}catch(e){}}catch(e){try{flushErr(e)}catch(_){}}finally{delete window.__fast[id];try{flushRelay()}catch(e){}}}
@@ -1606,16 +1618,16 @@ if(!okSig)return;
 void guardForget(me,u,o.id).catch(()=>{});
 const db=users();if(!db[u]){db[u]={nick:o.nick||u,salt:'',hash:'peer:',peer:true,t:Date.now()};saveUsers(db)}
 const k=ckey(me,u);
-if(addMsg(k,{id:o.id,from:u,text:ptext,t:o.ts||Date.now(),rp:o.rp,fw:o.fw,s:vold||undefined,vs:okSig?1:0})){if(!vold)pubX({t:'dlv',from:me,to:u,ids:[o.id]},u);if(view==='chat'&&chat===k&&!document.hidden){drawMsgs();markRead(k)}else{if(!old){banner(nickOf(u),ptext,k);notifyLocal(nickOf(u),ptext,'m-'+u)}if(view==='chats')drawChatList();updateNavBadge()}}}
+if(addMsg(k,{id:o.id,from:u,text:ptext,t:arevHistoryStamp(k,o.ts,j.at),rp:o.rp,fw:o.fw,s:vold||undefined,vs:okSig?1:0})){if(!vold)pubX({t:'dlv',from:me,to:u,ids:[o.id]},u);if(view==='chat'&&chat===k&&!document.hidden){drawMsgs();markRead(k)}else{if(!old){banner(nickOf(u),ptext,k);notifyLocal(nickOf(u),ptext,'m-'+u)}if(view==='chats')drawChatList();updateNavBadge()}}}
 else if(o.t==='edit'&&o.to===me){const k=ckey(me,o.from),a=msgs(k),m=a.find(x=>x.id===o.id&&x.from===o.from);const editCipher=o.et||o.text;let etext;try{etext=await decText(o.from,editCipher)}catch(e){return}const okSig=await verifyPayload(o.from,{t:'edit',from:o.from,to:me,id:o.id,et:editCipher},o.sg);if(m&&okSig&&hasContent(etext)){m.text=etext.slice(0,800);m.ed=true;saveMsgs(k,a);if(view==='chat'&&chat===k)drawMsgs();else if(view==='chats')drawChatList()}}
 else if(o.t==='rx'&&o.to===me){const k=ckey(me,o.from),a=msgs(k),m=a.find(x=>x.id===o.id);if(m){m.rx=m.rx||{};if(o.e)m.rx[o.from]=o.e;else delete m.rx[o.from];saveMsgs(k,a);if(view==='chat'&&chat===k)drawMsgs()}}
 else if(o.t==='pin'&&o.to===me){const k=ckey(me,o.from),a=msgs(k),m=a.find(x=>x.id===o.id);if(m){m.pin=!!o.on;saveMsgs(k,a);if(view==='chat'&&chat===k)drawMsgs()}}
 else if(o.t==='del'&&o.to===me){const k=ckey(me,o.from),a=msgs(k);if(a.some(x=>x.id===o.id&&x.from===o.from)){saveMsgs(k,a.filter(x=>!(x.id===o.id&&x.from===o.from)));if(view==='chat'&&chat===k)drawMsgs();else if(view==='chats')drawChatList();updateNavBadge()}}
 else if(o.t==='dev'&&o.user===me){devMerge(o)}
-else if(o.t==='chatdel'&&o.to===me){const k=ckey(me,o.from);wipeChat(k);if(view==='chat'&&chat===k){toast('The other person deleted the chat');go('chats')}else if(view==='chats')drawChatList();try{updateNavBadge()}catch(e){}}
-else if(o.t==='callrec'&&o.to===me){const u=o.from,db=users();if(!db[u])db[u]={nick:o.nick||u,salt:'',hash:'peer:',peer:true,t:Date.now()};saveUsers(db);const k=ckey(me,u),i=chatIdx();if(!i.includes(k)){i.push(k);saveIdx(i)}
-if(addMsg(k,{id:'c'+o.id,from:u,kind:'call',dir:'in',outcome:o.outcome,st:o.st,dur:o.dur||0,video:!!o.video,t:o.ts||Date.now(),s:vold||undefined})){if(view==='chat'&&chat===k&&!document.hidden){drawMsgs();markRead(k)}else{if(view==='chats')drawChatList();updateNavBadge();if(o.st==='missed'&&!old&&!['busy','declined'].includes(o.outcome))notifyLocal(t('missedCall'),nickOf(u),'missed-'+u)}}}
-else if(o.t==='media'&&o.to===me&&j.attachment&&j.attachment.url){recvMedia(o,j.attachment.url,j.id,old)}
+else if(o.t==='chatdel'&&o.to===me){await arevReceiveChatDelete(o)}
+else if(o.t==='callrec'&&o.to===me){const u=o.from,db=users();if(!db[u])db[u]={nick:o.nick||u,salt:'',hash:'peer:',peer:true,t:Date.now()};saveUsers(db);const k=ckey(me,u);
+if(addMsg(k,{id:'c'+o.id,from:u,kind:'call',dir:'in',outcome:o.outcome,st:o.st,dur:o.dur||0,video:!!o.video,t:arevHistoryStamp(k,o.ts,j.at),s:vold||undefined})){if(view==='chat'&&chat===k&&!document.hidden){drawMsgs();markRead(k)}else{if(view==='chats')drawChatList();updateNavBadge();if(o.st==='missed'&&!old&&!['busy','declined'].includes(o.outcome))notifyLocal(t('missedCall'),nickOf(u),'missed-'+u)}}}
+else if(o.t==='media'&&o.to===me&&j.attachment&&j.attachment.url){recvMedia(o,j.attachment.url,j.id,old,j.at)}
 else if(o.t==='csig'&&o.to===me){onSig(o)}
 else if(o.t==='turn'&&o.user&&Array.isArray(o.cfg)){localStorage['psTurn_'+me]=JSON.stringify(o.cfg)}
 else if(o.t==='deny'&&o.to===me){const k=ckey(me,o.from),a=msgs(k),m=a.find(x=>x.id===o.id);if(m){m.ok=true;m.err='restricted';saveMsgs(k,a);if(view==='chat'&&chat===k)drawMsgs();toast(t('restricted'))}}
@@ -1720,11 +1732,11 @@ window.__lastUpErr='';window.__fStage='upload ('+Math.round(body.length/1024)+' 
 try{await __to(sbPost(fam.topic,meta+'|'+url),25000,'post timeout')}catch(pe){if(!/timeout|abort|network|fetch|failed/i.test(String(pe&&pe.message||pe)))throw pe;try{for(const kk of chatIdx()){const arr=msgs(kk)||[];const x=arr.find(y=>y.id===m.id);if(x){x.ok=true;saveMsgs(kk,arr);if(view==='chat'&&chat===kk)drawMsgs();break}}}catch(e3){}(async()=>{for(let n=0;n<6;n++){try{await sbPost(fam.topic,meta+'|'+url);return}catch(e2){await new Promise(r=>setTimeout(r,8000))}}})()}window.__fStage='';try{delete C[m.id];delete window.__bm[m.mid]}catch(e){}
 const lbl={voice:t('lblVoice'),circle:t('lblCircle'),video:t('lblVideo'),image:t('lblPhoto')}[m.kind]||'📎';
 pushRemote(to,'ArevChat · '+nickOf(me),localStorage.psPushText==='0'?t('newMsg'):lbl,4)}
-async function recvMedia(o,url,evId,old){try{try{if(msgs(ckey(me,o.from)).some(x=>x.id===o.id&&x.mid))return}catch(e){}const r=await sbFileFetch(url);if(!r.ok)throw 0;const buf=new Uint8Array(await r.arrayBuffer());let pt=await guardDecryptMedia(buf,o,o.from);
-if(!pt||!pt.byteLength)throw 0;const mid='m'+o.id;await idbPut(mid,new Blob([pt],{type:o.mime||'application/octet-stream'}));
+async function recvMedia(o,url,evId,old,arrival){const owner=me,k=ckey(owner,o.from),ts=arevHistoryStamp(k,o.ts,arrival);if(!arevHistoryAfter(k,ts))return;try{try{if(msgs(ckey(me,o.from)).some(x=>x.id===o.id&&x.mid))return}catch(e){}const r=await sbFileFetch(url);if(!r.ok)throw 0;const buf=new Uint8Array(await r.arrayBuffer());let pt=await guardDecryptMedia(buf,o,o.from);
+if(!pt||!pt.byteLength)throw 0;if(owner!==me||!arevHistoryAfter(k,ts))return;const mid='m'+o.id;await idbPut(mid,new Blob([pt],{type:o.mime||'application/octet-stream'}));
 const u=o.from,db=users();if(!db[u])db[u]={nick:o.nick||u,salt:'',hash:'peer:',peer:true,t:Date.now()};saveUsers(db);
-const k=ckey(me,u),i=chatIdx();if(!i.includes(k)){i.push(k);saveIdx(i)}
-if(addMsg(k,{id:o.id,from:u,text:'',kind:o.kind,mid,dur:o.dur||0,name:o.name,guardMedia:!!o.guardMedia,mime:o.mime,url,size:pt.byteLength,prev:o.prev||'',t:o.ts||Date.now(),rp:o.rp,fw:o.fw})){if(!old)pubX({t:'dlv',from:me,to:u,ids:[o.id]},u);
+if(owner!==me)return;
+if(addMsg(k,{id:o.id,from:u,text:'',kind:o.kind,mid,dur:o.dur||0,name:o.name,guardMedia:!!o.guardMedia,mime:o.mime,url,size:pt.byteLength,prev:o.prev||'',t:ts,rp:o.rp,fw:o.fw})){if(!old)pubX({t:'dlv',from:me,to:u,ids:[o.id]},u);
 if(view==='chat'&&chat===k&&!document.hidden){drawMsgs();markRead(k)}else{if(!old){banner(nickOf(u),preview({kind:o.kind,mid:1}),k);notifyLocal(nickOf(u),preview({kind:o.kind,mid:1}),'m-'+u)}if(view==='chats')drawChatList();updateNavBadge()}}}catch(e){if(evId)delete seen[evId]}}
 /* ---- voice messages & video circles ---- */
 let rec=null;
@@ -1967,10 +1979,9 @@ for(const m of msgs(k).filter(x=>x.id&&x.mid&&x.from===me&&!x.ok)){try{
 if(m.mid){const blob=await idbGet(m.mid);if(!blob)continue;c.send({t:'msg',id:m.id,kind:m.kind,mime:blob.type,text:m.text||'',ts:m.t,data:await blob.arrayBuffer()})}
 else c.send({t:'msg',id:m.id,text:m.text,ts:m.t})}catch(e){}}}
 async function onData(u,c,d){if(!d||typeof d!=='object')return;
-if(d.t==='hello'){const db=users();if(!db[u])db[u]={nick:d.nick||u,salt:'',hash:'peer:',peer:true,t:Date.now()};else if(db[u].peer)db[u].nick=d.nick||u;saveUsers(db);const k=ckey(me,u),i=chatIdx();if(!i.includes(k)){i.push(k);saveIdx(i)}if(view==='chats')drawChatList();if(view==='chat'&&peerOf(chat)===u)renderChat()}
+if(d.t==='hello'){const db=users();if(!db[u])db[u]={nick:d.nick||u,salt:'',hash:'peer:',peer:true,t:Date.now()};else if(db[u].peer)db[u].nick=d.nick||u;saveUsers(db);if(view==='chats')drawChatList();if(view==='chat'&&peerOf(chat)===u)renderChat()}
 else if(d.t==='msg'){if(!allowIn(u))return;const k=ckey(me,u);let mid;if(d.data){mid='m'+d.id;await idbPut(mid,new Blob([d.data],{type:d.mime||''}))}
-const ok=addMsg(k,{id:d.id,from:u,text:d.text||'',kind:d.kind,mid,t:d.ts||Date.now()});try{c.send({t:'ack',id:d.id})}catch{}
-const i=chatIdx();if(!i.includes(k)){i.push(k);saveIdx(i)}
+const ok=addMsg(k,{id:d.id,from:u,text:d.text||'',kind:d.kind,mid,t:arevHistoryStamp(k,d.ts)});try{c.send({t:'ack',id:d.id})}catch{}
 if(ok){if(view==='chat'&&chat===k)drawMsgs();else{toast(nickOf(u)+': '+(d.kind?(d.kind==='video'?'🎬':'📷'):d.text));if(view==='chats')drawChatList()}}}
 else if(d.t==='ack'){const k=ckey(me,u),a=msgs(k),m=a.find(x=>x.id===d.id);if(m&&!m.ok){m.ok=true;saveMsgs(k,a);if(view==='chat'&&chat===k)drawMsgs()}}}
 
@@ -2298,29 +2309,58 @@ function togglePinC(k){const a=J(pcKey(),[]);if(peerOf(k)===SYSU){closeSheet();t
 const blkList=()=>J('psBlk_'+me,[]);const isBlocked=u=>blkList().includes(u);
 function blockUser(u){if(u===SYSU){closeSheet();toast('The ArevChat bot can’t be blocked');return}const a=blkList();if(!a.includes(u)){a.push(u);localStorage['psBlk_'+me]=JSON.stringify(a)}try{pub(helloObj()).catch(()=>{})}catch(e){}closeSheet();toast('Blocked. Their messages won’t be delivered');if(view==='chat')chatState();else if(view==='chats')drawChatList()}
 function unblockUser(u){localStorage['psBlk_'+me]=JSON.stringify(blkList().filter(x=>x!==u));try{pub(helloObj()).catch(()=>{})}catch(e){}closeSheet();toast('Unblocked');if(view==='chat')chatState()}
-function wipeChat(k){try{localStorage.removeItem('psM2_'+k)}catch(e){}saveIdx(chatIdx().filter(x=>x!==k));const p=J(pcKey(),[]);if(p.includes(k))localStorage[pcKey()]=JSON.stringify(p.filter(x=>x!==k))}
-async function chatDelMe(k){if(peerOf(k)===SYSU){closeSheet();toast('The ArevChat bot can’t be deleted');return}if(!await uiAsk('Delete the chat for you? It will stay for the other person.'))return;wipeChat(k);closeSheet();if(view==='chat'&&chat===k)go('chats');else if(view==='chats')drawChatList();toast('Chat deleted for you')}
-async function chatDelBoth(k){if(peerOf(k)===SYSU){closeSheet();toast('The ArevChat bot can’t be deleted');return}if(!await uiAsk('Delete the chat for both? All messages will disappear for you and the other person.'))return;const p=peerOf(k);sendEvt({t:'chatdel',from:me,to:p});wipeChat(k);closeSheet();if(view==='chat'&&chat===k)go('chats');else if(view==='chats')drawChatList();toast('Chat deleted for both')}
 function chatMenu(k){if(!k)return;const u=peerOf(k);const bot=u===SYSU;if(bot&&view!=='chat')return;const lock=(ico,col,title)=>`<div class="r2" data-act="chatBotLocked"><div class="ico" style="background:${col}">${ico}</div><div class="grow"><b>${title}</b><small>Not available for the ArevChat bot</small></div></div>`;
 const items=[];
 const sr=row('search','#2f9bff','Search','Search messages in the chat','chatSearch',k);
 const pn=row('pin','#ff9f0a',pinnedC(k)?t('unpin'):t('pin'),pinnedC(k)?X('Remove from the top of the list'):X('Move chat to the top'),'chatPin',k);
+const deleteOptions=()=>[row('trash','#ff3b30',AT('Удалить у себя','Delete for me'),AT('У собеседника переписка останется','The conversation stays for the other person'),'chatDelMe',k),row('trash','#ff3b30',AT('Удалить у обоих','Delete for both'),AT('Переписка исчезнет у обоих','Remove the conversation for both people'),'chatDelBoth',k)];
 const rp=`<div class="r2" data-act="chatReport" data-v="${esc(u)}"><div class="ico" style="background:#ff9f0a">🚩</div><div class="grow"><b>${X('Report')}</b><small>${X('Report this user')}</small></div></div>`;
 if(view==='chat'||bot){items.push(sr);if(!bot&&u!==me&&!users()[u]?.bot)items.push(rp);if(!bot&&u!==me&&!users()[u]?.bot)items.push(`<div class="r2" data-act="chatProtection" data-id="${esc(u)}"><div class="ico" style="background:#2f9bff">${ic('lock')}</div><div class="grow"><b>${guardLabel('Ключ защиты чата','Chat protection key')}</b><small>${guardLabel('Дополнительное шифрование','Additional encryption')}</small></div></div>`)}
 else if(u===me){items.push(pn)}
-else{items.push(pn,row('down','#8e8e93',isArch(k)?AT('Вернуть из архива','Restore from archive'):AT('В архив','To archive'),AT('Скрыть чат из основного списка','Hide chat from the main list'),'chatArch',k),rp,row('lock','#ff3b30',isBlocked(u)?'Unblock':'Block','Messages will not be delivered','chatBlock',u),row('trash','#ff3b30',X('Delete for me'),X('The chat will remain for the other person'),'chatDelMe',k),row('trash','#ff3b30',t('delBothAction'),t('delBothSub'),'chatDelBoth',k))}
+else{items.push(pn,row('down','#8e8e93',isArch(k)?AT('Вернуть из архива','Restore from archive'):AT('В архив','To archive'),AT('Скрыть чат из основного списка','Hide chat from the main list'),'chatArch',k),rp,row('lock','#ff3b30',isBlocked(u)?'Unblock':'Block','Messages will not be delivered','chatBlock',u),...deleteOptions())}
+if(view==='chat'&&!bot&&u!==me)items.push(...deleteOptions());
 openSheet(`<div class="bar" style="justify-content:space-between"><b>${u===me?t('favT'):esc(nickOf(u))}${u===me?'':vb(u)}</b><button class="ibtn" data-act="close">${ic('close')}</button></div><div class="grp">${items.join('')}</div>`)}
 function blockedSheet(){const l=blkList();openSheet(`<div class="bar" style="justify-content:space-between"><b>Blocked</b><button class="ibtn" data-act="close">${ic('close')}</button></div><div class="grp">${l.length?l.map(u=>`<div class="r2">${av(u,40)}<div class="grow"><b>${esc(nickOf(u))}${vb(u)}</b><small>@${esc(u)}</small></div><button class="pill" data-act="unblock" data-id="${esc(u)}">Unblock</button></div>`).join(''):'<div class="sub" style="text-align:center">Nobody here</div>'}</div>`)}
-(function(){let tm=null,sx=0,sy=0,cur=null,fired=false,lastTouch=0;const clr=()=>{clearTimeout(tm);tm=null;cur=null};
-const isBotChat=c=>{try{return peerOf(c.dataset.chat)===SYSU}catch(e){return false}};
-const SEL='.chat[data-chat],.archrow[data-act="archOpen"]';
-const open=c=>{if(c.classList.contains('archrow'))archMenu();else chatMenu(c.dataset.chat)};
-document.addEventListener('touchstart',e=>{lastTouch=Date.now();if(view!=='chats'||e.touches.length!==1)return;const c=e.target.closest&&e.target.closest(SEL);if(!c||(c.dataset.chat&&isBotChat(c)))return;clr();fired=false;const p=e.touches[0];sx=p.clientX;sy=p.clientY;cur=c;tm=setTimeout(()=>{tm=null;if(!cur||view!=='chats')return;fired=true;window.__lp=Date.now();const c0=cur;cur=null;try{if(navigator.vibrate)navigator.vibrate(15)}catch(x){}try{const sl=getSelection();if(sl)sl.removeAllRanges()}catch(x){}open(c0)},600)},{passive:true});
-document.addEventListener('touchmove',e=>{lastTouch=Date.now();if(!tm)return;const p=e.touches[0];if(Math.abs(p.clientX-sx)>8||Math.abs(p.clientY-sy)>8)clr()},{passive:true});
-['touchend','touchcancel'].forEach(ev=>document.addEventListener(ev,()=>{lastTouch=Date.now();clr()},{passive:true}));
-document.addEventListener('scroll',clr,{passive:true,capture:true});
-document.addEventListener('contextmenu',e=>{const c=e.target.closest&&e.target.closest(SEL);if(!c||view!=='chats')return;e.preventDefault();if((c.dataset.chat&&isBotChat(c))||Date.now()-lastTouch<1500)return;open(c)});
-document.addEventListener('click',e=>{if(fired&&Date.now()-(window.__lp||0)<900){const c=e.target.closest&&e.target.closest(SEL);if(c){e.stopPropagation();e.preventDefault()}}fired=false},true)})();
+(()=>{
+ const listTarget='.chat[data-chat],.archrow[data-act="archOpen"]',headerTarget='.chead [data-act="contact"]';
+ const target=el=>view==='chats'?el.closest?.(listTarget):view==='chat'?el.closest?.(headerTarget):null;
+ let hold=null,pendingClick=null,recentTouch=null;
+ const cancel=()=>{clearTimeout(hold?.timer);hold=null};
+ function menu(c,k){
+  if(view==='chats'&&c.matches('.archrow'))archMenu();
+  else if(k&&peerOf(k)!==SYSU)chatMenu(k);
+ }
+ document.addEventListener('pointerdown',()=>{pendingClick=null},true);
+ document.addEventListener('touchstart',e=>{
+  pendingClick=null;cancel();if(e.touches.length!==1)return;
+  const c=target(e.target);if(!c)return;
+  const k=view==='chat'?chat:c.dataset.chat;if(k&&peerOf(k)===SYSU)return;
+  const p=e.touches[0],h={c,k,owner:me,screen:view,x:p.clientX,y:p.clientY};
+  recentTouch={c,time:Date.now()};
+  h.timer=setTimeout(()=>{
+   if(hold!==h||me!==h.owner||view!==h.screen||(view==='chat'&&chat!==h.k))return;
+   hold=null;pendingClick={until:Date.now()+1400,x:h.x,y:h.y};
+   try{navigator.vibrate?.(15);getSelection()?.removeAllRanges()}catch(_){}
+   menu(c,k);
+  },540);hold=h;
+ },{passive:true,capture:true});
+ document.addEventListener('touchmove',e=>{const p=e.touches[0];if(hold&&(!p||e.touches.length!==1||Math.hypot(p.clientX-hold.x,p.clientY-hold.y)>9))cancel()},{passive:true,capture:true});
+ for(const type of ['touchend','touchcancel','scroll'])document.addEventListener(type,cancel,{passive:true,capture:true});
+ document.addEventListener('contextmenu',e=>{
+  const c=target(e.target);if(!c)return;e.preventDefault();
+  if(recentTouch?.c===c&&Date.now()-recentTouch.time<1500)return;
+  menu(c,view==='chat'?chat:c.dataset.chat);
+ });
+ document.addEventListener('click',e=>{
+  const p=pendingClick;pendingClick=null;
+  if(p&&e.detail>0&&Date.now()<p.until&&Math.hypot(e.clientX-p.x,e.clientY-p.y)<22){e.preventDefault();e.stopImmediatePropagation()}
+ },true);
+ document.addEventListener('keydown',e=>{
+  const c=target(e.target);if(!c?.matches(headerTarget))return;
+  if(e.key==='ContextMenu'||(e.shiftKey&&e.key==='F10')){e.preventDefault();menu(c,chat)}
+  else if(e.key==='Enter'||e.key===' '){e.preventDefault();c.click()}
+ });
+})();
 /* pull down to reveal hidden archive */
 (function(){let y0=0,on=false,done=false;
 document.addEventListener('touchstart',e=>{on=false;done=false;if(view!=='chats'||window.__arch||e.touches.length!==1)return;if(localStorage['psArchHide_'+me]!=='1')return;const sc=$('#screen');if(!sc||sc.scrollTop>0)return;y0=e.touches[0].clientY;on=true},{passive:true});
@@ -2917,9 +2957,10 @@ async function cloudRestore(){
   const idx=chatIdx();let changed=false;
   for(const k of (data.chats||[])){
    if(typeof k!=='string'||k.split('::').length!==2||!k.split('::').includes(owner)||!Array.isArray(data.msgs?.[k]))continue;
+   const remote=arevHistoryFilter(k,data.msgs[k]);if(arevChatCutoff(k)&&!remote.length)continue;
    if(!idx.includes(k)){idx.push(k);changed=true}
    const local=msgs(k)||[];const byId=new Map(local.map(x=>[x.id,x]));
-   for(const m of (data.msgs[k]||[])){
+   for(const m of remote){
     if(!m||!m.id)continue;
     const ex=byId.get(m.id);
     if(!ex){local.push(m);byId.set(m.id,m);changed=true}
@@ -2932,7 +2973,7 @@ async function cloudRestore(){
   for(const k of (data.chats||[])){
    if(me!==owner||fam!==current)return;
    if(typeof k!=='string'||k.split('::').length!==2||!k.split('::').includes(owner)||!Array.isArray(data.msgs?.[k]))continue;
-   for(const m of data.msgs[k]){
+   for(const m of arevHistoryFilter(k,data.msgs[k])){
     if(!m||!m.mid||!m.url||m.kind==='circle'||m.kind==='video')continue;
     try{
      const b=await idbGet(m.mid);
@@ -3510,7 +3551,7 @@ html body .bubble.me:not(.sysm){background:linear-gradient(135deg,rgba(0,229,255
 <script>
 
 (function(){
-const APP_VER=(()=>{try{const v=window.AndroidHost?.appVersion?.();if(typeof v==='string'&&/^\d+\.\d+\.\d+$/.test(v))return v}catch(e){}return '1.0.94'})();
+const APP_VER=(()=>{try{const v=window.AndroidHost?.appVersion?.();if(typeof v==='string'&&/^\d+\.\d+\.\d+$/.test(v))return v}catch(e){}return '1.0.95'})();
 const BIO_MAX=50;
 const VERIF_API='';/* адрес сервера приёма заявок на верификацию */
 const ORG_REG={};/* username:{n:'Название организации',i:'эмодзи или https/data:image'} */
@@ -3585,7 +3626,8 @@ window.arevShowDirectoryProfile=(u,fromChat)=>prof(u,fromChat);
 function drawProf(d){if(window.__agProfileDefer?.(d,()=>{if(d.isConnected)drawProf(d)}))return;const u=d.dataset.prof,db=users()[u]||{};const hb=pbgCss(pbgOf(u))||PBG[0];const online=(typeof seenText==='function')?seenText(u):'';const o=orgOf(u);
 const info=infoRows(db,u).map(([a,b])=>`<div class="rw"><small>${esc(a)}</small><div>${esc(b)}</div></div>`).join('');
 const rows=(o?`<div class="rw" data-gf="org" data-n="${esc(o.n)}" data-i="${esc(o.i||'')}" style="cursor:pointer;display:flex;align-items:center;gap:10px"><span class="orgb" style="margin:0;width:30px;height:30px;font-size:16px">${orgIcon(o)}</span><div style="font-size:14px">${esc(orgTxt(o.n))}</div></div>`:'')+`<div class="rw"><small>${esc(t('uname'))}</small><div>@${esc(u)}</div></div>${db.bio?`<div class="rw"><small>${esc(t('bio'))}</small><div>${esc(db.bio)}</div></div>`:''}${info}`;
-const html=`<div class="gfPW" style="background:${hb}"><button class="gfX" data-gf="close">✕</button><div class="gfPT"><div style="display:flex;justify-content:center">${av(u,120)}</div><div class="nmx">${esc(nickOf(u))}${vb(u)}</div><div class="sb" data-ag-presence></div></div><div class="gfPC"><div class="gfCP">${rows}</div>${d.dataset.chat?'':`<button class="gfBtn" data-gf="write" data-u="${esc(u)}" style="margin-top:14px">${ic('chat')} ${esc(t('writeBtn'))}</button>`}</div></div>`;
+const actions=u!==me&&u!==SYSU?`<div class="agtop arev-prof-actions"><button type="button" data-gf="write" data-u="${esc(u)}">${ic('chat')} ${esc(AT('Написать сообщение','Write a message'))}</button><button type="button" class="main" data-ag="shop" data-u="${esc(u)}">${esc(AT('Отправить подарок','Send a gift'))}</button></div>`:'';
+const html=`<div class="gfPW" style="background:${hb}"><button class="gfX" data-gf="close">✕</button><div class="gfPT"><div style="display:flex;justify-content:center">${av(u,120)}</div><div class="nmx">${esc(nickOf(u))}${vb(u)}</div><div class="sb" data-ag-presence></div>${actions}</div><div class="gfPC"><div class="gfCP">${rows}</div></div></div>`;
 const paint=()=>{const el=d.querySelector('[data-ag-presence]');if(el&&el.textContent!==online)el.textContent=online};
 if(html===d.__lastProfileHTML&&d.querySelector('.gfPW')){paint();window.__agProf?.(d);return}
 const keep=window.__agProfileCapture?.(d),old=d.querySelector('.agrow');
@@ -3981,6 +4023,8 @@ html body .bubble.agm::before,html body .bubble.agm::after{display:none!importan
 .agwr2 button.main{background:linear-gradient(135deg,#ffd34d,#ff8a3d);color:#2a1500}
 .agtop{display:flex;justify-content:center;gap:8px;flex-wrap:wrap;margin-top:12px}
 .agtop button{border:1px solid rgba(255,255,255,.4);background:rgba(255,255,255,.2);color:#fff;border-radius:999px;padding:8px 14px;font-weight:700;font-size:14px;cursor:pointer;text-shadow:0 1px 3px rgba(0,0,0,.35)}
+.agtop.arev-prof-actions{width:min(280px,100%);margin:14px auto 0;display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
+.agtop.arev-prof-actions button{min-height:44px;display:flex;align-items:center;justify-content:center;gap:8px}.agtop.arev-prof-actions .i{width:18px;height:18px}
 .agtop button.main{background:linear-gradient(135deg,#ffd34d,#ff8a3d);color:#2a1500;border-color:transparent;text-shadow:none}
 .agrow .aggrid{margin-top:8px}
 .agrow .agc{width:100%!important;height:auto!important;aspect-ratio:1;border-radius:14px}
@@ -4983,7 +5027,6 @@ function insertAfterReg(rows,html,tag,cls){const lab=t('pfReg');const reg=[...ro
 function decorProf(d,oldRow){const u=d.dataset.prof;if(!u||u===me||u===SYSU)return;if(!oldRow&&waitForProfileIdle(d,()=>{if(d.isConnected)decorProf(d)}))return;const x=peerGf(u)||{};
  const pt=d.querySelector('.gfPT');if(!pt)return;bgInject(pt,x.bg,'p:'+u,d.querySelector('.gfPC'));
  const nmx=pt.querySelector('.nmx');if(nmx&&nmx.__giftPin!==JSON.stringify(x.pin||null)){nmx.__giftPin=JSON.stringify(x.pin||null);nmx.querySelectorAll('.agpin').forEach(z=>z.remove());if(x.pin)nmx.insertAdjacentHTML('beforeend',pinTag(x.pin))}
- if(!pt.querySelector('.agtop'))pt.insertAdjacentHTML('beforeend',`<div class="agtop"><button class="main" data-ag="shop" data-u="${esc(u)}">${esc(tr('Подарить подарок','Send gift'))}</button></div>`);
  const card=d.querySelector('.gfCP');if(!card)return;
  function sentMatch(u,list){let ms=[];try{ms=msgs(ckey(me,u)).filter(m=>m.from===me&&m.to===u).map(m=>({p:parse(m),t:m.t||0})).filter(y=>y.p&&!y.p.w)}catch(e){}
  const used=new Set(),gT=(users()[u]||{}).gfT||0;

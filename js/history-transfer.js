@@ -31,8 +31,9 @@
    const peer=k.split('::').find(u=>u!==owner)||owner;
    rooms.push([k,String(accounts[peer]?.nick||peer).slice(0,40),a])
   }
-  if(!rooms.length)return null;
-  const raw=enc.encode(JSON.stringify({v:1,owner,uid,rooms}));
+  const cutoffs=Object.fromEntries(Object.entries(arevHistoryMarks(owner)).filter(([k,t])=>own(owner,k)&&Number.isSafeInteger(t)&&t>0));
+  if(!rooms.length&&!Object.keys(cutoffs).length)return null;
+  const raw=enc.encode(JSON.stringify({v:1,owner,uid,rooms,cutoffs}));
   if(raw.length>expanded)throw Error('History is too large');
   const sum=b64u(new Uint8Array(await crypto.subtle.digest('SHA-256',raw)));
   if(previous?.owner===owner&&previous.code===code&&previous.sum===sum)return previous.descriptor;
@@ -79,10 +80,11 @@
  }
  async function apply(owner,s){
   if(me!==owner||s?.owner!==owner||String(users()[owner]?.ruid||'')!==s.uid)return;
+  if(s.cutoffs&&typeof s.cutoffs==='object')for(const [k,t] of Object.entries(s.cutoffs))if(arevHistoryOwner(k,owner))wipeChat(k,t);
   const idx=new Set(chatIdx()),accounts=users(),touched=[];
   for(const r of s.rooms){
    if(!Array.isArray(r)||!own(owner,r[0]))continue;
-   const [k,n,incoming]=r,history=items(owner,k,incoming);if(!history.length)continue;
+   const [k,n,incoming]=r,history=arevHistoryFilter(k,items(owner,k,incoming));if(!history.length)continue;
    const peer=k.split('::').find(u=>u!==owner)||owner;
    if(peer!==owner&&peer!==SYSU&&!Object.hasOwn(accounts,peer))Object.defineProperty(accounts,peer,{value:{nick:String(n||peer).slice(0,40),peer:true,hash:'peer:',t:Date.now()},enumerable:true,writable:true,configurable:true});
    const byId=new Map(msgs(k).map(m=>[m.id,m]));
