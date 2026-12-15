@@ -4,26 +4,26 @@
  const norm=s=>String(s||'').normalize('NFKC').replace(/[\u200b-\u200f\u202a-\u202e\u2060\u2066-\u2069\ufeff]/g,'').trim().replace(/^@/,'').trim().toLowerCase();
  const locale=(ru,en)=>typeof lang==='string'&&lang==='ru'?ru:en;
  let query=null;
- const valid=(u,profile)=>{if(!username.test(u)||regBad(u))return false;const s=adStatus(u,profile?.ruid,profile?.rt);return !s.b&&!s.d};
+ const valid=(u,profile,pid)=>username.test(u)&&!regBad(u)&&!window.arevAccount.local(u,profile,pid);
  async function lookup(q,{exact=false,signal}={}){
   if(!username.test(q))return [];
   const pattern=q.replace(/_/g,'\\_')+(exact?'':'%');
   // Directory rows are public. Don't wait for auth-session restoration or a stale SDK token.
   const url=new URL(SB_URL+'/rest/v1/profiles');
-  url.search=new URLSearchParams({select:'username,nick',is_banned:'not.is.true',username:'ilike.'+pattern,order:'username.asc',limit:exact?'6':'24'}).toString();
+  url.search=new URLSearchParams({select:'username,nick,id',is_banned:'not.is.true',username:'ilike.'+pattern,order:'username.asc',limit:exact?'6':'24'}).toString();
   const response=await fetch(url,{headers:{apikey:SB_KEY},signal,cache:'no-store'});
   if(!response.ok)throw Error('Directory lookup failed');
   const data=await response.json();
   if(!Array.isArray(data))throw Error('Unexpected directory response');
   return (data||[]).flatMap(d=>{
    const user=norm(d.username);
-   return username.test(user)&&(exact?user===q:user.startsWith(q))?[{user,nick:String(d.nick||user).slice(0,40)}]:[];
+   return username.test(user)&&(exact?user===q:user.startsWith(q))?[{user,nick:String(d.nick||user).slice(0,40),pid:window.arevAccount.uuid(d.id)?d.id:''}]:[];
   });
  }
  function paint(list,state,local,q){
   const merged=new Map();
-  for(const d of state?.rows||[])if(d.user!==me&&valid(d.user,local[d.user]))merged.set(d.user,d);
-  for(const [u,d] of Object.entries(local))if(d&&u!==me&&u.startsWith(q)&&(username.test(u)||u===SYSU)&&valid(u,d))merged.set(u,{user:u,nick:nickOf(u)||u,local:true});
+  for(const d of state?.rows||[])if(d.user!==me&&valid(d.user,local[d.user],d.pid))merged.set(d.user,d);
+  for(const [u,d] of Object.entries(local))if(d&&u!==me&&u.startsWith(q)&&(username.test(u)||u===SYSU)&&valid(u,d)&&(!state||state.status==='error'||merged.has(u)||u===SYSU))merged.set(u,{user:u,nick:nickOf(u)||u,local:true});
   const sorted=[...merged.values()].sort((a,b)=>(b.user===q)-(a.user===q)||a.user.localeCompare(b.user)).slice(0,40);
   const cards=sorted.map(d=>{
    const u=d.user,n=esc(d.nick);
@@ -57,8 +57,8 @@
   paint(list,query,users(),q);
  }
  function remember(d){
-  const db=users(),u=d.user;if(!valid(u,db[u]))return false;
-  if(!db[u]){db[u]={nick:d.nick,peer:true,hash:'peer:',t:Date.now()};saveUsers(db)}
+  const db=users(),u=d.user;if(!valid(u,db[u],d.pid))return false;
+  if(!db[u]){db[u]={nick:d.nick,peer:true,hash:'peer:',publicId:d.pid||'',t:Date.now()};saveUsers(db)}
   return true;
  }
  let pickSeq=0;
@@ -67,12 +67,12 @@
   const current=()=>seq===pickSeq&&owner===me&&view==='chat'&&currentChat===chat;
   if(!owner||!username.test(u))return;
   if(!valid(u,users()[u])){toast(locale('Профиль недоступен','Profile unavailable'));return}
-  if(!users()[u]){
+  {
    const ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),6500);button.setAttribute('aria-busy','true');
    try{
     const rows=await lookup(u,{exact:true,signal:ctl.signal});if(!current())return;
     if(!rows[0]||!remember(rows[0])){toast(locale('Пользователь не найден','User not found'));return}
-   }catch(e){if(current())toast(locale('Не удалось открыть профиль. Проверь интернет.','Could not open profile. Check your connection.'));return}
+   }catch(e){if(!users()[u]){if(current())toast(locale('Не удалось открыть профиль. Проверь интернет.','Could not open profile. Check your connection.'));return}}
    finally{clearTimeout(timer);button.removeAttribute('aria-busy')}
   }
   if(current())window.arevShowDirectoryProfile?.(u,peerOf(chat)===u);

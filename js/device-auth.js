@@ -20,14 +20,15 @@ async function codePush(strict,history){
  if(run&&history){await run.catch(()=>{});return codePush(strict,history)}
  if(!run){
   run=(async()=>{
+   const state=await window.arevAccount.state(owner,a,{fresh:true});if(state!=='ok')throw Error(window.arevAccount.word(state));
    const topic=await codeTopic(c),last=await codeLast(c,topic);
    const still=()=>!codeNewBusy&&me===owner&&users()[owner]?.lc===c&&codeLeft(users()[owner])>0;
    if(last?.rev)return false;
    if(!still())return false;
-   const rec={u:owner,n:a.nick||owner,f:a.fam||'',b:String(a.bio||'').slice(0,200),t:a.lcT,r:a.ruid||'',rt:a.rt||0};
+   const rec={u:owner,n:a.nick||owner,f:a.fam||'',b:String(a.bio||'').slice(0,200),t:a.lcT,r:a.ruid||'',rt:a.rt||0,pid:a.publicId||'',pn:a.publicName||owner};
    if(last&&(last.u!==owner||last.t!==a.lcT))return false;
    if(history||last?.history)rec.history=history||last.history;
-   if(last?.u&&!['u','n','f','b','t','r','rt'].some(k=>last[k]!==rec[k])&&last.history?.topic===rec.history?.topic)return true;
+   if(last?.u&&!['u','n','f','b','t','r','rt','pid','pn'].some(k=>last[k]!==rec[k])&&last.history?.topic===rec.history?.topic)return true;
    await codeWrite(c,rec,topic);
    const confirmed=await codeLast(c,topic);
    return still()&&confirmed?.u===owner&&confirmed.t===a.lcT&&!confirmed.rev&&confirmed.history?.topic===rec.history?.topic;
@@ -55,6 +56,8 @@ async function codeSheet(){
  const current=()=>box.isConnected&&me===owner&&users()[owner]?.lc===c;
  state.textContent=codeWord('Проверяем, что код доступен на сервере…','Checking that the code is available…');
  try{
+  const status=await window.arevAccount.state(owner,a,{fresh:true});if(!current())return;
+  if(status!=='ok'){state.textContent=window.arevAccount.word(status);return}
   const history=await window.arevHistoryTransfer.pack(owner,c);if(!current())return;
   const ok=await codePush(true,history);if(!current())return;
   if(!ok){state.textContent=codeWord('Этот код больше не доступен. Выпусти новый.','This code is no longer available. Generate a new one.');return}
@@ -111,11 +114,23 @@ async function login(cArg){
   if(!rec){
    try{await adSync()}catch(e){}
    const ac=ADS.ac&&Object.entries(ADS.ac).find(([u,v])=>v?.code===c&&v.exp>Date.now());
-   if(ac){E.textContent='';localStorage.gLoginPend='1';await start(ac[0]);return}
+   if(ac){
+    const a=users()[ac[0]];
+    const s=a&&!a.peer&&a.ruid&&a.ruid===ac[1].uid?await window.arevAccount.state(ac[0],a,{fresh:true}):'missing';
+    if(s!=='ok'){E.textContent=window.arevAccount.word(s);return}
+    E.textContent='';localStorage.gLoginPend='1';await start(ac[0]);return
+   }
    E.textContent=w('Код не найден на сервере. На старом устройстве открой «Код входа» и дождись «Код готов».','Code not found on the server. Open Sign-in code on the old device and wait for “Code is ready”.');return;
   }
   if(rec.rev||!Number.isFinite(rec.t)||rec.t+CODE_TTL<=Date.now()){E.textContent=exp;return}
   if(typeof rec.u!=='string'||!/^[a-z0-9_]{3,20}$/.test(rec.u)||rec.u===SYSU){E.textContent=exp;return}
+  if(typeof rec.r!=='string'||!/^[-A-Za-z0-9_]{1,72}$/.test(rec.r)){E.textContent=exp;return}
+  const known=users()[rec.u];
+  if(known&&!known.peer&&known.ruid&&known.ruid!==rec.r){E.textContent=w('На устройстве есть данные другой регистрации с этим именем. Для входа используй чистый профиль приложения.','This device has data for a different registration with this name. Sign in from a fresh app profile.');return}
+
+  const claim={ruid:rec.r,rt:Number(rec.rt)||0,publicId:rec.pid||(known?.ruid===rec.r?known.publicId:'')||'',publicName:rec.pn||(known?.ruid===rec.r?known.publicName:rec.u)};
+  const check=await window.arevAccount.state(rec.u,claim,{fresh:true});
+  if(check!=='ok'){E.textContent=window.arevAccount.word(check);return}
   let history;
   if(rec.history){
    E.textContent=w('Загружаем переписки…','Loading your chats…');
@@ -123,7 +138,7 @@ async function login(cArg){
   }
   try{await codeConsume(c,rec.u)}catch(e){E.textContent=w('Не удалось подтвердить вход. Проверь интернет и попробуй снова.','Could not redeem the code. Check your connection and try again.');return}
   const db=users(),old=db[rec.u]||{};
-  db[rec.u]=Object.assign(old,{nick:rec.n,salt:'',hash:'code:'+rec.u,fam:rec.f||'',bio:rec.b||'',ruid:rec.r||old.ruid||'',rt:rec.rt||old.rt||0,lc:'',lcT:0,t:Date.now()});
+  db[rec.u]=Object.assign(old.ruid===rec.r?old:{},{publicId:claim.publicId,publicName:claim.publicName,nick:rec.n,salt:'',hash:'code:'+rec.u,fam:rec.f||'',bio:rec.b||'',ruid:rec.r,rt:claim.rt,lc:'',lcT:0,t:Date.now()});
   saveUsers(db);E.textContent='';localStorage.gLoginPend='1';await start(rec.u,history);
  }catch(e){E.textContent=e?.message||w('Не удалось войти.','Sign-in failed.')}finally{arevAuthBusy=false}
 }

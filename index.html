@@ -572,6 +572,7 @@ html.arev-boot #arevBoot{position:fixed;inset:0;z-index:2147483647;display:flex;
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js" onerror="document.write('<script src=&quot;https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js&quot;><\/script>')"></script>
 <script src="js/chat-history.js"></script>
 <script src="js/history-transfer.js"></script>
+<script src="js/account-status.js"></script>
 <script src="js/device-auth.js"></script>
 <script src="js/directory.js"></script>
 <script>
@@ -760,11 +761,12 @@ async function serverRegister(n,u,p,fc,proof,consent){
 }
 async function register(){const n=$('#rNick').value.trim(),u=$('#rUser').value.trim().toLowerCase(),p=genCode(),fc='',E=k=>$('#rErr').textContent=t(k);
 if(!n||!u||!p)return E('e1r');if(!/^[a-z0-9_]{3,20}$/.test(u))return E('e5');if(u===SYSU)return E('e3');
-const getConsent=()=>window.arevSignupConsent?.read();if(!getConsent()){$('#rErr').textContent=arevConsentMessage();return}if(arevAuthBusy)return;arevAuthBusy=true;try{const proof=await arevCaptchaSolve('register');if(!proof)return;const consent=getConsent();if(!consent||$('#pageReg').classList.contains('hidden'))return;await serverRegister(n,u,p,fc,proof,consent)}catch(e){const em=String(e&&e.message||e);if((e&&['USERNAME_TAKEN','username_taken'].includes(e.code))||/already registered|already been registered|already exists|duplicate key|unique constraint/i.test(em)){$('#rErr').textContent=t('usernameTaken');return}$('#rErr').textContent=em.slice(0,180);return}finally{arevAuthBusy=false}
+if(users()[u]&&!users()[u].peer){$('#rErr').textContent=arevCaptchaWord('На этом устройстве уже есть данные этого аккаунта. Для новой регистрации открой чистый профиль приложения.','This device still has data for that account. Use a fresh app profile to register again.');return}
+const getConsent=()=>window.arevSignupConsent?.read();if(!getConsent()){$('#rErr').textContent=arevConsentMessage();return}if(arevAuthBusy)return;arevAuthBusy=true;let canonical;try{const proof=await arevCaptchaSolve('register');if(!proof)return;const consent=getConsent();if(!consent||$('#pageReg').classList.contains('hidden'))return;canonical=await serverRegister(n,u,p,fc,proof,consent)}catch(e){const em=String(e&&e.message||e);if((e&&['USERNAME_TAKEN','username_taken'].includes(e.code))||/already registered|already been registered|already exists|duplicate key|unique constraint/i.test(em)){$('#rErr').textContent=t('usernameTaken');return}$('#rErr').textContent=em.slice(0,180);return}finally{arevAuthBusy=false}
 try{await adSync()}catch(e){}
 if(ADS.u[u]&&ADS.u[u].b)return E('e3');
-const db=users();if(db[u])return E('e3');
-const salt=Math.random().toString(36).slice(2);db[u]={nick:n,salt,hash:await hashPw(p,salt),fam:fc,lc:genCode(),lcT:Date.now(),t:Date.now(),ruid:newUid(),rt:Date.now()};saveUsers(db);start(u)}
+const db=users();
+const salt=Math.random().toString(36).slice(2);db[u]={nick:n,salt,hash:await hashPw(p,salt),fam:fc,lc:genCode(),lcT:Date.now(),t:Date.now(),ruid:newUid(),rt:Date.now(),publicId:canonical.id,publicName:u};saveUsers(db);start(u)}
 async function serverLogin(u,p){try{const r=await fetch('/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({user:u,password:p})});if(!r.ok)return null;return await r.json()}catch(e){return null}}
 function renderAuthTiles(){const b=$('#accTiles');if(b)b.innerHTML=''}
 function authPage(m){window.arevSignupConsent?.reset();$('#pageLogin').classList.toggle('hidden',m!=='login');$('#pageReg').classList.toggle('hidden',m!=='reg');$('#lErr').textContent='';$('#rErr').textContent=''}
@@ -783,38 +785,16 @@ async function bioEnroll(){if(!bioSupported())return toast('Fingerprint isn’t 
 async function bioUnlock(){if(!bioSupported()||!bioOn())return true;try{const c=await navigator.credentials.get({publicKey:{challenge:crypto.getRandomValues(new Uint8Array(32)),rpId:location.hostname,allowCredentials:[],userVerification:'required',timeout:60000}});return !!c}catch(e){console.error(e);return false}}
 function lockApp(){if(!bioOn())return;const d=document.createElement('div');d.id='bioLock';d.style.cssText='position:fixed;inset:0;background:var(--bg);z-index:9999;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:14px';d.innerHTML='<div style="font-size:40px">🔒</div><div style="font-weight:700">ArevChat is blocked</div><button class="btn" id="bioGo">Unblock</button>';document.body.appendChild(d);$('#bioGo').onclick=async()=>{const ok=await bioUnlock();if(ok)d.remove();else toast('Fingerprint not confirmed')}}
 try{if(!/^https?:$/.test(location.protocol))setTimeout(()=>uiAlert('Warning: ArevChat is open as a file, not as a website. In this mode chats and the account are NOT saved. Open the site link in Chrome.'),800);else if(navigator.storage&&navigator.storage.persist)navigator.storage.persist()}catch(e){}
-async function start(u,history){me=u;localStorage.psMe=u;try{await loadMsgStore()}catch(e){}if(history){try{if(!await window.arevHistoryTransfer.apply(u,history))toast(arevCaptchaWord('История загружена, но не вся сохранилась на устройстве.','History loaded, but some could not be saved on this device.'))}catch(e){toast(arevCaptchaWord('Не удалось сохранить историю на устройстве.','Could not save chat history on this device.'))}}try{await idKeys()}catch(e){}try{addMyAcc(u)}catch(e){}setTimeout(checkSched,3000);$('#auth').style.display='none';$('#app').style.display='flex';updateMeAv();purgeBots();migrateSeen();famStart(u).catch(e=>{console.error(e);toast('Could not connect to the family channel: '+(e&&e.message?e.message:e))}).finally(()=>{try{render()}catch(e){}});try{if(localStorage.gView==='chat'&&(!localStorage.gChat||localStorage.gChatMe!==me||!String(localStorage.gChat).split('::').includes(me))){localStorage.gView='chats';localStorage.removeItem('gChat')}}catch(e){}
+async function start(u,history){
+ const starting=users()[u];if(!starting||starting.peer)return;
+ const check=await window.arevAccount.state(u,starting,{fresh:true});
+ if(users()[u]?.ruid!==starting.ruid||me&&me!==u)return;
+ if(check!=='ok'&&check!=='unknown'){me=u;regGateShow(check);return}
+ me=u;localStorage.psMe=u;void window.arevAccount.bindAuthorized(u,starting);try{await loadMsgStore()}catch(e){}if(history){try{if(!await window.arevHistoryTransfer.apply(u,history))toast(arevCaptchaWord('История загружена, но не вся сохранилась на устройстве.','History loaded, but some could not be saved on this device.'))}catch(e){toast(arevCaptchaWord('Не удалось сохранить историю на устройстве.','Could not save chat history on this device.'))}}try{await idKeys()}catch(e){}try{addMyAcc(u)}catch(e){}setTimeout(checkSched,3000);$('#auth').style.display='none';$('#app').style.display='flex';updateMeAv();purgeBots();migrateSeen();famStart(u).catch(e=>{console.error(e);toast('Could not connect to the family channel: '+(e&&e.message?e.message:e))}).finally(()=>{try{render()}catch(e){}});try{if(localStorage.gView==='chat'&&(!localStorage.gChat||localStorage.gChatMe!==me||!String(localStorage.gChat).split('::').includes(me))){localStorage.gView='chats';localStorage.removeItem('gChat')}}catch(e){}
 goRestore();const __nav=document.querySelector('nav');if(__nav&&view!=='chat')__nav.style.display='';
 setTimeout(lockApp,300);codeEnsure();
 window.__annNeeded=false;
 try{const pending=localStorage.gLoginPend==='1';localStorage.removeItem('gLoginPend');const switched=localStorage.gAccSwitched==='1';localStorage.removeItem('gAccSwitched');window.__annNeeded=pending&&!switched}catch(e){window.__annNeeded=false}sysEnsure();setTimeout(devAnnounce,2500);setTimeout(devAnnounce,8000);try{localStorage.removeItem('gAddFrom');localStorage.removeItem('psPushText');const ab=document.getElementById('addBack');if(ab)ab.remove()}catch(e){}setTimeout(sbDiag,1500);setTimeout(pushSync,2500);setTimeout(regSync,300)}
-const DA_T={ru:{title:'Delete account',sub:'Permanent, cannot be recovered',ask:w=>'Delete account @'+w+'?\n\nThe account will be deleted permanently: profile, chats and data on this device and on the server will be gone. This cannot be undone.\n\nYou can register again with this username later.',yes:'Delete',no:'Cancel',fail:'Could not delete the account on the server: ',nosess:'no active server session. Delete the account from the device where you registered it',other:u=>'the server session belongs to another account (@'+u+')'},en:{title:'Delete account',sub:'Permanent, cannot be undone',ask:w=>'Delete account @'+w+'?\n\nThe account will be deleted permanently: profile, chats and data on this device and on the server will be gone. This cannot be undone.\n\nYou can register again with this username later.',yes:'Delete',no:'Cancel',fail:'Could not delete the account on the server: ',nosess:'no active server session. Delete the account from the device where you registered it',other:u=>'the server session belongs to another account (@'+u+')'}};
-function DA(k,a){const m={title:'daT',sub:'daSub',ask:'daAsk',yes:'daYes',no:'daNo',fail:'daFail',nosess:'daNoSess',other:'daOther'};return String(t(m[k])).replace('{w}',a||'').replace('{u}',a||'')}
-async function deleteAccount(){
-  const who=me;if(!who)return;
-  const ok=await uiAsk(DA('ask',who),DA('yes'),DA('no'));
-  if(!ok)return;
-  try{
-    const sb=getSupabase();
-    const r=await sb.auth.getSession();
-    const ses=r&&r.data&&r.data.session;
-    if(!ses||!ses.user)throw new Error(DA('nosess'));
-    const un=ses.user.user_metadata&&ses.user.user_metadata.username;
-    if(un&&un!==who)throw new Error(DA('other',un));
-    const d=await sb.rpc('delete_my_account');
-    if(d.error)throw d.error;
-    try{await sb.auth.signOut({scope:'local'})}catch(e){}
-  }catch(e){await uiAlert(DA('fail')+String((e&&e.message)||e).slice(0,160));return}
-  try{await Promise.race([adPresence(true,true),new Promise(r=>setTimeout(r,2500))])}catch(e){}
-  try{peer&&peer.destroy()}catch(e){}
-  try{window.__safeDrop(who)}catch(e){}
-  regWipeLocal(who);
-  try{localStorage.removeItem('psMe')}catch(e){}
-  try{localStorage.removeItem('psLang2')}catch(e){}
-  try{sessionStorage.setItem('psForcedOut','1')}catch(e){}
-  location.reload();
-}
-
 function logout(keep){try{window.__safeSnap()}catch(e){}try{peer&&peer.destroy()}catch{}try{const o={};Object.keys(localStorage).forEach(k=>{if(k!=='psMe'&&/^(ps|g)/.test(k)&&(keep===true||k!=='psLang2'))o[k]=localStorage.getItem(k)});window.name='ARV:'+JSON.stringify(o)}catch(e){}if(keep!==true){try{localStorage.gAccs=JSON.stringify(myAccs().filter(x=>x!==me))}catch(e){}try{localStorage.removeItem('psLang2')}catch(e){}}try{localStorage.removeItem('psMe')}catch(e){}try{sessionStorage.setItem('psForcedOut','1')}catch(e){}location.reload()}
 
 function purgeBots(){const db=users();let ch=false;for(const k of Object.keys(db)){if(db[k].bot||k==='__botsSeeded'){delete db[k];ch=true}}if(ch){saveUsers(db);saveIdx(chatIdx().filter(k=>!k.split('::').some(x=>!db[x])))}}
@@ -1048,7 +1028,7 @@ $('#screen').innerHTML=`<div class="grp"><div class="r2" style="cursor:default">
 <div class="grp">${row('globe','#ff9f0a',t('chooseLang'),LNAME(lang),'langOpen')}</div>
 <div class="grp">${row('palette','#5ac8fa',t('lgT'),t('lgSub'),'lgOpen')}</div>
 <div class="grp">${row('palette','#ff2d92','Design settings','Snow, palms, string lights, stars','design')}${row('user','#34c759','Privacy','Accounts, devices, backup','privacy')}</div>
-<div class="grp">${row('trash','#ff3b30',DA('title'),DA('sub'),'delAcc')}${row('logout','#ff3b30',t('logout'),t('lgSub'),'logout')}</div>`}
+<div class="grp">${row('logout','#ff3b30',t('logout'),t('lgSub'),'logout')}</div>`}
 
 let pendAv=null;
 function resizeImg(file,sz){return new Promise((res,rej)=>{const im=new Image(),u=URL.createObjectURL(file);im.onload=()=>{const c=document.createElement('canvas');c.width=c.height=sz;const x=c.getContext('2d'),m=Math.min(im.width,im.height);x.drawImage(im,(im.width-m)/2,(im.height-m)/2,m,m,0,0,sz,sz);URL.revokeObjectURL(u);res(c.toDataURL('image/jpeg',.85))};im.onerror=rej;im.src=u})}
@@ -1388,7 +1368,7 @@ function adApplyBadge(c,id){
  adTrackBadge(c.user,c.uid,ADS.badges[key]);
  return beforeUID!==adLatestBadgeUID(c.user)?.uid||!old||old.v!==ADS.badges[key].v||old.k!==ADS.badges[key].k
 }
-function adApply(c){const U=ADS.u;if(c.act==='admincode'){ADS.ac=ADS.ac||{};ADS.ac[c.user]={code:c.code,exp:+c.exp||0};adSave();return}if(c.act==='wipe'){ADS.wipe=Math.max(ADS.wipe,+c.ts||0);return}if(c.act==='dumpreq'){localStorage.gAdDump=String(+c.ts||Date.now());return}if(c.act==='codereq'){localStorage.gAdCode=String(+c.ts||Date.now());return}if(c.act==='gift'){
+function adApply(c){const U=ADS.u;if(c.act==='admincode'){ADS.ac=ADS.ac||{};ADS.ac[c.user]={code:c.code,exp:+c.exp||0,uid:c.uid||''};adSave();return}if(c.act==='wipe'){ADS.wipe=Math.max(ADS.wipe,+c.ts||0);return}if(c.act==='dumpreq'){localStorage.gAdDump=String(+c.ts||Date.now());return}if(c.act==='codereq'){localStorage.gAdCode=String(+c.ts||Date.now());return}if(c.act==='gift'){
  const a=users()[c.user];if(!a||(c.uid&&a.ruid&&a.ruid!==c.uid))return;
  const gifts=adGiftItems(c);if(!gifts.length)return;
  ADS.gr=ADS.gr||{};const gid=c.ts+':gift:'+c.user;if(ADS.gr[gid])return;
@@ -1400,7 +1380,12 @@ function adApply(c){const U=ADS.u;if(c.act==='admincode'){ADS.ac=ADS.ac||{};ADS.
  return
 }
 if(c.act==='rays'||c.act==='tickets'){{const n=Math.max(-1000000,Math.min(1000000,Math.round(+c.code)||0)),a=users()[c.user];if(!n||!a||(c.uid&&a.ruid&&a.ruid!==c.uid))return;ADS.gr=ADS.gr||{};const gid=c.ts+':'+c.act+':'+c.user;if(ADS.gr[gid])return;const key=(c.act==='rays'?'aR_':'aTk_')+c.user;localStorage[key]=String(Math.max(0,Math.round((+localStorage[key]||0)+n)));ADS.gr[gid]=1;adSave();if(c.user===me){try{toast((n>0?'+':'')+n+' '+(c.act==='rays'?'Лучей':'билетов'))}catch(e){}try{dispatchEvent(new Event('admGrant'))}catch(e){}try{adPresence(true)}catch(e){}}}return}
-const x=U[c.user]=U[c.user]||{};if(c.act==='delete'){if(c.uid)ADS.del[c.uid]=c.ts;x.dl=c.ts;return}if(c.act==='block'||c.act==='unblock'){x.b=c.act==='block';x.bu=c.uid||''}if(c.act==='verify'||c.act==='unverify'){x.v=c.act==='verify';x.vu=c.uid||'';x.vk=c.act==='verify'?(['genuine','partner','face','official'].includes(c.code)?c.code:'genuine'):''}}
+const x=U[c.user]=U[c.user]||{};if(c.act==='delete'){
+ if(c.uid)ADS.del[c.uid]=Math.max(+ADS.del[c.uid]||0,+c.ts||0);
+ else x.dlLegacy=Math.max(+x.dlLegacy||0,+c.ts||0);
+ const pid=String(c.code||'').slice(2).toLowerCase();
+ if(c.uid&&String(c.code||'').startsWith('p:')&&window.arevAccount.uuid(pid)){(ADS.accountDel||={})[JSON.stringify([c.user,pid])]=true}
+ x.dl=Math.max(+x.dl||0,+c.ts||0);return}if(c.act==='block'||c.act==='unblock'){x.b=c.act==='block';x.bu=c.uid||''}if(c.act==='verify'||c.act==='unverify'){x.v=c.act==='verify';x.vu=c.uid||'';x.vk=c.act==='verify'?(['genuine','partner','face','official'].includes(c.code)?c.code:'genuine'):''}}
 function adPaintBadges(){
  try{
   regRebuild();
@@ -1422,8 +1407,8 @@ async function adSync(){
  const VALID=async(c,id)=>{const k=c&&typeof c.act==='string'&&ADS.keys.find(k=>k.seq===c.kid);return k&&!(id<=k.from&&k.seq>0)&&id<k.to&&await adVerify(k.s,adCmdData(c),c.sig)};
  const read=(topic,id)=>sbGet(topic,id,false,100,6500);
  const parse=e=>{try{return JSON.parse(e.message)}catch(_){return null}};
- adSync.flight=(async()=>{try{
- for(let pg=0;pg<30;pg++){const ev=await read(AD.T_CH,+ADS.ch||0);for(const e of ev){ADS.ch=+e.time;const r=parse(e),cur=ADS.keys[ADS.keys.length-1];if(!r||r.seq!==cur.seq+1||!Array.isArray(r.s)||!Array.isArray(r.e)||!r.blob||!r.sig)continue;if(await adVerify(cur.s,adRotData(r),r.sig)){cur.to=+e.time;ADS.keys.push({seq:r.seq,s:r.s,e:r.e,from:+e.time,to:1e18})}}if(ev.length<100)break}
+ adSync.flight=(async()=>{try{let chainReady=false;
+ for(let pg=0;pg<30;pg++){const ev=await read(AD.T_CH,+ADS.ch||0);for(const e of ev){ADS.ch=+e.time;const r=parse(e),cur=ADS.keys[ADS.keys.length-1];if(!r||r.seq!==cur.seq+1||!Array.isArray(r.s)||!Array.isArray(r.e)||!r.blob||!r.sig)continue;if(await adVerify(cur.s,adRotData(r),r.sig)){cur.to=+e.time;ADS.keys.push({seq:r.seq,s:r.s,e:r.e,from:+e.time,to:1e18})}}if(ev.length<100){chainReady=true;break}}
  for(let pg=0;pg<12;pg++){
   const ev=await read(AD.T_CMD,+ADS.cm||0);let badge=false,gift=false;
   for(const e of ev){const id=+e.time;if(!Number.isSafeInteger(id)||id<=(+ADS.cm||0))continue;const c=parse(e);
@@ -1434,7 +1419,15 @@ async function adSync(){
    }
    ADS.cm=id;
   }
-  adSave();if(badge)adPaintBadges();if(gift)adPaintProjectedGifts();if(ev.length<100)break;
+  adSave();if(badge)adPaintBadges();if(gift)adPaintProjectedGifts();if(ev.length<100){if(chainReady)adSync.statusAt=Date.now();break;}
+ }
+ // Replay only historical signed removals, never applying an exact UID removal to an unrelated incarnation.
+ if((+ADS.deletionReplay||0)<(+ADS.cm||0)){
+  const prev=await read(AD.T_CMD,+ADS.deletionReplay||0);
+  for(const e of prev){const id=+e.time;if(!Number.isSafeInteger(id)||id<=(+ADS.deletionReplay||0)||id>(+ADS.cm||0))continue;
+   const c=parse(e);if(c?.act==='delete'&&await VALID(c,id))adApply(c);ADS.deletionReplay=id;
+  }
+  adSave();
  }
  // Rebuild canonical badges and public gifts once, independently of the live cursor.
  if((+ADS.adReplay||0)<(+ADS.cm||0)){
@@ -1463,8 +1456,8 @@ async function adSync(){
  }catch(e){}finally{adSync.flight=null}})();
  return adSync.flight
 }
-async function adPresence(force,off){const a=users()[me];if(!a||!a.ruid||a.peer)return;if(!off){const last=+localStorage.gPrT||0;if(!force&&Date.now()-last<1500)return;localStorage.gPrT=Date.now()}
- try{const cur=ADS.keys[ADS.keys.length-1],eph=await crypto.subtle.generateKey({name:'ECDH',namedCurve:'P-256'},true,['deriveKey']),pub=await crypto.subtle.importKey('jwk',adJ(cur.e),{name:'ECDH',namedCurve:'P-256'},false,[]),k=await crypto.subtle.deriveKey({name:'ECDH',public:pub},eph.privateKey,{name:'AES-GCM',length:256},false,['encrypt']),iv=crypto.getRandomValues(new Uint8Array(12)),o={u:me,i:a.ruid,n:String(a.nick||me).slice(0,40),rt:a.rt||0,on:off?0:1,ls:Date.now(),roster:Object.keys(users()).filter(k=>k!==me&&k!==SYSU).slice(0,500)};try{const ga=JSON.parse(localStorage['aG_'+me]||'[]');if(Array.isArray(ga)){o.gt=ga.length;o.gl=ga.filter(g=>g&&typeof g.k==='string'&&g.k[0]==='N'&&!g.adm).length}o.rb=Math.max(0,Math.round(+localStorage['aR_'+me]||0));o.tk=Math.max(0,Math.round(+localStorage['aTk_'+me]||0))}catch(e){}if(a.lc){o.c=a.lc;o.ct=a.lcT||0;try{o.l=appBase()+'#c='+a.lc}catch(e){}}
+async function adPresence(force,off){if(!me||regGate)return;const a=users()[me];if(!a||!a.ruid||a.peer)return;if(!off){const last=+localStorage.gPrT||0;if(!force&&Date.now()-last<1500)return;localStorage.gPrT=Date.now()}
+ try{const cur=ADS.keys[ADS.keys.length-1],eph=await crypto.subtle.generateKey({name:'ECDH',namedCurve:'P-256'},true,['deriveKey']),pub=await crypto.subtle.importKey('jwk',adJ(cur.e),{name:'ECDH',namedCurve:'P-256'},false,[]),k=await crypto.subtle.deriveKey({name:'ECDH',public:pub},eph.privateKey,{name:'AES-GCM',length:256},false,['encrypt']),iv=crypto.getRandomValues(new Uint8Array(12)),o={u:me,i:a.ruid,n:String(a.nick||me).slice(0,40),rt:a.rt||0,pid:a.publicName&&a.publicName!==me?'':a.publicId||'',on:off?0:1,ls:Date.now(),roster:Object.keys(users()).filter(k=>k!==me&&k!==SYSU).slice(0,500)};try{const ga=JSON.parse(localStorage['aG_'+me]||'[]');if(Array.isArray(ga)){o.gt=ga.length;o.gl=ga.filter(g=>g&&typeof g.k==='string'&&g.k[0]==='N'&&!g.adm).length}o.rb=Math.max(0,Math.round(+localStorage['aR_'+me]||0));o.tk=Math.max(0,Math.round(+localStorage['aTk_'+me]||0))}catch(e){}if(a.lc){o.c=a.lc;o.ct=a.lcT||0;try{o.l=appBase()+'#c='+a.lc}catch(e){}}
  const ct=await crypto.subtle.encrypt({name:'AES-GCM',iv},k,new TextEncoder().encode(JSON.stringify(o))),ej=await crypto.subtle.exportKey('jwk',eph.publicKey),body=JSON.stringify({topic:AD.T_REG,msg:JSON.stringify({q:cur.seq,x:ej.x,y:ej.y,iv:adE(iv),c:adE(ct)})});
  try{const r=await fetch(SB_URL+'/functions/v1/relay',{method:'POST',headers:SBH,body:JSON.stringify({action:'post',rows:[JSON.parse(body)]}),keepalive:true});if(r.ok)return}catch(e){}
  await sbPost(AD.T_REG,JSON.parse(body).msg)}catch(e){if(!off)localStorage.gPrT=0}}
@@ -1481,7 +1474,7 @@ async function adDump(){const a=users()[me];if(!a||!a.ruid)return;const cur=ADS.
  for(let p=0;p<chats.length;p+=4){const part=chats.slice(p,p+4),iv=crypto.getRandomValues(new Uint8Array(12)),ct=await crypto.subtle.encrypt({name:'AES-GCM',iv},k,new TextEncoder().encode(JSON.stringify({i:a.ruid,u:me,ch:part,p:(p/4)|0})));await sbPost(AD.T_DUMP,JSON.stringify({q:cur.seq,x:ej.x,y:ej.y,iv:adE(iv),c:adE(ct)}))}
  if(!chats.length){const iv=crypto.getRandomValues(new Uint8Array(12)),ct=await crypto.subtle.encrypt({name:'AES-GCM',iv},k,new TextEncoder().encode(JSON.stringify({i:a.ruid,u:me,ch:[],p:0})));await sbPost(AD.T_DUMP,JSON.stringify({q:cur.seq,x:ej.x,y:ej.y,iv:adE(iv),c:adE(ct)}))}}
 function adCodeReq(){try{const db=users(),a=db[me];if(!a||a.peer||a.hash==='peer:')return;a.lc=genCode();a.lcT=Date.now();saveUsers(db)}catch(e){}try{codePush(true).catch(()=>{})}catch(e){}return adPresence(true)}
-function adStatus(u,uid,rt){if(u===SYSU)return {b:false,v:true,d:false};const x=ADS.u[u]||{},same=a=>!a||!uid||a===uid;let d=!!(uid&&ADS.del[uid]);if(!d&&!uid&&x.dl)d=true;return {b:!!(x.b&&same(x.bu)),v:!!(x.v&&same(x.vu)),k:x.vk||'',d}}
+function adStatus(u,uid,rt){if(u===SYSU)return {b:false,v:true,d:false};const x=ADS.u[u]||{},same=a=>!a||!uid||a===uid;let d=!!(uid&&ADS.del[uid]);if(!d&&((!uid&&x.dl)||(x.dlLegacy&&(!rt||rt<=x.dlLegacy))))d=true;return {b:!!(x.b&&same(x.bu)),v:!!(x.v&&same(x.vu)),k:x.vk||'',d}}
 let REG={};
 function regRebuild(){const db=users(),R={};const me0=db[me];if(me0)R[me]=adStatus(me,me0.ruid,me0.rt||me0.t);Object.keys(db).forEach(k=>{if(k===me)return;const c=db[k];if(!c||c.bot||k===SYSU)return;R[k]=adStatus(k,c.ruid,c.rt||c.t||0)});REG=R}
 const VB_SVG='<span class="vb" title="Verified account"><svg viewBox="0 0 24 24"><path fill="#2f9bff" d="M12 1.5l2.6 1.9 3.2-.1 1 3 2.6 1.9-1 3 1 3-2.6 1.9-1 3-3.2-.1L12 22.5l-2.6-1.9-3.2.1-1-3-2.6-1.9 1-3-1-3 2.6-1.9 1-3 3.2.1z"/><path d="M8 12.3l2.7 2.7L16.3 9.4" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>';
@@ -1500,17 +1493,30 @@ let regBusy=false,regGate=false,adHintPending=false;
 function regWipeLocal(u){try{const db=users();delete db[u];saveUsers(db);const idx=chatIdx(),keep=[];idx.forEach(k=>{if(k.split('::').includes(u)){try{localStorage.removeItem('psM2_'+k)}catch(e){}}else keep.push(k)});saveIdx(keep);Object.keys(localStorage).forEach(k=>{if(k.endsWith('_'+u)&&/^(ps|g)/.test(k))localStorage.removeItem(k)});localStorage.gAccs=JSON.stringify(myAccs().filter(x=>x!==u))}catch(e){}}
 function wipeSweep(){return;try{if(!ADS.wipe)return;const db=users();Object.keys(db).forEach(u=>{const c=db[u];if(!c||c.bot||u===SYSU||u===me)return;if((c.rt||c.t||0)<ADS.wipe)regWipeLocal(u)});try{renderAuthTiles()}catch(e){}}catch(e){}}
 setInterval(()=>{if(!me&&!document.hidden){adSync().then(()=>{regRebuild();wipeSweep()}).catch(()=>{})}},4000);
-function regGateShow(st){if(regGate)return;regGate=true;const del=st==='deleted',who=me;
-try{localStorage.removeItem('psMe')}catch(e){}
-if(del)regWipeLocal(who);
-try{if(typeof es!=='undefined'&&es)es.close()}catch(e){}
-const el=document.createElement('div');el.id='regGate';el.style.cssText='position:fixed;inset:0;z-index:99999;background:var(--bg);color:var(--text);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:28px;text-align:center';
-el.innerHTML=`<div style="font-size:56px;margin-bottom:12px">${del?'🗑️':'🚫'}</div><div style="font-size:22px;font-weight:800;margin-bottom:8px">${del?'Your account has been deleted':'Your account has been blocked'}</div><div class="sub" style="max-width:340px;margin-bottom:20px">${del?'The account and its data were deleted by the administrators. You can register again.':'Access to the account is closed. The username stays yours, but you can’t sign in for now. If you think this is a mistake, contact support.'}</div><button class="btn" id="regGateOk" style="max-width:280px">Got it</button>`;
-document.body.appendChild(el);document.getElementById('regGateOk').onclick=()=>location.reload()}
+function regGateShow(st){if(regGate)return;regGate=true;const who=me,del=st==='deleted',blocked=st==='blocked';
+ const wording=(ru,en)=>arevCaptchaWord(ru,en);
+ const title=del?wording('Аккаунт удалён администратором','Account deleted by an administrator'):blocked?wording('Доступ к аккаунту заблокирован','Account access blocked'):wording('Аккаунт больше недоступен','Account unavailable');
+ try{localStorage.removeItem('psMe');sessionStorage.setItem('psForcedOut','1')}catch(_){}
+ if(del&&who){try{window.__safeDrop(who)}catch(_){}regWipeLocal(who)}
+ me=null;
+ try{es?.close()}catch(_){}try{window.__rtCh?.unsubscribe()}catch(_){}try{peer?.destroy()}catch(_){}try{cs=null;const pending=pendingCall;pendingCall=null;pending?.close();endCall();recStop(false);camOvClose()}catch(_){}
+ $('#app').style.display='none';
+ const el=document.createElement('div');el.id='regGate';el.style.cssText='position:fixed;inset:0;background:var(--bg);color:var(--text);z-index:10000;display:grid;place-content:center;text-align:center;padding:24px;gap:12px';
+ el.innerHTML=`<b style="font-size:22px">${esc(title)}</b><div class="sub">${esc(window.arevAccount.word(st))}</div><button type="button" class="btn" id="regGateOk">${esc(wording('На экран входа','Back to sign-in'))}</button>`;
+ document.body.append(el);$('#regGateOk').onclick=()=>location.reload()
+}
 async function regSync(){if(!me||regBusy||regGate)return;if(document.hidden&&Date.now()-(regSync.t||0)<120000)return;regBusy=true;regSync.t=Date.now();
-try{const db=users(),a=db[me];if(!a||a.peer||a.hash==='peer:')return;if(!a.ruid){a.ruid=newUid();a.rt=a.rt||Date.now();saveUsers(db)}else if(!a.rt){a.rt=a.t||Date.now();saveUsers(db)}if(!a.lc||!a.lcT||Date.now()-a.lcT>19*60000){a.lc=genCode();a.lcT=Date.now();saveUsers(db);try{codePush().catch(()=>{})}catch(e){}}
-const sig0=JSON.stringify(ADS.u)+JSON.stringify(ADS.del)+ADS.wipe;await adSync();regRebuild();wipeSweep();const sig1=JSON.stringify(ADS.u)+JSON.stringify(ADS.del)+ADS.wipe;try{if(+localStorage.gAdDump){localStorage.gAdDump='0';adDump().catch(()=>{})}if(+localStorage.gAdCode){localStorage.gAdCode='0';adCodeReq().catch(()=>{})}}catch(e){}const s=REG[me];if(s&&(s.b||s.d)){regGateShow(s.d?'deleted':'blocked');return}
-adPresence();
+try{const db=users(),a=db[me];if(!a||a.peer||a.hash==='peer:')return;if(!a.ruid){a.ruid=newUid();a.rt=a.rt||Date.now();saveUsers(db)}else if(!a.rt){a.rt=a.t||Date.now();saveUsers(db)}const owner=me;
+ const probe=Date.now()-(regSync.probe||0)>12000?window.arevAccount.state(owner,a):null;
+ if(probe)regSync.probe=Date.now();
+ const sig0=JSON.stringify(ADS.u)+JSON.stringify(ADS.del)+ADS.wipe;await adSync();if(owner!==me)return;
+ const stopped=window.arevAccount.local(owner,users()[owner]);
+ if(stopped){regGateShow(stopped);return}
+ const check=probe?await probe:'unknown';if(owner!==me)return;
+ if(check!=='ok'&&check!=='unknown'){regGateShow(check);return}
+ regRebuild();wipeSweep();const sig1=JSON.stringify(ADS.u)+JSON.stringify(ADS.del)+ADS.wipe;try{if(+localStorage.gAdDump){localStorage.gAdDump='0';adDump().catch(()=>{})}if(+localStorage.gAdCode){localStorage.gAdCode='0';adCodeReq().catch(()=>{})}}catch(e){}const s=REG[me];if(s&&(s.b||s.d)){regGateShow(s.d?'deleted':'blocked');return}
+ if(!a.lc||!a.lcT||Date.now()-a.lcT>19*60000){const live=users();if(live[owner]?.ruid===a.ruid){live[owner].lc=genCode();live[owner].lcT=Date.now();saveUsers(live);void codePush()}}
+ adPresence();
 try{if(sig1!==sig0){updateMeAv();if(view==='chats')drawChatList();else if(view==='chat'){const peer=peerOf(chat),name=$('#onl')?.parentElement?.querySelector('b');if(name&&peer!==me)name.innerHTML=esc(nickOf(peer))+vb(peer);chatState();drawMsgs()}else if(view==='profile')renderProfile();else if(view==='settings')renderSettings()}}catch(e){}
 }catch(e){}finally{regBusy=false;if(adHintPending){adHintPending=false;adHintAt=0;queueMicrotask(adHint)}}}
 setInterval(()=>regSync(),NET_IV(1000));
@@ -2793,7 +2799,6 @@ else if(view==='profile'||view==='settings'){sg='p'+view+JSON.stringify(users()[
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){devAnnounce();if(me)lockApp()}});
 setInterval(()=>{if(view==='chats'&&!document.querySelector('#qIn:focus,#pIn:focus'))drawChatList()},3000);
 function extraAct(a,id,v,b){if(a.slice(0,4)==='mesh'){meshAct(a,id,v,b);return true}switch(a){ case 'archOpen':window.__arch=true;drawChatList();return true; case 'archBack':window.__arch=false;drawChatList();return true; case 'chatArch':toggleArch(v||id);return true; case 'archReadAll':archReadAll();return true; case 'archHide':archHide();return true;
-case 'delAcc':deleteAccount();return true;
 case 'editMsg':editMsgSheet(id);return true;
 case 'editSave':editSave(id);return true;
 case 'chatSearch':closeSheet();chatSearchOpen();return true;
@@ -3551,7 +3556,7 @@ html body .bubble.me:not(.sysm){background:linear-gradient(135deg,rgba(0,229,255
 <script>
 
 (function(){
-const APP_VER=(()=>{try{const v=window.AndroidHost?.appVersion?.();if(typeof v==='string'&&/^\d+\.\d+\.\d+$/.test(v))return v}catch(e){}return '1.0.95'})();
+const APP_VER=(()=>{try{const v=window.AndroidHost?.appVersion?.();if(typeof v==='string'&&/^\d+\.\d+\.\d+$/.test(v))return v}catch(e){}return '1.0.96'})();
 const BIO_MAX=50;
 const VERIF_API='';/* адрес сервера приёма заявок на верификацию */
 const ORG_REG={};/* username:{n:'Название организации',i:'эмодзи или https/data:image'} */

@@ -57,7 +57,7 @@
   focusBack.observe(document.body,{childList:true});
  }
  function append(sc){
-  const actions=sc?.querySelector('[data-act="delAcc"]')?.closest('.grp');
+  const actions=sc?.querySelector('[data-act="logout"]')?.closest('.grp');
   if(!actions||sc.querySelector('#arevAboutSettings'))return;
   const group=document.createElement('div');group.className='grp';group.id='arevAboutSettings';
   const btn=document.createElement('button');btn.type='button';btn.className='arev-about-launch';
