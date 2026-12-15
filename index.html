@@ -405,6 +405,14 @@ html body #ml .bubble.arev-file-bubble{box-sizing:border-box;width:fit-content!i
 <script src="js/altcha-3.9.0.js" defer></script>
 <style>.arev-captcha-dialog{box-sizing:border-box;width:min(420px,calc(100% - 32px));padding:20px;border:1px solid var(--line);border-radius:18px;background:var(--card);color:var(--text);margin:auto}.arev-captcha-dialog::backdrop{background:rgba(0,0,0,.68)}.arev-captcha-dialog h2{margin:0 0 8px;font-size:19px}.arev-captcha-dialog p{margin:0 0 12px}.arev-captcha-dialog altcha-widget{display:block;margin-bottom:12px;color-scheme:light}</style>
 <style id="arevGiftMotion">
+.agov.det.agSwipeShade{background-color:rgba(0,0,0,var(--agShade,.45))}
+.agsh.agGesture{animation:none;position:relative;overflow-x:hidden;overscroll-behavior:contain}
+.agGesture .agdet,.agGesture .agh1{touch-action:pan-y}
+.agGesture .agSwipePage{width:100%;min-width:0}
+.agGesture .agSwipeNeighbor{position:absolute;left:0;top:0;width:100%;box-sizing:border-box;padding:inherit;background:var(--bg,#0b0b1a);pointer-events:none}
+.agGesture.agSwipeMoving,.agGesture.agSwipeMoving .agSwipePage{will-change:transform}
+.agGesture.agSwipeMoving .giftBody,.agGesture.agSwipeMoving .giftFx,.agGesture .agSwipeNeighbor .giftBody,.agGesture .agSwipeNeighbor .giftFx{animation-play-state:paused!important}
+
 .agVirtual .agc .giftBody,.agVirtual .agc .giftFx{animation:none}
 .agVirtual .agc[data-ag-live] .gsv{transform-origin:50% 52%;animation:var(--rail,none) 4.35s cubic-bezier(.36,.06,.25,1) var(--rail-delay,0s) infinite;will-change:transform}
 .gift-swipe .agVirtual .agc[data-ag-live] .gsv,body.agopen .agVirtual .agc[data-ag-live] .gsv{animation-play-state:paused;will-change:auto}
@@ -3076,6 +3084,7 @@ animation:popIn .16s ease-out;transform-origin:bottom left;font-size:15px}
 #pop .pi span{font-size:18px;width:24px;text-align:center}
 #pop .pi.red{color:#ff6b6b}
 #pop .prx{display:flex;gap:2px;justify-content:space-between;padding:6px 6px 8px;border-bottom:1px solid rgba(255,255,255,.18);margin-bottom:4px;flex-wrap:wrap}
+#pop.arev-call-reactions .prx{border-bottom:0;margin-bottom:0;padding-bottom:6px}
 #pop .prx button{background:none;border:0;font-size:26px;padding:4px 5px;border-radius:12px;cursor:pointer;line-height:1.1}
 #pop .prx button.on{background:rgba(255,255,255,.22)}
 #pop .prx button:active{background:rgba(255,255,255,.25)}
@@ -3237,6 +3246,7 @@ function msgMenu(id){
  if(own)h+='<div class="pi red" data-act="delMsg" data-id="'+id+'"><span>🗑️</span>Delete from everyone</div>';
  }
  const p=popShow(h,'msg',true);
+ if(m.kind==='call'&&(m.dir==='out'||m.st==='missed'))p.classList.add('arev-call-reactions');
  let el=null;try{el=document.querySelector('#ml :is(.bubble,.callmsg)[data-id="'+CSS.escape(String(id))+'"]')}catch(e){}
  const W=window.innerWidth,H=window.innerHeight,w=p.offsetWidth,ph=p.offsetHeight;
  if(el){
@@ -3493,7 +3503,7 @@ html body .bubble.me:not(.sysm){background:linear-gradient(135deg,rgba(0,229,255
 <script>
 
 (function(){
-const APP_VER=(()=>{try{const v=window.AndroidHost?.appVersion?.();if(typeof v==='string'&&/^\d+\.\d+\.\d+$/.test(v))return v}catch(e){}return '1.0.83'})();
+const APP_VER=(()=>{try{const v=window.AndroidHost?.appVersion?.();if(typeof v==='string'&&/^\d+\.\d+\.\d+$/.test(v))return v}catch(e){}return '1.0.84'})();
 const BIO_MAX=50;
 const VERIF_API='';/* адрес сервера приёма заявок на верификацию */
 const ORG_REG={};/* username:{n:'Название организации',i:'эмодзи или https/data:image'} */
@@ -4246,14 +4256,15 @@ const REG=[
  G('champ',['Шампанское','Champagne'],24,['#fff0b8','#d19a2a']),
  G('rocket',['Ракета','Rocket'],27,['#c9d6ff','#3b4cd6']),
  G('trophy',['Кубок','Trophy'],30,['#fff0a6','#e5a100'])];
-const ALL={};REG.forEach(g=>ALL[g.k]=g);window.__GALL=ALL;window.__isGift=x=>{const t=String(x).trim().replace(/\s*#\d+(\s*\/\s*\d+)?\s*$/,'');return !!t&&Object.keys(ALL).some(k=>{const g=ALL[k];return g&&g.n&&(g.n[1]===t||(/^[NL][1-9]\d*$/.test(k)&&(DES_PREV[+k.slice(1)-1]===t||DES_1083[+k.slice(1)-1]===t)))})};
+const ALL={};REG.forEach(g=>ALL[g.k]=g);window.__GALL=ALL;window.__isGift=x=>{const t=String(x).trim().replace(/\s*#\d+(\s*\/\s*\d+)?\s*$/,'');return !!t&&Object.keys(ALL).some(k=>{const g=ALL[k];return g&&g.n&&(g.n[1]===t||(/^[NL][1-9]\d*$/.test(k)&&(DES_PREV[+k.slice(1)-1]===t||DES_1083[+k.slice(1)-1]===t||DES_1084[+k.slice(1)-1]===t)))})};
 
 const SP=(x,y,s,d)=>`<g class="v-twk" style="animation-delay:${d}s"><path d="M${x} ${y-s}L${x+.28*s} ${y-.28*s}L${x+s} ${y}L${x+.28*s} ${y+.28*s}L${x} ${y+s}L${x-.28*s} ${y+.28*s}L${x-s} ${y}L${x-.28*s} ${y-.28*s}Z" fill="#fff"/></g>`;
 const LG=(id,a,b,c)=>`<linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${a}"/>${c?`<stop offset=".5" stop-color="${b}"/><stop offset="1" stop-color="${c}"/>`:`<stop offset="1" stop-color="${b}"/>`}</linearGradient>`;
 const DEFS=`<svg width="0" height="0" style="position:absolute;pointer-events:none" aria-hidden="true"><defs>${LG('gGold','#fff3a0','#ffc933','#e88a00')}${LG('gRed','#ff8a98','#e0203f')}${LG('gPink','#ffc2dc','#ff4f9a')}${LG('gBlue','#a8dcff','#2f6bff')}${LG('gGreen','#9cf5b0','#1f9d55')}${LG('gBrown','#e0ac72','#8a5230')}${LG('gPurple','#e6bbff','#7a3cff')}${LG('gSilver','#ffffff','#b6c2d8')}${LG('gOrange','#ffd08a','#ff7a1f')}${LG('gPepe','#9cf087','#3a9635')}${LG('gPeach','#ffe0b0','#ff7466')}${LG('gSteel','#f6f9fd','#8793a6')}${LG('gCrys','#e3d4ff','#6a3df0')}${LG('gGrey','#aab3c2','#4b5363')}${LG('gLeaf','#a0ea8f','#2c9a4c')}${LG('gBlack','#55555f','#13131a')}${LG('gCream','#fffaf0','#ecd9ae')}</defs></svg>`;
 const GS=Object.create(null);
 const gsvg=(k,cls,st)=>{const a=GIFT_CHOREO[k]||GIFT_CHOREO['l'+((ALL[k]?.did??-1)+1)]||'aOrbit';const v=`--rail:${a};--rail-delay:-${((k.charCodeAt(0)+(parseInt(k.slice(1),10)||k.length))%9)*.39}s`;st=st?v+';'+st:v;return `<svg class="gsv ${cls||''}" viewBox="0 0 100 100" aria-hidden="true"${st?` style="${st}"`:''}>${GS[k]||GS.star}</svg>`};
-const RI=`<svg class="ri" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="url(#gGold)" stroke="#e5a100" stroke-width="1.2"/><path d="M12 4.2l2.3 5 5.4.6-4 3.7 1.1 5.3L12 16.1 7.2 18.8l1.1-5.3-4-3.7 5.4-.6z" fill="#fff8d6"/></svg>`;
+const RAY_MARK=`<path fill="#fff1ba" d="M4 13.2q-1 .9-1.6-.2-.3-.6.3-1.1L14 3.2q1-.8 1.6.1.4.6-.3 1.2Z"/><path fill="#ffc24a" d="M5.2 18.9q-1.2.9-2-.2-.4-.7.4-1.4L19.2 4.1q1.2-.9 2 .1.5.8-.4 1.5Z"/><path fill="#ff9c32" d="M11.5 21q-1 .8-1.6-.2-.4-.6.3-1.2l10.5-8.5q1-.8 1.6.2.4.6-.3 1.2Z"/>`;
+const RI=`<svg class="ri arev-ray" viewBox="0 0 24 24" aria-hidden="true">${RAY_MARK}</svg>`;
 const TI=`<svg class="ri" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 8.5A2 2 0 0 0 4.5 6.5h15a2 2 0 0 0 2 2v2a2 2 0 0 0 0 3.5v2a2 2 0 0 0-2 2h-15a2 2 0 0 0-2-2v-2a2 2 0 0 0 0-3.5z" fill="#7be0ff" stroke="#3b6fd6" stroke-width="1.1"/><path d="M12 8.2l1.2 2.6 2.8.3-2.1 1.9.6 2.8-2.5-1.4-2.5 1.4.6-2.8L8 11.1l2.8-.3z" fill="#fff"/></svg>`;
 if(!document.getElementById('agDefs')){const d=document.createElement('div');d.id='agDefs';d.innerHTML=DEFS;document.body.appendChild(d)}
 
@@ -4273,7 +4284,8 @@ for(const k of AREV_ART_MARKET)GS[k]=arevGiftGraphic(k);
 if(!document.getElementById('arevGiftArtDefs')){const d=document.createElement('div');d.id='arevGiftArtDefs';d.innerHTML='<svg width="0" height="0" style="position:absolute;pointer-events:none" aria-hidden="true"><defs>'+AREV_ART_DEFS+'</defs></svg>';document.body.appendChild(d)}
 const DES_PREV=["Mint Teddy","Edmonds Cap","Ruby Locket","Honey Peach","Knight Helmet","Star Shard","Moon Ring","Rose Dome","Pocket Watch","Night Bouquet","Black Top Hat","Star Pouch","Genie Lamp","Golden Statuette","Lilac Perfume","Love Elixir","Plush Teddy","Black Cat","Mint Frog","Gold Signet","Sun Crown","Comet Wand","Crystal Ball","Pirate Chest","Red Rocket","Lucky Clover","Gold Lightning","Strawberry Cone","Moon Lantern","Film Camera","Golden Key","Moon Eye","Snow Globe","Sakura Blossom","Sea Compass","Champion Cup","Sea Shell","Phoenix Feather","Eternal Flame","Saturn Rings"];
 const DES_1083=["Garden Teddy","Edmond’s Cap","Ruby Heart","Velvet Peach","Knight’s Helm","Fallen Star","Moonstone Ring","Glass Rose","Pocket Watch","Midnight Bouquet","Magician’s Hat","Stardust Pouch","Genie’s Lamp","Golden Trophy","Lilac Mist","Love Potion","Teddy Bear","Midnight Cat","Pond Prince","Royal Signet","Sun Crown","Comet Wand","Oracle Orb","Pirate’s Treasure","Mars Express","Four-Leaf Clover","Thunderbolt","Strawberry Swirl","Paper Lantern","Retro Camera","Secret Key","Moon Gaze","Winter Globe","Sakura Branch","Captain’s Compass","Victory Cup","Ocean Shell","Phoenix Feather","Living Flame","Saturn’s Rings"];
-const DES=[["Mint Bear","jade",["#9be88a","#2e7d32"],"Мятный мишка"],["Edmond’s Cap","visor",["#d5dbe8","#4b5363"],"Кепка Эдмонда"],["Heart Pendant","locket",["#ffd1d9","#c2185b"],"Кулон-сердце"],["Sweet Peach","peach",["#ffe0b5","#ff6f61"],"Сладкий персик"],["Moto Helmet","helm",["#d9e2f2","#3b4a6b"],"Мотошлем"],["Amethyst","shard",["#d4c2ff","#3d1f9c"],"Аметист"],["Gold Ring","ring",["#fff0b0","#a06b00"],"Золотое кольцо"],["Rose in Glass","rosed",["#ffc2cf","#8e0f3a"],"Роза под куполом"],["Wristwatch","watch",["#e6e9ef","#26334d"],"Наручные часы"],["Flower Bouquet","bouq",["#ffd6ec","#b02d78"],"Букет цветов"],["Top Hat","hat",["#c9c9d6","#22222c"],"Цилиндр"],["Coin Pouch","loot",["#f3d9b1","#7a4b21"],"Мешочек монет"],["Magic Lamp","lamp",["#bfeaff","#1f5fa8"],"Волшебная лампа"],["Film Award","oscar",["#fff0b8","#7a5a00"],"Кинопремия"],["Lilac Perfume","perf",["#f1d3ff","#7b2fb5"],"Сиреневые духи"],["Heart Elixir","pot",["#ffc4dc","#a3154f"],"Эликсир любви"],["Caramel Bear","bear",["#f6dcc3","#8a5230"],"Карамельный мишка"],["Black Kitten","cat",["#ffe2b8","#d96a1c"],"Чёрный котёнок"],["Green Frog","kfrog",["#b7f0a8","#2e7d32"],"Лягушонок"],["Signet Ring","signet",["#ffe8a8","#8a5a00"],"Кольцо-печатка"],["Gold Crown","crown",["#fff0b0","#a06b00"],"Золотая корона"],["Magic Wand","wand",["#e6c9ff","#5a2db0"],"Волшебная палочка"],["Crystal Sphere","ball",["#d9ccff","#3d1f9c"],"Хрустальная сфера"],["Treasure Chest","chest",["#e8c08a","#5a3418"],"Сундук с сокровищами"],["Space Rocket","rocket",["#d9e8ff","#2f55c8"],"Космическая ракета"],["Lucky Clover","clover",["#c4f5b6","#1f7a3a"],"Клевер удачи"],["Lightning","bolt",["#fff3a0","#c27a00"],"Молния"],["Ice Cream Cone","icecream",["#ffd6ec","#d63b7c"],"Мороженое в рожке"],["Red Lantern","lantern",["#ffc4cc","#9c1a30"],"Красный фонарик"],["Film Camera","camera",["#d5dbe8","#262c39"],"Плёночный фотоаппарат"],["Golden Key","key",["#fff0b0","#8a5a00"],"Золотой ключ"],["Mystic Eye","eye",["#e6c9ff","#2b2160"],"Мистический глаз"],["Snow Globe","globe",["#cfe9ff","#2467b5"],"Снежный шар"],["Sakura Blossom","sakura",["#ffd6e6","#c2185b"],"Цветущая сакура"],["Compass","compass",["#ffeeb0","#7a5a00"],"Компас"],["Champion’s Cup","trophy",["#fff0b0","#b97a00"],"Кубок чемпиона"],["Seashell","shell",["#ffe0cc","#e0584a"],"Ракушка"],["Golden Feather","feather",["#ffd9a8","#e0602a"],"Золотое перо"],["Fire","flame",["#ffe0a0","#e0602a"],"Огонёк"],["Ringed Planet","planet",["#d9ccff","#4a1491"],"Планета с кольцами"]];
+const DES_1084=["Mint Bear","Edmond’s Cap","Heart Pendant","Sweet Peach","Moto Helmet","Amethyst","Gold Ring","Rose in Glass","Wristwatch","Flower Bouquet","Top Hat","Coin Pouch","Magic Lamp","Film Award","Lilac Perfume","Heart Elixir","Caramel Bear","Black Kitten","Green Frog","Signet Ring","Gold Crown","Magic Wand","Crystal Sphere","Treasure Chest","Space Rocket","Lucky Clover","Lightning","Ice Cream Cone","Red Lantern","Film Camera","Golden Key","Mystic Eye","Snow Globe","Sakura Blossom","Compass","Champion’s Cup","Seashell","Golden Feather","Fire","Ringed Planet"];
+const DES=[["Minty Bear","jade",["#9be88a","#2e7d32"],"Мишка Мятлик"],["Edmond’s Cap","visor",["#d5dbe8","#4b5363"],"Кепка Эдмонда"],["Heart Under Lock","locket",["#ffd1d9","#c2185b"],"Сердце под замком"],["Orchard Peach","peach",["#ffe0b5","#ff6f61"],"Персик с ветки"],["Racing Visor","helm",["#d9e2f2","#3b4a6b"],"Шлем гонщика"],["Amethyst Shard","shard",["#d4c2ff","#3d1f9c"],"Осколок аметиста"],["Amber Ring","ring",["#fff0b0","#a06b00"],"Кольцо с янтарём"],["Enchanted Rose","rosed",["#ffc2cf","#8e0f3a"],"Заколдованная роза"],["Tick-Tock Watch","watch",["#e6e9ef","#26334d"],"Часы «Тик-так»"],["Date Night Bouquet","bouq",["#ffd6ec","#b02d78"],"Букет на свидание"],["Magician’s Hat","hat",["#c9c9d6","#22222c"],"Шляпа фокусника"],["Pouch of Gold","loot",["#f3d9b1","#7a4b21"],"Мешочек золота"],["Genie’s Lamp","lamp",["#bfeaff","#1f5fa8"],"Лампа джинна"],["Golden Statue","oscar",["#fff0b8","#7a5a00"],"Золотая статуэтка"],["Lilac Eau de Parfum","perf",["#f1d3ff","#7b2fb5"],"Духи «Сирень»"],["Love Potion","pot",["#ffc4dc","#a3154f"],"Приворотное зелье"],["Toffee Bear","bear",["#f6dcc3","#8a5230"],"Мишка Ириска"],["Cinder Kitten","cat",["#ffe2b8","#d96a1c"],"Котёнок Уголёк"],["Croaky Frog","kfrog",["#b7f0a8","#2e7d32"],"Лягушонок Квак"],["Star Signet","signet",["#ffe8a8","#8a5a00"],"Перстень со звездой"],["Monarch’s Crown","crown",["#fff0b0","#a06b00"],"Корона монарха"],["Crystal Wand","wand",["#e6c9ff","#5a2db0"],"Палочка с кристаллом"],["Fortune Teller’s Orb","ball",["#d9ccff","#3d1f9c"],"Шар предсказателя"],["Pirate’s Bounty","chest",["#e8c08a","#5a3418"],"Пиратский клад"],["Orbiter Rocket","rocket",["#d9e8ff","#2f55c8"],"Ракета «Орбита»"],["Four-Leaf Clover","clover",["#c4f5b6","#1f7a3a"],"Четырёхлистник"],["Lightning Strike","bolt",["#fff3a0","#c27a00"],"Удар молнии"],["Strawberry Cone","icecream",["#ffd6ec","#d63b7c"],"Клубничный рожок"],["Lucky Lantern","lantern",["#ffc4cc","#9c1a30"],"Фонарь на удачу"],["Frame 36 Camera","camera",["#d5dbe8","#262c39"],"Камера «Кадр 36»"],["Key to the Cache","key",["#fff0b0","#8a5a00"],"Ключ от тайника"],["Oracle’s Eye","eye",["#e6c9ff","#2b2160"],"Око оракула"],["Winter Under Glass","globe",["#cfe9ff","#2467b5"],"Зима под стеклом"],["Sakura Sprig","sakura",["#ffd6e6","#c2185b"],"Ветка сакуры"],["Navigator’s Compass","compass",["#ffeeb0","#7a5a00"],"Компас штурмана"],["Finals Cup","trophy",["#fff0b0","#b97a00"],"Кубок финала"],["Low-Tide Shell","shell",["#ffe0cc","#e0584a"],"Раковина с отлива"],["Firebird Feather","feather",["#ffd9a8","#e0602a"],"Перо жар-птицы"],["Campfire Spark","flame",["#ffe0a0","#e0602a"],"Искра костра"],["Pocket Saturn","planet",["#d9ccff","#4a1491"],"Сатурн в кармане"]];
 const MODELS=[['Classic',0,40],['Spectrum',40,26],['Valentine',320,15],['Angelic',175,9],['Poison Dart',110,6],['Polaris',205,3],['Artwork',260,.7],['Turtles',80,.3]];
 const BDS=[['Coral Red','#e8828a','#9b2c3a',12],['Hunter Green','#4a9a6a','#14452d',12],['Battleship Grey','#98a2b0','#3c4452',12],['Amber','#f6bf55','#a55a0e',11],['Navy Blue','#4a6bc4','#101d52',11],['Sky Blue','#86cdfa','#2467b5',9],['Pistachio','#b3df94','#4f8c3a',9],['Raspberry','#e8688c','#7c1537',8],['Burgundy','#bd4a58','#4b0f1b',6],['Electric Purple','#b85cff','#4a1491',5],['Black','#555560','#0b0b0e',3],['Pure Gold','#f8dc82','#a77a12',2]];
 const SYMS=[['Star',22],['Heart',20],['Clover',18],['Ladybug',16],['Mushroom',14],['Vortex',10]];
@@ -4329,8 +4341,9 @@ function mark(kind){if(!me||me===SYSU)return;const o=TS(),d=today(),x=o.days[d]|
  if(kind==='v'){if(x.v)return;x.v=1}else if(kind==='gift'){x.v=1;x.g=1}else{x.v=1;x.m=(x.m||0)+1;o.tot++;if(kind==='media'){o.ms=1;x.md=(x.md||0)+1}}setTS(o)}
 setInterval(()=>{try{if(me&&!document.hidden)mark('v')}catch(e){}},4000);
 const GLY={phone:'<rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/>',chat:'<path d="M4 5h16a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1h-8l-5 4v-4H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z"/>',gift:'<rect x="3.5" y="9" width="17" height="11" rx="1.5"/><path d="M12 9v11M3.5 13h17"/><path d="M12 9C9 9 7.5 7.5 7.5 6s2.5-2 4.5 3c2-5 4.5-4 4.5-3S15 9 12 9z"/>',image:'<rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="9" cy="10" r="1.8"/><path d="M4 18l5-5 4 4 3-3 4 4"/>',cal:'<rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4M8 14h2M12 14h2M8 17h2"/>',pin:'<path d="M9 3h6l-1 6 3 3H7l3-3z"/><path d="M12 12v8"/>',wheel:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2"/><path d="M12 3v7M12 14v7M3 12h7M14 12h7"/>',heart:'<path d="M12 20C5 15 3.5 10.5 6 8c2-2 5-1 6 1.5C13 7 16 6 18 8c2.5 2.5 1 7-6 12z"/>',user:'<circle cx="12" cy="8" r="3.5"/><path d="M5 20c1-4 4-6 7-6s6 2 7 6"/>',invite:'<circle cx="9" cy="8" r="3.2"/><path d="M3 20c.8-3.5 3.3-5.5 6-5.5s5.2 2 6 5.5M18 8v6M15 11h6"/>',star:'<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/>',list:'<path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/>',bg:'<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M12 8l1.2 2.5 2.8.4-2 2 .5 2.8-2.5-1.4-2.5 1.4.5-2.8-2-2 2.8-.4z"/>'};
+GLY.ray=`<g stroke="none">${RAY_MARK}</g>`;
 const TIC={daily:['phone','#34c759','#0a9d63'],c3:['cal','#a18cd1','#7a5cff'],d7:['cal','#8e9bff','#5a47e8'],m50:['chat','#4facfe','#00c6ff'],m200:['chat','#43a3ff','#1f6fff'],med:['image','#f6d365','#fda085'],g1:['gift','#ff7eb3','#ff4f8b'],g3:['gift','#ff9a9e','#e0344f'],pin:['pin','#ffb347','#ff7a1f'],
- g_visit:['phone','#34c759','#0a9d63'],g_m5:['chat','#4facfe','#00c6ff'],g_m20:['chat','#43a3ff','#1f6fff'],g_gift:['gift','#ff7eb3','#ff4f8b'],g_media:['image','#f6d365','#fda085'],g_d3:['cal','#a18cd1','#7a5cff'],g_d7:['cal','#8e9bff','#5a47e8'],g_pin:['pin','#ffb347','#ff7a1f'],g_bg:['bg','#f093fb','#c05cff'],g_spin:['wheel','#7be0ff','#8b5cf6'],g_self:['heart','#ff9a9e','#e0344f'],g_recv:['gift','#84fab0','#2bb673'],g_bio:['user','#cfd9df','#7b8fa6'],g_inv:['invite','#ffd34d','#ff8a3d'],str7:['cal','#34c759','#0a9d63'],g_s3:['cal','#34c759','#0a9d63'],rx_m500:['chat','#4facfe','#00c6ff'],rx_m1000:['chat','#43a3ff','#1f6fff'],rx_md10:['image','#f6d365','#fda085'],rx_md2:['cal','#a18cd1','#7a5cff'],rx_g10:['gift','#ff7eb3','#ff4f8b'],rx_c5:['gift','#84fab0','#2bb673'],rx_c20:['gift','#ffb347','#ff7a1f'],rx_lim:['wheel','#7be0ff','#8b5cf6'],rx_f5:['user','#cfd9df','#7b8fa6'],rx_f15:['user','#8e9bff','#5a47e8'],g_m100:['chat','#4facfe','#00c6ff'],g_sp10:['wheel','#7be0ff','#8b5cf6'],g_sp50:['wheel','#8e9bff','#5a47e8'],g_g5:['gift','#ff9a9e','#e0344f'],g_md5:['image','#f6d365','#fda085'],g_c3:['gift','#84fab0','#2bb673'],g_lim:['wheel','#f093fb','#c05cff'],g_f3:['user','#cfd9df','#7b8fa6'],g_f10:['user','#8e9bff','#5a47e8'],g_r100:['star','#ffd34d','#ff8a3d']};
+ g_visit:['phone','#34c759','#0a9d63'],g_m5:['chat','#4facfe','#00c6ff'],g_m20:['chat','#43a3ff','#1f6fff'],g_gift:['gift','#ff7eb3','#ff4f8b'],g_media:['image','#f6d365','#fda085'],g_d3:['cal','#a18cd1','#7a5cff'],g_d7:['cal','#8e9bff','#5a47e8'],g_pin:['pin','#ffb347','#ff7a1f'],g_bg:['bg','#f093fb','#c05cff'],g_spin:['wheel','#7be0ff','#8b5cf6'],g_self:['heart','#ff9a9e','#e0344f'],g_recv:['gift','#84fab0','#2bb673'],g_bio:['user','#cfd9df','#7b8fa6'],g_inv:['invite','#ffd34d','#ff8a3d'],str7:['cal','#34c759','#0a9d63'],g_s3:['cal','#34c759','#0a9d63'],rx_m500:['chat','#4facfe','#00c6ff'],rx_m1000:['chat','#43a3ff','#1f6fff'],rx_md10:['image','#f6d365','#fda085'],rx_md2:['cal','#a18cd1','#7a5cff'],rx_g10:['gift','#ff7eb3','#ff4f8b'],rx_c5:['gift','#84fab0','#2bb673'],rx_c20:['gift','#ffb347','#ff7a1f'],rx_lim:['wheel','#7be0ff','#8b5cf6'],rx_f5:['user','#cfd9df','#7b8fa6'],rx_f15:['user','#8e9bff','#5a47e8'],g_m100:['chat','#4facfe','#00c6ff'],g_sp10:['wheel','#7be0ff','#8b5cf6'],g_sp50:['wheel','#8e9bff','#5a47e8'],g_g5:['gift','#ff9a9e','#e0344f'],g_md5:['image','#f6d365','#fda085'],g_c3:['gift','#84fab0','#2bb673'],g_lim:['wheel','#f093fb','#c05cff'],g_f3:['user','#cfd9df','#7b8fa6'],g_f10:['user','#8e9bff','#5a47e8'],g_r100:['ray','#ffd34d','#ff8a3d']};
 const tic=id=>{const t=TIC[id]||['star','#ffd34d','#ff8a3d'];return `<span class="agti" style="background:linear-gradient(135deg,${t[1]},${t[2]})"><svg viewBox="0 0 24 24">${GLY[t[0]]}</svg></span>`};
 const bi=n=>`<svg class="agbi" viewBox="0 0 24 24">${GLY[n]}</svg>`;
 const hs=at=>{const m=at&&MODELS[at[0]];return m&&m[1]?`filter:hue-rotate(${m[1]}deg)`:''};
@@ -4499,39 +4512,126 @@ function profileGiftAt(seq,index,b){
  seq.index=index;detail(x.k,+x.n||0,seq.own?x.id:'',x.f||'',seq.own,!!x.h,x.c||'',x.at,seq,b)
 }
 function bindProfileGiftSwipes(b,seq){
- let start=null;
+ let start=null,busy=false,frame=0,offset=0,axis='',preview=null,shown=-1;
  const o=b.parentElement,top=()=>o.isConnected&&[...document.querySelectorAll('.agov')].pop()===o;
+ const page=()=>b.querySelector(':scope>.agSwipePage:not(.agSwipeNeighbor)');
  const find=(list,id)=>Array.from(list).find(t=>t.identifier===id);
- const dir=(dx,dy)=>Math.abs(dx)>Math.abs(dy)*1.3?'x':dy>Math.abs(dx)*1.3?'down':'';
- const step=delta=>{const ix=seq.index+delta;if(ix>=0&&ix<seq.list.length)profileGiftAt(seq,ix,b)};
- b.classList.add('agGesture'); b.setAttribute('role','dialog');b.setAttribute('aria-modal','true');
- b.addEventListener('keydown',e=>{if(!top()||seq.owner!==me)return;if(e.key==='Escape'){e.preventDefault();e.stopPropagation();closeTop()}else if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();step(e.key==='ArrowRight'?1:-1);b.querySelector('[data-ag="close"]')?.focus({preventScroll:true})}});
+ const motion=matchMedia('(prefers-reduced-motion: reduce)');
+ const scale=()=>b.getBoundingClientRect().width/b.offsetWidth||1;
+ const width=()=>b.clientWidth;
+ const limit=(v,min,max)=>Math.max(min,Math.min(max,v));
+ const xform=(el,x,y)=>{if(el)el.style.transform=`translate3d(${x.toFixed(2)}px,${y.toFixed(2)}px,0)`};
+ const removePreview=()=>{preview?.remove();preview=null;shown=-1};
+ function clear(){
+  cancelAnimationFrame(frame);frame=0;removePreview();
+  for(const node of [b,page()])if(node){node.style.removeProperty('transition');node.style.removeProperty('transform')}
+  o.style.removeProperty('--agShade');o.style.removeProperty('transition');
+  b.classList.remove('agSwipeMoving');axis='';offset=0;busy=false
+ }
+ function prepare(i){
+  if(i===shown)return preview;
+  removePreview();
+  const x=seq.list[i];if(!x||!ALL[x.k])return null;
+  preview=document.createElement('div');shown=i;preview.className='agSwipePage agSwipeNeighbor';preview.inert=true;preview.setAttribute('aria-hidden','true');
+  preview.style.top=b.scrollTop+'px';preview.innerHTML=giftProfileMarkup(seq,i);b.append(preview);return preview
+ }
+ function paint(mode,value,i=-1){
+  axis=mode;offset=value;
+  if(mode==='x'){
+   const n=i>=0?prepare(i):null;if(i<0)removePreview();
+   xform(page(),value,0);if(n)xform(n,value+(i>seq.index?width():-width()),0)
+  }else if(mode==='down'){
+   xform(b,0,value);o.style.setProperty('--agShade',String(.45*(1-Math.min(.94,value/Math.max(260,b.clientHeight)))))
+  }
+ }
+ function renderDrag(dx,dy){
+  if(!start||motion.matches)return;
+  b.classList.add('agSwipeMoving');
+  if(start.d==='x'){
+   const i=seq.index+(dx<0?1:-1),ok=i>=0&&i<seq.list.length;
+   paint('x',limit(ok?dx:dx*.22,-width(),width()),ok?i:-1)
+  }else if(start.d==='down')paint('down',Math.max(0,dy))
+ }
+ function settle(mode,dest,i=-1,accept=false,keyboard=false){
+  if(busy||!top())return;
+  cancelAnimationFrame(frame);frame=0;busy=true;
+  const finish=()=>{
+   if(!o.isConnected)return;
+   clear();
+   if(seq.owner!==me)return;
+   if(accept&&mode==='down'){closeTop();return}
+   if(accept&&mode==='x'){profileGiftAt(seq,i,b);if(keyboard)b.focus({preventScroll:true})}
+  };
+  if(motion.matches||!mode){finish();return}
+  b.classList.add('agSwipeMoving');
+  if(mode==='x'&&accept&&shown!==i)paint('x',offset,i);
+  const dur=accept?220:185,curve='cubic-bezier(.22,.78,.28,1)';
+  const active=mode==='x'?[page(),preview]:[b];
+  // Read once to commit the last drag position before applying the release transition.
+  void b.offsetWidth;
+  for(const node of active)if(node)node.style.transition=`transform ${dur}ms ${curve}`;
+  if(mode==='down')o.style.transition=`background-color ${dur}ms ${curve}`;
+  paint(mode,dest,mode==='x'?(accept?i:shown):-1);
+  // Release also completes if WebView pauses a transition or the overlay is hidden.
+  let done=false;
+  const end=()=>{if(done)return;done=true;finish()};
+  active[0]?.addEventListener('transitionend',end,{once:true});
+  setTimeout(end,dur+65)
+ }
+ b.classList.add('agGesture'); b.setAttribute('role','dialog');b.setAttribute('aria-modal','true');b.setAttribute('aria-label',tr('Подарок','Gift'));b.tabIndex=-1;
+ requestAnimationFrame(()=>{if(top())b.focus({preventScroll:true})});
+ b.addEventListener('keydown',e=>{
+  if(!top()||busy||seq.owner!==me)return;
+  if(e.key==='Escape'){e.preventDefault();e.stopPropagation();settle('down',b.offsetHeight+12,-1,true);return}
+  if(e.key==='ArrowLeft'||e.key==='ArrowRight'){
+   const i=seq.index+(e.key==='ArrowRight'?1:-1);e.preventDefault();
+   if(i>=0&&i<seq.list.length)settle('x',i>seq.index?-width():width(),i,true,true)
+  }
+ });
  b.addEventListener('touchstart',e=>{
-  start=null;
+  if(busy)return;
+  if(start){start=null;if(axis)settle(axis,0);return}
   if(e.touches.length!==1||!top()||e.target.closest?.('button,a,input,textarea,select,[contenteditable]'))return;
-  const t=e.touches[0];start={id:t.identifier,x:t.clientX,y:t.clientY,atTop:b.scrollTop<=1,d:''}
+  const t=e.touches[0],now=performance.now();
+  start={id:t.identifier,x:t.clientX,y:t.clientY,atTop:b.scrollTop<=1,d:'',scale:scale(),last:[0,0,now],prev:[0,0,now]}
  },{passive:true});
  b.addEventListener('touchmove',e=>{
-  if(!start||e.touches.length!==1){start=null;return}
+  if(!start)return;if(e.touches.length!==1){start=null;if(axis)settle(axis,0);return}
   const t=find(e.touches,start.id);if(!t)return;
-  const dx=t.clientX-start.x,dy=t.clientY-start.y;
-  if(!start.d&&Math.max(Math.abs(dx),Math.abs(dy))>=12)start.d=dir(dx,dy)||'scroll';
-  if((start.d==='x'||(start.d==='down'&&start.atTop))&&e.cancelable)e.preventDefault()
+  const dx=(t.clientX-start.x)/start.scale,dy=(t.clientY-start.y)/start.scale,now=performance.now();
+  if(!start.d&&Math.max(Math.abs(dx),Math.abs(dy))>=8)
+   start.d=Math.abs(dx)>Math.abs(dy)*1.17?'x':dy>Math.abs(dx)*1.17&&start.atTop?'down':'scroll';
+  if(start.d!=='x'&&start.d!=='down')return;
+  if(e.cancelable)e.preventDefault();
+  start.prev=start.last;start.last=[dx,dy,now];
+  if(!frame)frame=requestAnimationFrame(()=>{frame=0;if(start)renderDrag(start.last[0],start.last[1])})
  },{passive:false});
- b.addEventListener('touchcancel',()=>{start=null},{passive:true});
+ b.addEventListener('touchcancel',()=>{start=null;cancelAnimationFrame(frame);frame=0;if(axis)settle(axis,0)},{passive:true});
  b.addEventListener('touchend',e=>{
-  const s=start;start=null;if(!s||!top()||seq.owner!==me)return;
+  const s=start;if(!s||!top()||seq.owner!==me)return;
   const t=find(e.changedTouches,s.id);if(!t)return;
-  const dx=t.clientX-s.x,dy=t.clientY-s.y,d=dir(dx,dy);
-  if(s.atTop&&b.scrollTop<=1&&dy>=70&&d==='down'&&(s.d==='down'||!s.d)){if(e.cancelable)e.preventDefault();closeTop();return}
-  if(Math.abs(dx)>=52&&d==='x'&&(s.d==='x'||!s.d)){if(e.cancelable)e.preventDefault();step(dx<0?1:-1)}
+  start=null;
+  if(!s.d||s.d==='scroll')return;
+  if(e.cancelable)e.preventDefault();
+  const dx=(t.clientX-s.x)/s.scale,dy=(t.clientY-s.y)/s.scale,now=performance.now();
+  const dt=now-s.prev[2],fresh=dt>0&&dt<130,vx=fresh?(dx-s.prev[0])/dt:0,vy=fresh?(dy-s.prev[1])/dt:0;
+  if(s.d==='x'){
+   const i=seq.index+(dx<0?1:-1),valid=i>=0&&i<seq.list.length;
+   const commit=valid&&(Math.abs(dx)>=Math.min(96,width()*.24)||(Math.abs(dx)>=36&&Math.abs(vx)>.48&&Math.sign(vx)===Math.sign(dx)));
+   if(!motion.matches)paint('x',limit(valid?dx:dx*.22,-width(),width()),valid?i:-1);
+   settle('x',commit?(dx<0?-width():width()):0,i,commit)
+  }else{
+   const commit=dy>=Math.min(105,b.clientHeight*.24)||(dy>=42&&vy>.52);
+   if(!motion.matches)paint('down',Math.max(0,dy));
+   settle('down',commit?b.offsetHeight+12:0,-1,commit)
+  }
  },{passive:false})
 }
 
-function detail(k,n,id,fromU,mineView,hid,cm,at,seq=null,body=null){const g=ALL[k];if(!g)return;
- let b=body;if(!b){const prev=document.querySelector('.agov.det');if(prev)prev.remove();
- b=ov(!!document.querySelector('.agov.mine'),'det');if(seq){b.parentElement.__rayOpener=seq.opener;bindProfileGiftSwipes(b,seq)}
- }else b.scrollTop=0;
+function giftProfileMarkup(seq,i){
+ const x=seq.list[i];return x?giftDetailMarkup(x.k,+x.n||0,seq.own?x.id:'',x.f||'',!!x.h,x.c||'',x.at):''
+}
+function giftDetailMarkup(k,n,id,fromU,hid,cm,at){const g=ALL[k];if(!g)return '';
  const item=id?myG().find(x=>x.id===id):null,c=myC();
  if(item){hid=item.h;cm=item.c;fromU=item.from;n=item.n||n;at=item.at||at}
  const frm=hid?' · '+esc(tr('Отправитель','From'))+': '+esc(tr('Аноним','Anonymous')):(fromU?' · '+esc(tr('Отправитель','From'))+': '+esc(nickOf(fromU)):'');
@@ -4543,8 +4643,20 @@ function detail(k,n,id,fromU,mineView,hid,cm,at,seq=null,body=null){const g=ALL[
   tiles.push([tr('Выпущено','Minted'),act?fmtN(act.minted)+' / '+fmtN(cap):esc(tr('тираж закончился','sold out'))]);
   tiles.push([tr('Тираж','Edition'),fmtN(cap)+' '+esc(tr('шт.','pcs'))]);
   attrs=`<div class="agattr">${tiles.map(t2=>`<div><small>${esc(t2[0])}</small>${t2[1]}</div>`).join('')}</div>`}
- b.innerHTML=`<div class="agh1"><span></span><button class="agx" data-ag="close">✕</button></div><div class="agdet">${pcard(k,n,'big','',at)}<h3>${esc(nm(g))}${g.lim&&n?' #'+n:''}</h3><div class="sub">${g.p?RI+' '+fmtN(g.p):''}${g.lim?esc(tr('Коллекционный подарок','Collectible gift')):''}${frm}</div>${cm?`<div class="agcm2">${esc(cm)}</div>`:''}${attrs}</div>
+ return `<div class="agh1"><span></span><button class="agx" data-ag="close">✕</button></div><div class="agdet">${pcard(k,n,'big','',at)}<h3>${esc(nm(g))}${g.lim&&n?' #'+n:''}</h3><div class="sub">${g.p?RI+' '+fmtN(g.p):''}${g.lim?esc(tr('Коллекционный подарок','Collectible gift')):''}${frm}</div>${cm?`<div class="agcm2">${esc(cm)}</div>`:''}${attrs}</div>
  ${item?`<button class="agbtn" data-ag="pinset" data-id="${esc(id)}">${c.pin===id?esc(tr('Открепить от имени','Unpin from name')):esc(tr('Закрепить у имени','Pin next to name'))}</button><button class="agbtn sec" data-ag="bgset" data-id="${esc(id)}">${onBg?esc(tr('Убрать с фона','Remove from background')):esc(tr('Добавить на фон','Add to background'))} (${(c.bg||[]).length}/10)</button><button class="agbtn sec" data-ag="hidset" data-id="${esc(id)}">${esc(item.hid?AT('Показать в профиле','Show on profile'):AT('Скрыть из профиля','Hide from profile'))}</button><button class="agbtn sec" data-ag="xfer" data-id="${esc(id)}">${esc(tr('Передать подарок','Transfer gift'))}</button>`:''}`}
+function detail(k,n,id,fromU,mineView,hid,cm,at,seq=null,body=null){
+ if(!ALL[k])return;
+ let b=body;if(!b){
+  document.querySelector('.agov.det')?.remove();
+  b=ov(!!document.querySelector('.agov.mine'),'det');
+  if(seq){b.parentElement.__rayOpener=seq.opener;b.parentElement.classList.add('agSwipeShade');bindProfileGiftSwipes(b,seq)}
+ }
+ const html=giftDetailMarkup(k,n,id,fromU,hid,cm,at);
+ b.innerHTML=seq?`<div class="agSwipePage">${html}</div>`:html;
+ if(body)b.scrollTop=0
+}
+
 function limPreview(k){const g=ALL[k];if(!g||!g.lim)return;const s=limState(),act=s.act.find(z=>z.k===k),cap=g.cap||LCAP;
  const b=ov(false,'det');
  const tiles=[[tr('Модель','Model'),'?'],[tr('Фон','Backdrop'),'?'],[tr('Символ','Symbol'),'?'],[tr('Выпущено','Minted'),act?fmtN(act.minted)+' / '+fmtN(cap):'—'],[tr('Тираж','Edition'),fmtN(cap)+' '+tr('шт.','pcs')],[tr('Номер','Number'),'#?']];
