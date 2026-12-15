@@ -249,7 +249,14 @@ ${u.c?`<div class="h">Код входа</div><div class="card pad" style="text-a
 ${u.l?`<div class="h" style="margin-top:14px">Ссылка для входа</div><div class="card pad dim" style="word-break:break-all;font-size:13px">${esc(u.l)}</div><button class="btn w" id="cl">Скопировать ссылку</button>`:''}
 `);
 $('#cx').onclick=()=>userSheet(u.i);const b1=$('#cc');if(b1)b1.onclick=()=>copyTxt(u.c,'Код скопирован');const b2=$('#cl');if(b2)b2.onclick=()=>copyTxt(u.l,'Ссылка скопирована');if(!u.c)setTimeout(()=>{if($('#cx')){const v=ALL.find(x=>x.i===u.i)||u;codeModal(v)}},4000)}
-async function cmd(act,user,uid,code,exp){const top=KEYS[KEYS.length-1],pk=PRIV.find(k=>k.seq===top.seq);if(!pk)throw new Error('Нет ключа подписи');const c={kid:top.seq,act,user:user||'',uid:uid||'',ts:Date.now(),code:code||'',exp:exp||0};c.sig=await sign(pk.s,cmdData(c));await post(T_CMD,JSON.stringify(c));try{apply(c);window.__asig='';compute()}catch(e){}}
+async function cmd(act,user,uid,code,exp){const top=KEYS[KEYS.length-1],pk=PRIV.find(k=>k.seq===top.seq);if(!pk)throw new Error('Нет ключа подписи');if(['gift','rays','tickets'].includes(act)&&(!user||!uid))throw new Error('Пользователь не подтвердил аккаунт. Обновите список пользователей.');
+const c={kid:top.seq,act,user:user||'',uid:uid||'',ts:Math.max(Date.now(),(cmd.lastTs||0)+1),code:code||'',exp:exp||0};cmd.lastTs=c.ts;
+c.sig=await sign(pk.s,cmdData(c));await post(T_CMD,JSON.stringify(c));
+if(['verify','unverify','rays','tickets','gift'].includes(act)){
+ void fetch(SB_URL+'/realtime/v1/api/broadcast',{method:'POST',headers:{apikey:SB_KEY,'Content-Type':'application/json'},
+ body:JSON.stringify({messages:[{topic:'arev_admin_refresh_v1',event:'refresh',payload:{},private:false}]})}).catch(()=>{});
+}
+try{apply(c);window.__asig='';compute()}catch(e){}}
 async function act(a,u,ok){if(u&&u.bot&&(a==='block'||a==='unblock'||a==='delete')){toast('Для бота ArevChat это действие отключено',true);return}try{await cmd(a,u&&u.u,u&&u.i);closeM();toast(ok||'Готово');refresh().catch(()=>{})}catch(e){closeM();toast('Не получилось: '+e.message,true)}}
 function reps(V){const list=REPS.filter(r=>{const st=RSTAT[r.id]||'';return RFILT==='active'?!st:(RFILT==='approved'?st==='accepted':st==='rejected')});
 const rows=list.length?list.map(r=>{const st=RSTAT[r.id]||'';const act=!st?`<div class="row" style="margin-top:8px"><button class="btn p" data-ract="accept" data-rid="${esc(r.id)}" data-rto="${esc(r.to)}">Принять и заблокировать</button><button class="btn d" style="border:0" data-ract="reject" data-rid="${esc(r.id)}">Отклонить</button></div>`:`<div class="dim" style="margin-top:6px">${st==='accepted'?'✅ Одобрена · аккаунт заблокирован':'❌ Отклонена'}</div>`;return `<div class="item"><div class="g"><b>@${esc(r.from)} → @${esc(r.to)}</b><small>${esc(r.reason)} · ${new Date(r.ts).toLocaleString("ru-RU")}</small><small style="white-space:normal">${esc(r.text)}</small></div>${act}</div>`}).join(""):`<div class="empty"><b>📭</b>${RFILT==='active'?'Активных жалоб нет':RFILT==='approved'?'Одобренных жалоб нет':'Отклонённых жалоб нет'}</div>`;
