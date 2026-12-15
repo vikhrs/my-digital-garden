@@ -404,6 +404,14 @@ html body #ml .bubble.arev-file-bubble{box-sizing:border-box;width:fit-content!i
 </style>
 <script src="js/altcha-3.9.0.js" defer></script>
 <script src="js/report.js" defer></script>
+<script src="js/signup-consent.js" defer></script>
+<style>
+#rConsent{font-size:.875rem;line-height:1.45;text-align:start;margin:12px 0}
+#rConsent label{display:flex;align-items:flex-start;gap:10px;padding-block:6px;cursor:pointer}
+#rConsent input{appearance:auto;width:20px;height:20px;flex:0 0 20px;margin:2px 0 0;padding:0;accent-color:var(--a)}
+#rConsent a{color:inherit;text-decoration:underline;text-underline-offset:2px;font-weight:650}
+#pageReg [data-act=register]:disabled{opacity:.52;cursor:not-allowed}
+</style>
 <style>.arev-captcha-dialog{box-sizing:border-box;width:min(420px,calc(100% - 32px));padding:20px;border:1px solid var(--line);border-radius:18px;background:var(--card);color:var(--text);margin:auto}.arev-captcha-dialog::backdrop{background:rgba(0,0,0,.68)}.arev-captcha-dialog h2{margin:0 0 8px;font-size:19px}.arev-captcha-dialog p{margin:0 0 12px}.arev-captcha-dialog altcha-widget{display:block;margin-bottom:12px;color-scheme:light}</style>
 <style id="arevGiftMotion">
 .agov.det.agSwipeShade{background:none!important;animation:none;isolation:isolate}
@@ -524,8 +532,9 @@ html body #ml .bubble.arev-file-bubble{box-sizing:border-box;width:fit-content!i
   <input id="rUser" data-p="username" autocapitalize="none" autocomplete="off">
 
   <div class="sub">After registration you will get a random login code (Privacy → Login code). It is one-time and refreshes automatically after login or after 20 minutes.</div>
+  <div id="rConsent"></div>
   <div class="err" id="rErr"></div>
-  <button class="btn" data-act="register" data-t="register"></button>
+  <button type="button" class="btn" data-act="register" data-t="register" disabled></button>
   <button class="btn ghost" data-act="toLogin" data-t="login"></button>
 </div>
 </div>
@@ -662,6 +671,7 @@ function getSupabase(){
   return supabaseClient;
 }
 const arevCaptchaWord=(ru,en)=>lang==='ru'?ru:en;
+const arevConsentMessage=()=>arevCaptchaWord('Подтверди условия и возраст. Если галочек нет, обнови ArevChat.','Confirm the terms and your age. If the checkboxes are missing, update ArevChat.');
 const arevCaptchaEndpoint='https://sokswjqgtrovluexsokq.supabase.co/functions/v1/arev-altcha';
 let arevCaptchaDialog=null,arevAuthBusy=false;
 function arevCaptchaSolve(action){
@@ -697,6 +707,7 @@ async function arevCaptchaPost(action,proof,payload={}){
   const data=await r.json().catch(()=>({}));
   if(r.ok)return data;
   const messages={
+    consent_required:arevConsentMessage(),
     captcha_required:arevCaptchaWord('Проверка истекла или уже использована. Пройди её ещё раз.','Verification expired or was already used. Please try again.'),
     try_later:arevCaptchaWord('Слишком много попыток. Попробуй чуть позже.','Too many attempts. Try again later.'),
     signup_session_unavailable:arevCaptchaWord('Сервер не открыл сессию регистрации. Сообщи об этом поддержке.','The server did not open a signup session. Contact support.'),
@@ -710,9 +721,9 @@ async function arevCaptchaTransfer(topic){
  const proof=await arevCaptchaSolve('transfer');if(!proof)return null;
  return arevCaptchaPost('transfer',proof,topic?{topic}:{});
 }
-async function serverRegister(n,u,p,fc,proof){
+async function serverRegister(n,u,p,fc,proof,consent){
   const sb=getSupabase();
-  const response=await arevCaptchaPost('register',proof,{username:u,nickname:n,password:p});
+  const response=await arevCaptchaPost('register',proof,{username:u,nickname:n,password:p,consent});
   if(!response.user?.id||!response.access_token||!response.refresh_token)throw new Error('Signup session missing');
   const {data,error}=await sb.auth.setSession({access_token:response.access_token,refresh_token:response.refresh_token});
   if(error||data?.user?.id!==response.user.id)throw new Error('Signup session could not be opened');
@@ -722,7 +733,7 @@ async function serverRegister(n,u,p,fc,proof){
 }
 async function register(){const n=$('#rNick').value.trim(),u=$('#rUser').value.trim().toLowerCase(),p=genCode(),fc='',E=k=>$('#rErr').textContent=t(k);
 if(!n||!u||!p)return E('e1r');if(!/^[a-z0-9_]{3,20}$/.test(u))return E('e5');if(u===SYSU)return E('e3');
-if(arevAuthBusy)return;arevAuthBusy=true;try{const proof=await arevCaptchaSolve('register');if(!proof)return;await serverRegister(n,u,p,fc,proof)}catch(e){const em=String(e&&e.message||e);if((e&&['USERNAME_TAKEN','username_taken'].includes(e.code))||/already registered|already been registered|already exists|duplicate key|unique constraint/i.test(em)){$('#rErr').textContent=t('usernameTaken');return}$('#rErr').textContent=em.slice(0,180);return}finally{arevAuthBusy=false}
+const getConsent=()=>window.arevSignupConsent?.read();if(!getConsent()){$('#rErr').textContent=arevConsentMessage();return}if(arevAuthBusy)return;arevAuthBusy=true;try{const proof=await arevCaptchaSolve('register');if(!proof)return;const consent=getConsent();if(!consent||$('#pageReg').classList.contains('hidden'))return;await serverRegister(n,u,p,fc,proof,consent)}catch(e){const em=String(e&&e.message||e);if((e&&['USERNAME_TAKEN','username_taken'].includes(e.code))||/already registered|already been registered|already exists|duplicate key|unique constraint/i.test(em)){$('#rErr').textContent=t('usernameTaken');return}$('#rErr').textContent=em.slice(0,180);return}finally{arevAuthBusy=false}
 try{await adSync()}catch(e){}
 if(ADS.u[u]&&ADS.u[u].b)return E('e3');
 const db=users();if(db[u])return E('e3');
@@ -767,7 +778,7 @@ if(rec&&rec.u){if(!rec.t||rec.t+CODE_TTL<=Date.now()){E.textContent=EXP;return}t
 if(!u){E.textContent='Sign-in code not found. Check that the code is correct and that the app is open on your old device.';return}
 E.textContent='';try{localStorage.gLoginPend='1'}catch(e){}start(u)}catch(e){$('#lErr').textContent=e?.message||arevCaptchaWord('Не удалось войти.','Sign-in failed.')}finally{arevAuthBusy=false}}
 function renderAuthTiles(){const b=$('#accTiles');if(b)b.innerHTML=''}
-function authPage(m){$('#pageLogin').classList.toggle('hidden',m!=='login');$('#pageReg').classList.toggle('hidden',m!=='reg');$('#lErr').textContent='';$('#rErr').textContent=''}
+function authPage(m){window.arevSignupConsent?.reset();$('#pageLogin').classList.toggle('hidden',m!=='login');$('#pageReg').classList.toggle('hidden',m!=='reg');$('#lErr').textContent='';$('#rErr').textContent=''}
 function seedBots(){return;const db=users();if(db.__botsSeeded||Object.values(db).filter(x=>x.bot).length>=100)return;
 const M=['Alexander','Dmitry','Maxim','Ivan','Artyom','Mikhail','Nikita','Egor','Kirill','Andrey','Ilya','Roman','Sergey','Vladimir','Pavel'];
 const F=['Anastasia','Maria','Darya','Anna','Ekaterina','Victoria','Polina','Alisa','Sofia','Elizaveta','Ksenia','Valeria','Yulia','Olga','Tatiana'];
@@ -3505,7 +3516,7 @@ html body .bubble.me:not(.sysm){background:linear-gradient(135deg,rgba(0,229,255
 <script>
 
 (function(){
-const APP_VER=(()=>{try{const v=window.AndroidHost?.appVersion?.();if(typeof v==='string'&&/^\d+\.\d+\.\d+$/.test(v))return v}catch(e){}return '1.0.88'})();
+const APP_VER=(()=>{try{const v=window.AndroidHost?.appVersion?.();if(typeof v==='string'&&/^\d+\.\d+\.\d+$/.test(v))return v}catch(e){}return '1.0.89'})();
 const BIO_MAX=50;
 const VERIF_API='';/* адрес сервера приёма заявок на верификацию */
 const ORG_REG={};/* username:{n:'Название организации',i:'эмодзи или https/data:image'} */

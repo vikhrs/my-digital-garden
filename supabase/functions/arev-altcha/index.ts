@@ -12,6 +12,7 @@ const service=envKey("SUPABASE_SECRET_KEYS","SUPABASE_SERVICE_ROLE_KEY");
 const secret=(Deno.env.get("AREV_ALTCHA_HMAC_KEY")||service)+":arevchat-altcha-2026-v1";
 const algorithm="PBKDF2/SHA-256";
 const scope=new Set(["register","login","transfer"]);
+const legalVersion="arevchat-legal-v1";
 const cors={
   "Access-Control-Allow-Origin":"*",
   "Access-Control-Allow-Methods":"GET, POST, OPTIONS",
@@ -68,12 +69,14 @@ Deno.serve(async(req:Request)=>{
     const action=b?.action;
     if(!scope.has(action))return json({error:"invalid_action"},400);
     if(action==="register"){
+      if(b.consent?.legal!==true||b.consent?.age!==true||b.consent?.version!==legalVersion)
+        return json({error:"consent_required"},400);
       if(typeof b.username!=="string"||!/^[a-z0-9_]{3,20}$/.test(b.username)||b.username==="arevchat"||
         typeof b.nickname!=="string"||!b.nickname.trim()||b.nickname.length>40||
         typeof b.password!=="string"||!/^[A-HJ-NP-Z2-9]{12}$/.test(b.password))return json({error:"invalid_registration"},400);
       if(!await consume(b.proof,action))return json({error:"captcha_required"},403);
       const r=await fetch(url+"/auth/v1/signup",{method:"POST",headers:plain,signal:AbortSignal.timeout(12000),
-        body:JSON.stringify({email:b.username+"@arevchat.com",password:b.password,data:{username:b.username,nickname:b.nickname.trim()}})});
+        body:JSON.stringify({email:b.username+"@arevchat.com",password:b.password,data:{username:b.username,nickname:b.nickname.trim(),registration_ack:{version:legalVersion,accepted_at:new Date().toISOString(),age_confirmed:true}}})});
       const j=await r.json().catch(()=>({}));
       if(!r.ok){
         if(r.status===429)return json({error:"try_later"},429);
