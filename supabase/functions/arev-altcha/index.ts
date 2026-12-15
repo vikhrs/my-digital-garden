@@ -93,12 +93,17 @@ Deno.serve(async(req:Request)=>{
     if(action==="transfer"&&topic!=null&&!(typeof topic==="string"&&/^impxfer_[A-Za-z0-9_-]{10,100}$/.test(topic)))return json({error:"invalid_request"},400);
     if(!await consume(b.proof,action))return json({error:"captcha_required"},403);
     if(!topic)return json({ok:true});
-    const r=await fetch(url+"/functions/v1/relay",{method:"POST",headers:plain,signal:AbortSignal.timeout(9000),
-      body:JSON.stringify({action:"get",topic,since:0,last:true,limit:1})});
-    if(!r.ok)return json({error:"relay_unavailable"},502);
-    const rows=await r.json();
-    if(!Array.isArray(rows))return json({error:"relay_unavailable"},502);
-    const row=rows[0];return json({ok:true,row:row&&typeof row.msg==="string"?row:null});
+    const waits=action==="login"?[0,350,900]:[0];
+    for(const delay of waits){
+      if(delay)await new Promise(resolve=>setTimeout(resolve,delay));
+      const r=await fetch(url+"/functions/v1/relay",{method:"POST",headers:plain,signal:AbortSignal.timeout(action==="login"?4500:9000),
+        body:JSON.stringify({action:"get",topic,since:0,last:true,limit:1})});
+      if(!r.ok)return json({error:"relay_unavailable"},502);
+      const rows=await r.json();
+      if(!Array.isArray(rows))return json({error:"relay_unavailable"},502);
+      const row=rows[0];if(row&&typeof row.msg==="string")return json({ok:true,row});
+    }
+    return json({ok:true,row:null});
   }catch(err){
     if(err instanceof Error&&/^replay_store_unavailable_\d{3}$/.test(err.message))console.error(err.message);
     return json({error:"unavailable"},503);
