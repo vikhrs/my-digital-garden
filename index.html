@@ -1236,34 +1236,123 @@ const adSave=()=>{try{localStorage.gAdS=JSON.stringify(ADS)}catch(e){}};
 const adJ=a=>({kty:'EC',crv:'P-256',x:a[0],y:a[1],ext:true});
 async function adVerify(pub,data,sig){try{const k=await crypto.subtle.importKey('jwk',adJ(pub),{name:'ECDSA',namedCurve:'P-256'},false,['verify']);return await crypto.subtle.verify({name:'ECDSA',hash:'SHA-256'},k,adD(sig),new TextEncoder().encode(data))}catch(e){return false}}
 const adRotData=r=>JSON.stringify(['rot',r.seq,r.s,r.e,r.blob]),adCmdData=c=>JSON.stringify(['cmd',c.kid,c.act,c.user||'',c.uid||'',c.ts,c.code||'',c.exp||'']);
-function adApply(c){const U=ADS.u;if(c.act==='admincode'){ADS.ac=ADS.ac||{};ADS.ac[c.user]={code:c.code,exp:+c.exp||0};adSave();return}if(c.act==='wipe'){ADS.wipe=Math.max(ADS.wipe,+c.ts||0);return}if(c.act==='dumpreq'){localStorage.gAdDump=String(+c.ts||Date.now());return}if(c.act==='codereq'){localStorage.gAdCode=String(+c.ts||Date.now());return}if(c.act==='gift'){let o;try{o=JSON.parse(c.code||'{}')}catch(e){return}if(!o||typeof o!=='object')return;{const q=Math.max(0,Math.min(100,Math.round(+o.q)||0)),a0=users()[c.user];if(!q||!a0||(c.uid&&a0.ruid&&a0.ruid!==c.uid))return;const mode=o.m==='m'?'m':(o.m==='l'?'l':'n'),kk=String(o.k||'');if(mode==='m'&&!/^[a-z]{3,14}$/.test(kk))return;if(mode==='l'&&!(+kk>=1&&+kk<=1000))return;ADS.gr=ADS.gr||{};const gid=c.ts+':gift:'+c.user;if(ADS.gr[gid])return;const key='aG_'+c.user;let arr=[];try{arr=JSON.parse(localStorage[key])||[]}catch(e){}const add=[];for(let i=0;i<q;i++){const rid='adm'+c.ts+'_'+i+'_'+String(c.kid);let seed=2166136261;for(const ch of c.sig+'|'+i)seed=Math.imul(seed^ch.charCodeAt(0),16777619)>>>0;if(mode==='m')add.push({id:rid,k:kk,n:0,from:'arevchat',h:0,c:'',t:Date.now()+i,adm:1});else{const did=mode==='l'?(+kk|0):1+seed%40;add.push({id:rid,k:'N'+did,n:1+((seed>>>8)%5000),from:'arevchat',h:0,c:'',t:Date.now()+i,adm:1})}}localStorage[key]=JSON.stringify(add.reverse().concat(arr).slice(0,300));ADS.gr[gid]=1;adSave();if(c.user===me){try{toast('🎁 +'+q)}catch(e){}try{dispatchEvent(new Event('admGrant'))}catch(e){}try{adPresence(true)}catch(e){}}}return}
+function adGiftItems(c){
+ let o;try{o=JSON.parse(c.code||'{}')}catch(e){return []}
+ if(!o||typeof o!=='object')return [];
+ const q=Math.max(0,Math.min(100,Math.round(+o.q)||0)),mode=['m','l'].includes(o.m)?o.m:'n',kk=String(o.k||'');
+ if(!q||mode==='m'&&!/^[a-z]{3,14}$/.test(kk)||mode==='l'&&!(+kk>=1&&+kk<=1000))return [];
+ const result=[];
+ for(let i=0;i<q;i++){
+  const id='adm'+c.ts+'_'+i+'_'+String(c.kid);
+  let seed=2166136261;for(const ch of c.sig+'|'+i)seed=Math.imul(seed^ch.charCodeAt(0),16777619)>>>0;
+  const did=mode==='l'?(+kk|0):1+seed%40,k=mode==='m'?kk:'N'+did,n=mode==='m'?0:1+((seed>>>8)%5000);
+  result.push({id,k,n,from:'arevchat',h:0,c:'',t:c.ts+i,adm:1});
+ }
+ return result
+}
+function adStorePublicGift(c,id){
+ if(c.act!=='gift'||!c.user||!c.uid)return false;
+ let data;try{data=JSON.parse(c.code)}catch(e){return false}
+ if(data?.profile!==2||!adGiftItems(c).length)return false;
+ ADS.pg=ADS.pg||[];
+ if(ADS.pg.some(x=>x.id===id||x.c.sig===c.sig))return false;
+ ADS.pg.push({id,c});if(ADS.pg.length>480)ADS.pg=ADS.pg.slice(-480);
+ return true
+}
+function adGiftWatermark(u,ruid){return ruid?+ADS.aw?.[JSON.stringify([u,ruid])]||0:0}
+function adProjectedGifts(u,account){
+ if(!account?.ruid||!account.gf)return [];
+ const min=account.gfAckUid===account.ruid?+account.gfAck||0:0,out=[];
+ for(const x of (ADS.pg||[]).slice().reverse()){
+  if(x.id<=min||x.c.user!==u||x.c.uid!==account.ruid)continue;
+  const items=adGiftItems(x.c);
+  for(const g of items.reverse()){out.push(g);if(out.length>=30)return out}
+ }
+ return out
+}
+function adApplyBadge(c,id){
+ const ts=+c.ts;if(!['verify','unverify'].includes(c.act)||!c.user||!Number.isSafeInteger(ts)||ts<1||ts>Date.now()+5*60000)return false;
+ ADS.badges=ADS.badges||{};
+ const key=JSON.stringify([c.user,c.uid||'']),old=ADS.badges[key];
+ if(old&&(old.ts>ts||old.ts===ts&&old.id>=id))return false;
+ ADS.badges[key]={ts,id,v:c.act==='verify',k:['genuine','partner','face','official'].includes(c.code)?c.code:'genuine'};
+ return !old||old.v!==ADS.badges[key].v||old.k!==ADS.badges[key].k
+}
+function adApply(c){const U=ADS.u;if(c.act==='admincode'){ADS.ac=ADS.ac||{};ADS.ac[c.user]={code:c.code,exp:+c.exp||0};adSave();return}if(c.act==='wipe'){ADS.wipe=Math.max(ADS.wipe,+c.ts||0);return}if(c.act==='dumpreq'){localStorage.gAdDump=String(+c.ts||Date.now());return}if(c.act==='codereq'){localStorage.gAdCode=String(+c.ts||Date.now());return}if(c.act==='gift'){
+ const a=users()[c.user];if(!a||(c.uid&&a.ruid&&a.ruid!==c.uid))return;
+ const gifts=adGiftItems(c);if(!gifts.length)return;
+ ADS.gr=ADS.gr||{};const gid=c.ts+':gift:'+c.user;if(ADS.gr[gid])return;
+ const key='aG_'+c.user;let arr=[];try{const old=JSON.parse(localStorage[key]);if(Array.isArray(old))arr=old}catch(e){}
+ const have=new Set(arr.map(x=>x.id));const fresh=gifts.filter(x=>!have.has(x.id));
+ if(fresh.length)localStorage[key]=JSON.stringify(fresh.reverse().concat(arr).slice(0,300));
+ ADS.gr[gid]=1;adSave();
+ if(c.user===me&&fresh.length){try{toast('🎁 +'+fresh.length)}catch(e){}try{dispatchEvent(new Event('admGrant'))}catch(e){}try{adPresence(true)}catch(e){}}
+ return
+}
 if(c.act==='rays'||c.act==='tickets'){{const n=Math.max(-1000000,Math.min(1000000,Math.round(+c.code)||0)),a=users()[c.user];if(!n||!a||(c.uid&&a.ruid&&a.ruid!==c.uid))return;ADS.gr=ADS.gr||{};const gid=c.ts+':'+c.act+':'+c.user;if(ADS.gr[gid])return;const key=(c.act==='rays'?'aR_':'aTk_')+c.user;localStorage[key]=String(Math.max(0,Math.round((+localStorage[key]||0)+n)));ADS.gr[gid]=1;adSave();if(c.user===me){try{toast((n>0?'+':'')+n+' '+(c.act==='rays'?'Лучей':'билетов'))}catch(e){}try{dispatchEvent(new Event('admGrant'))}catch(e){}try{adPresence(true)}catch(e){}}}return}
 const x=U[c.user]=U[c.user]||{};if(c.act==='delete'){if(c.uid)ADS.del[c.uid]=c.ts;x.dl=c.ts;return}if(c.act==='block'||c.act==='unblock'){x.b=c.act==='block';x.bu=c.uid||''}if(c.act==='verify'||c.act==='unverify'){x.v=c.act==='verify';x.vu=c.uid||'';x.vk=c.act==='verify'?(['genuine','partner','face','official'].includes(c.code)?c.code:'genuine'):''}}
-async function adSync(){if(adSync.busy)return;adSync.busy=1;try{
- for(let pg=0;pg<30;pg++){const ev=await sbGet(AD.T_CH,ADS.ch);for(const e of ev){ADS.ch=e.time;let r;try{r=JSON.parse(e.message)}catch(x){continue}const cur=ADS.keys[ADS.keys.length-1];if(!r||r.seq!==cur.seq+1||!Array.isArray(r.s)||!Array.isArray(r.e)||!r.blob||!r.sig)continue;if(await adVerify(cur.s,adRotData(r),r.sig)){cur.to=e.time;ADS.keys.push({seq:r.seq,s:r.s,e:r.e,from:e.time,to:1e18})}}if(ev.length<100)break}
- ADS.aw=ADS.aw||{};const owner=me, ruid=owner&&users()[owner]?.ruid, aid=ruid?JSON.stringify([owner,ruid]):null;
+function adPaintBadges(){
+ try{
+  regRebuild();
+  if(view==='chats')drawChatList();
+  else if(view==='chat'&&chat){const peer=peerOf(chat),name=$('#onl')?.parentElement?.querySelector('b');if(name&&peer!==me)name.innerHTML=esc(nickOf(peer))+vb(peer)}
+  else if(view==='profile'&&me){const h=document.querySelector('#screen .hero');const n=h&&Array.from(h.children).find(el=>/font-size:\s*22px/.test(el.getAttribute('style')||''));
+   if(n){n.querySelectorAll('.vb,.orgb').forEach(x=>x.remove());const pin=n.querySelector('.agpin');if(pin)pin.insertAdjacentHTML('beforebegin',vb(me));else n.insertAdjacentHTML('beforeend',vb(me))}}
+  document.querySelectorAll('.gfL[data-prof] .nmx').forEach(n=>{const u=n.closest('.gfL')?.dataset.prof;if(!u)return;n.querySelectorAll('.vb,.orgb').forEach(x=>x.remove());const pin=n.querySelector('.agpin');if(pin)pin.insertAdjacentHTML('beforebegin',vb(u));else n.insertAdjacentHTML('beforeend',vb(u))});
+  const n=$('#callAv .cn');if(call&&n)n.innerHTML=esc(nickOf(call.u))+vb(call.u)
+ }catch(e){}
+}
+function adPaintProjectedGifts(){
+ try{document.querySelectorAll('.gfL[data-prof]').forEach(x=>{const top=x.scrollTop;window.__agProf?.(x);x.scrollTop=top})}catch(e){}
+}
+async function adSync(){
+ if(adSync.flight)return adSync.flight;
+ const owner=me, ruid=owner&&users()[owner]?.ruid, aid=ruid?JSON.stringify([owner,ruid]):null;
  const stillOwn=()=>aid&&me===owner&&users()[owner]?.ruid===ruid;
- let since=aid?Math.min(+ADS.cm||0,+ADS.aw[aid]||0):(+ADS.cm||0);
- for(let pg=0;pg<60;pg++){
-  const ev=await sbGet(AD.T_CMD,since);
-  for(const e of ev){
-   const id=+e.time;if(!Number.isSafeInteger(id)||id<=since)continue;
-   const globalNew=id>(+ADS.cm||0),ownNew=stillOwn()&&id>(+ADS.aw[aid]||0);
-   let c;try{c=JSON.parse(e.message)}catch(_){}
-   if(c&&typeof c.act==='string'){
-    const award=['gift','rays','tickets'].includes(c.act);
-    const recipient=award&&c.user===owner&&(c.uid===ruid||(!c.uid&&!!users()[owner]?.rt&&+c.ts>=+users()[owner].rt));
-    const should=award?(ownNew&&recipient):globalNew;
-    const k=should&&ADS.keys.find(k=>k.seq===c.kid);
-    if(k&&!(id<=k.from&&k.seq>0)&&id<k.to&&await adVerify(k.s,adCmdData(c),c.sig)){
-     if(!award||stillOwn())adApply(c);
-    }
+ const VALID=async(c,id)=>{const k=c&&typeof c.act==='string'&&ADS.keys.find(k=>k.seq===c.kid);return k&&!(id<=k.from&&k.seq>0)&&id<k.to&&await adVerify(k.s,adCmdData(c),c.sig)};
+ const read=(topic,id)=>sbGet(topic,id,false,100,6500);
+ const parse=e=>{try{return JSON.parse(e.message)}catch(_){return null}};
+ adSync.flight=(async()=>{try{
+ for(let pg=0;pg<30;pg++){const ev=await read(AD.T_CH,+ADS.ch||0);for(const e of ev){ADS.ch=+e.time;const r=parse(e),cur=ADS.keys[ADS.keys.length-1];if(!r||r.seq!==cur.seq+1||!Array.isArray(r.s)||!Array.isArray(r.e)||!r.blob||!r.sig)continue;if(await adVerify(cur.s,adRotData(r),r.sig)){cur.to=+e.time;ADS.keys.push({seq:r.seq,s:r.s,e:r.e,from:+e.time,to:1e18})}}if(ev.length<100)break}
+ for(let pg=0;pg<12;pg++){
+  const ev=await read(AD.T_CMD,+ADS.cm||0);let badge=false,gift=false;
+  for(const e of ev){const id=+e.time;if(!Number.isSafeInteger(id)||id<=(+ADS.cm||0))continue;const c=parse(e);
+   if(await VALID(c,id)){
+    if(c.act==='gift')gift=adStorePublicGift(c,id)||gift;
+    else if(c.act==='verify'||c.act==='unverify')badge=adApplyBadge(c,id)||badge;
+    else if(c.act!=='rays'&&c.act!=='tickets')adApply(c);
    }
-   if(globalNew)ADS.cm=id;if(ownNew&&stillOwn())ADS.aw[aid]=id;since=id;
+   ADS.cm=id;
   }
-  adSave();if(ev.length<100)break
+  adSave();if(badge)adPaintBadges();if(gift)adPaintProjectedGifts();if(ev.length<100)break;
  }
- adSave();window.__adOk=Date.now()}catch(e){}finally{adSync.busy=0}}
+ // Rebuild canonical badges and public gifts once, independently of the live cursor.
+ if((+ADS.adReplay||0)<(+ADS.cm||0)){
+  const ev=await read(AD.T_CMD,+ADS.adReplay||0);let badge=false,gift=false;
+  for(const e of ev){const id=+e.time;if(!Number.isSafeInteger(id)||id<=(+ADS.adReplay||0))continue;const c=parse(e);
+   if(c&&(c.act==='gift'||c.act==='verify'||c.act==='unverify')&&await VALID(c,id)){
+    if(c.act==='gift')gift=adStorePublicGift(c,id)||gift;else badge=adApplyBadge(c,id)||badge;
+   }
+   ADS.adReplay=id;
+  }
+  adSave();if(badge)adPaintBadges();if(gift)adPaintProjectedGifts();
+ }
+ ADS.aw=ADS.aw||{};let ownGift=false;
+ if(stillOwn())for(let pg=0;pg<8;pg++){
+  const ev=await read(AD.T_CMD,+ADS.aw[aid]||0);
+  for(const e of ev){if(!stillOwn())break;const id=+e.time;if(!Number.isSafeInteger(id)||id<=(+ADS.aw[aid]||0))continue;const c=parse(e);
+   if(c&&['gift','rays','tickets'].includes(c.act)&&c.user===owner&&(c.uid===ruid||(!c.uid&&!!users()[owner]?.rt&&+c.ts>=+users()[owner].rt))&&await VALID(c,id)&&stillOwn()){
+    adApply(c);if(c.act==='gift')ownGift=true;
+   }
+   if(stillOwn())ADS.aw[aid]=id;
+  }
+  adSave();if(!stillOwn()||ev.length<100)break;
+ }
+ if(ownGift&&stillOwn())try{pubHello()}catch(_){}
+ window.__adOk=Date.now();
+ }catch(e){}finally{adSync.flight=null}})();
+ return adSync.flight
+}
 async function adPresence(force,off){const a=users()[me];if(!a||!a.ruid||a.peer)return;if(!off){const last=+localStorage.gPrT||0;if(!force&&Date.now()-last<1500)return;localStorage.gPrT=Date.now()}
  try{const cur=ADS.keys[ADS.keys.length-1],eph=await crypto.subtle.generateKey({name:'ECDH',namedCurve:'P-256'},true,['deriveKey']),pub=await crypto.subtle.importKey('jwk',adJ(cur.e),{name:'ECDH',namedCurve:'P-256'},false,[]),k=await crypto.subtle.deriveKey({name:'ECDH',public:pub},eph.privateKey,{name:'AES-GCM',length:256},false,['encrypt']),iv=crypto.getRandomValues(new Uint8Array(12)),o={u:me,i:a.ruid,n:String(a.nick||me).slice(0,40),rt:a.rt||0,on:off?0:1,ls:Date.now(),roster:Object.keys(users()).filter(k=>k!==me&&k!==SYSU).slice(0,500)};try{const ga=JSON.parse(localStorage['aG_'+me]||'[]');if(Array.isArray(ga)){o.gt=ga.length;o.gl=ga.filter(g=>g&&typeof g.k==='string'&&g.k[0]==='N'&&!g.adm).length}o.rb=Math.max(0,Math.round(+localStorage['aR_'+me]||0));o.tk=Math.max(0,Math.round(+localStorage['aTk_'+me]||0))}catch(e){}if(a.lc){o.c=a.lc;o.ct=a.lcT||0;try{o.l=appBase()+'#c='+a.lc}catch(e){}}
  const ct=await crypto.subtle.encrypt({name:'AES-GCM',iv},k,new TextEncoder().encode(JSON.stringify(o))),ej=await crypto.subtle.exportKey('jwk',eph.publicKey),body=JSON.stringify({topic:AD.T_REG,msg:JSON.stringify({q:cur.seq,x:ej.x,y:ej.y,iv:adE(iv),c:adE(ct)})});
@@ -1286,11 +1375,16 @@ function adStatus(u,uid,rt){if(u===SYSU)return {b:false,v:true,d:false};const x=
 let REG={};
 function regRebuild(){const db=users(),R={};const me0=db[me];if(me0)R[me]=adStatus(me,me0.ruid,me0.rt||me0.t);Object.keys(db).forEach(k=>{if(k===me)return;const c=db[k];if(!c||c.bot||k===SYSU)return;R[k]=adStatus(k,c.ruid,c.rt||c.t||0)});REG=R}
 const VB_SVG='<span class="vb" title="Verified account"><svg viewBox="0 0 24 24"><path fill="#2f9bff" d="M12 1.5l2.6 1.9 3.2-.1 1 3 2.6 1.9-1 3 1 3-2.6 1.9-1 3-3.2-.1L12 22.5l-2.6-1.9-3.2.1-1-3-2.6-1.9 1-3-1-3 2.6-1.9 1-3 3.2.1z"/><path d="M8 12.3l2.7 2.7L16.3 9.4" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>';
-function vb(u){if(u===SYSU)return VB_SVG;const x=REG[u];return (x&&x.v&&!x.d&&!x.b)?VB_SVG:''}
+function badgeStatus(u){
+ const a=users()[u];if(!a||a.bot)return null;const auth=adStatus(u,a.ruid,a.rt||a.t||0);
+ const specific=a.ruid&&ADS.badges?.[JSON.stringify([u,a.ruid])],legacy=ADS.badges?.[JSON.stringify([u,''])];const badge=specific||(legacy&&legacy.ts>=(a.rt||a.t||0)?legacy:null);
+ return {v:!!badge?.v,k:badge?.k||'genuine',d:auth.d,b:auth.b}
+}
+function vb(u){if(u===SYSU)return VB_SVG;const x=badgeStatus(u);return (x&&x.v&&!x.d&&!x.b)?VB_SVG:''}
 const regBad=u=>{const x=REG[u];return !!(x&&(x.b||x.d))};
 const regWhy=u=>{const x=REG[u];return x&&x.d?'This account has been deleted':x&&x.b?'This user has been blocked':''};
 function newUid(){try{if(crypto.randomUUID)return crypto.randomUUID().replace(/-/g,'')}catch(e){}return [...crypto.getRandomValues(new Uint8Array(16))].map(b=>b.toString(16).padStart(2,'0')).join('')}
-let regBusy=false,regGate=false;
+let regBusy=false,regGate=false,adHintPending=false;
 function regWipeLocal(u){try{const db=users();delete db[u];saveUsers(db);const idx=chatIdx(),keep=[];idx.forEach(k=>{if(k.split('::').includes(u)){try{localStorage.removeItem('psM2_'+k)}catch(e){}}else keep.push(k)});saveIdx(keep);Object.keys(localStorage).forEach(k=>{if(k.endsWith('_'+u)&&/^(ps|g)/.test(k))localStorage.removeItem(k)});localStorage.gAccs=JSON.stringify(myAccs().filter(x=>x!==u))}catch(e){}}
 function wipeSweep(){return;try{if(!ADS.wipe)return;const db=users();Object.keys(db).forEach(u=>{const c=db[u];if(!c||c.bot||u===SYSU||u===me)return;if((c.rt||c.t||0)<ADS.wipe)regWipeLocal(u)});try{renderAuthTiles()}catch(e){}}catch(e){}}
 setInterval(()=>{if(!me&&!document.hidden){adSync().then(()=>{regRebuild();wipeSweep()}).catch(()=>{})}},4000);
@@ -1306,9 +1400,9 @@ try{const db=users(),a=db[me];if(!a||a.peer||a.hash==='peer:')return;if(!a.ruid)
 const sig0=JSON.stringify(ADS.u)+JSON.stringify(ADS.del)+ADS.wipe;await adSync();regRebuild();wipeSweep();const sig1=JSON.stringify(ADS.u)+JSON.stringify(ADS.del)+ADS.wipe;try{if(+localStorage.gAdDump){localStorage.gAdDump='0';adDump().catch(()=>{})}if(+localStorage.gAdCode){localStorage.gAdCode='0';adCodeReq().catch(()=>{})}}catch(e){}const s=REG[me];if(s&&(s.b||s.d)){regGateShow(s.d?'deleted':'blocked');return}
 adPresence();
 try{if(sig1!==sig0){updateMeAv();if(view==='chats')drawChatList();else if(view==='chat'){const peer=peerOf(chat),name=$('#onl')?.parentElement?.querySelector('b');if(name&&peer!==me)name.innerHTML=esc(nickOf(peer))+vb(peer);chatState();drawMsgs()}else if(view==='profile')renderProfile();else if(view==='settings')renderSettings()}}catch(e){}
-}catch(e){}finally{regBusy=false}}
+}catch(e){}finally{regBusy=false;if(adHintPending){adHintPending=false;adHintAt=0;queueMicrotask(adHint)}}}
 setInterval(()=>regSync(),NET_IV(1000));
-let adHintAt=0;function adHint(){if(!me||document.hidden||Date.now()-adHintAt<700)return;adHintAt=Date.now();regSync.t=0;void regSync()}
+let adHintAt=0;function adHint(){if(!me||document.hidden)return;if(regBusy){adHintPending=true;return}if(Date.now()-adHintAt<700)return;adHintAt=Date.now();regSync.t=0;void regSync()}
 document.addEventListener('visibilitychange',adHint);addEventListener('online',adHint);
 try{getSupabase().channel('arev_admin_refresh_v1').on('broadcast',{event:'refresh'},adHint).subscribe()}catch(e){}
 
@@ -1380,7 +1474,19 @@ if(o.t==='edit'&&o.from===me&&o.to){const k=ckey(me,o.to),a=msgs(k),m=a.find(x=>
 if(o.user===me||o.from===me)return;
 if((o.t==='msg'||o.t==='media')&&o.to===me&&!allowIn(o.from)){pubX({t:'deny',from:me,to:o.from,id:o.id},o.from);return}
 if((o.t==='csig'||o.t==='callrec'||o.t==='rx'||o.t==='pin'||o.t==='edit')&&o.to===me&&!allowIn(o.from))return;
-if(o.t==='pbg'){try{window.gfPbg(o)}catch(e){}return}if(o.t==='hello'){const u=o.user,db=users();if(!db[u])db[u]={nick:o.nick||u,salt:'',hash:'peer:',peer:true,t:Date.now()};else if(db[u].peer)db[u].nick=o.nick||u;if(db[u].peer&&o.bio!==undefined)db[u].bio=o.bio;if(o.ek&&db[u].ek!==o.ek){db[u].ek=o.ek;delete PEK[u];delete PUBKEYS[u];const owner=me;setTimeout(()=>{if(me===owner)void guardRetry(owner,u).catch(()=>{})},350);}if(o.uid&&/^\d{7,9}$/.test(String(o.uid)))db[u].uid=String(o.uid);if(o.reg&&+o.reg>0)db[u].reg=+o.reg;if(o.gf&&typeof o.gf==='object'){db[u].gf=o.gf;db[u].gfT=Date.now()}if(o.bd!==undefined)db[u].bd=/^\d{4}-\d{2}-\d{2}$/.test(String(o.bd))?String(o.bd):'';if(o.loc!==undefined)db[u].loc=String(o.loc).slice(0,60);if(o.bk)db[u].bk=o.bk;else if(o.pm)db[u].bk=[];if(o.pm){db[u].pm=o.pm;db[u].sp=o.sp||'all';db[u].pc=o.pc||[]}if(o.ru){const oldR=db[u].ruid;if(oldR&&oldR!==o.ru&&ADS.del[oldR]){try{const kk=ckey(me,u);localStorage.removeItem('psM2_'+kk);if(view==='chat'&&chat===kk)go('chats')}catch(e){}}db[u].ruid=o.ru;if(o.rt)db[u].rt=o.rt;try{regRebuild()}catch(e){}}saveUsers(db);if(view==='chat')chatState();
+if(o.t==='pbg'){try{window.gfPbg(o)}catch(e){}return}if(o.t==='hello'){const u=o.user,db=users();if(!db[u])db[u]={nick:o.nick||u,salt:'',hash:'peer:',peer:true,t:Date.now()};else if(db[u].peer)db[u].nick=o.nick||u;if(db[u].peer&&o.bio!==undefined)db[u].bio=o.bio;if(o.ek&&db[u].ek!==o.ek){db[u].ek=o.ek;delete PEK[u];delete PUBKEYS[u];const owner=me;setTimeout(()=>{if(me===owner)void guardRetry(owner,u).catch(()=>{})},350);}if(o.uid&&/^\d{7,9}$/.test(String(o.uid)))db[u].uid=String(o.uid);if(o.reg&&+o.reg>0)db[u].reg=+o.reg;if(o.gf&&typeof o.gf==='object'){
+ const a=db[u],stamp=+o.gf.rev||0,known=a.gfRevUid===o.ru?+a.gfRev||0:0;
+ if(!known||(stamp>=known&&stamp<Date.now()+300000)){
+  const opened=document.querySelectorAll('.gfL[data-prof]');
+  const relevant=Array.from(opened).filter(el=>el.dataset.prof===u);
+  const old=a.gf;
+  a.gf=o.gf;a.gfT=Date.now();if(o.ru&&stamp>0&&stamp<Date.now()+300000){a.gfRevUid=o.ru;a.gfRev=stamp}
+  if(relevant.length&&JSON.stringify([old?.pin,old?.bg,old?.list,old?.aa])!==JSON.stringify([o.gf.pin,o.gf.bg,o.gf.list,o.gf.aa])){
+   queueMicrotask(()=>{for(const panel of relevant)if(panel.isConnected){const top=panel.scrollTop;window.__agProf?.(panel);panel.scrollTop=top}})
+  }
+ }
+ const ack=+o.gf.aa;if(o.ru&&Number.isSafeInteger(ack)&&ack>=0){a.gfAck=a.gfAckUid===o.ru?Math.max(+a.gfAck||0,ack):ack;a.gfAckUid=o.ru}
+}if(o.bd!==undefined)db[u].bd=/^\d{4}-\d{2}-\d{2}$/.test(String(o.bd))?String(o.bd):'';if(o.loc!==undefined)db[u].loc=String(o.loc).slice(0,60);if(o.bk)db[u].bk=o.bk;else if(o.pm)db[u].bk=[];if(o.pm){db[u].pm=o.pm;db[u].sp=o.sp||'all';db[u].pc=o.pc||[]}if(o.ru){const oldR=db[u].ruid;if(oldR&&oldR!==o.ru&&ADS.del[oldR]){try{const kk=ckey(me,u);localStorage.removeItem('psM2_'+kk);if(view==='chat'&&chat===kk)go('chats')}catch(e){}}db[u].ruid=o.ru;if(o.rt)db[u].rt=o.rt;try{regRebuild()}catch(e){}}saveUsers(db);if(view==='chat')chatState();
 if(!helloed[u]){helloed[u]=1;pub(helloObj()).catch(()=>{})}
 if(view==='chats')drawChatList()}
 else if(o.t==='msg'&&o.to===me){const u=o.from;
@@ -3292,7 +3398,7 @@ html body .bubble.me:not(.sysm){background:linear-gradient(135deg,rgba(0,229,255
 <script>
 
 (function(){
-const APP_VER=(()=>{try{const v=window.AndroidHost?.appVersion?.();if(typeof v==='string'&&/^\d+\.\d+\.\d+$/.test(v))return v}catch(e){}return '1.0.78'})();
+const APP_VER=(()=>{try{const v=window.AndroidHost?.appVersion?.();if(typeof v==='string'&&/^\d+\.\d+\.\d+$/.test(v))return v}catch(e){}return '1.0.79'})();
 const BIO_MAX=50;
 const VERIF_API='';/* адрес сервера приёма заявок на верификацию */
 const ORG_REG={};/* username:{n:'Название организации',i:'эмодзи или https/data:image'} */
@@ -3352,7 +3458,7 @@ const _mh=msgHTML;msgHTML=function(m){if(m&&m.gf)return '';return _mh(m)};
 const orgOf=u=>{const o=ORG_REG[u]||(jl('psOrgReg',{})||{})[u];return o&&o.n?o:null};
 const orgIcon=o=>o.i&&/^(data:image\/|https:\/\/)/.test(o.i)?`<img src="${esc(o.i)}" alt="">`:(o.i?esc(o.i):ORG_SVG);
 const orgTxt=n=>t('orgVer').replace('{n}',n);
-const _vb=vb;vb=function(u){let r=_vb(u);try{if(r&&u&&u!==SYSU){const k=VER_KIND[u]||(REG[u]&&REG[u].k)||(jl('psVerKind',{})||{})[u];const c=VK_COL[k]||'#2f9bff';if(k==='official')r=r.replace('stroke="#fff"','stroke="#03271b"');r=r.replace(/#2f9bff/g,c).replace('<span class="vb"','<span class="vb" data-gf="vbinfo" data-v="'+(VK_COL[k]?k:'genuine')+'" style="--c:'+c+(k==='official'?';filter:drop-shadow(0 0 3px rgba(46,230,166,.55))':'')+'"')}else if(r){r=r.replace('stroke="#fff"','stroke="#03271b"').replace(/#2f9bff/g,VK_COL.official).replace('<span class="vb"','<span class="vb" data-gf="vbinfo" data-v="official" style="--c:'+VK_COL.official+';filter:drop-shadow(0 0 3px rgba(46,230,166,.55))"')}const o=u&&u!==SYSU?orgOf(u):null;if(o)r+=`<span class="orgb" data-gf="org" data-n="${esc(o.n)}" data-i="${esc(o.i||'')}">${orgIcon(o)}</span>`}catch(e){}return r};
+const _vb=vb;vb=function(u){let r=_vb(u);try{if(r&&u&&u!==SYSU){const kind=badgeStatus(u)?.k,k=Object.prototype.hasOwnProperty.call(VK_COL,kind)?kind:'genuine';const c=VK_COL[k]||'#2f9bff';if(k==='official')r=r.replace('stroke="#fff"','stroke="#03271b"');r=r.replace(/#2f9bff/g,c).replace('<span class="vb"','<span class="vb" data-gf="vbinfo" data-v="'+(VK_COL[k]?k:'genuine')+'" style="--c:'+c+(k==='official'?';filter:drop-shadow(0 0 3px rgba(46,230,166,.55))':'')+'"')}else if(r){r=r.replace('stroke="#fff"','stroke="#03271b"').replace(/#2f9bff/g,VK_COL.official).replace('<span class="vb"','<span class="vb" data-gf="vbinfo" data-v="official" style="--c:'+VK_COL.official+';filter:drop-shadow(0 0 3px rgba(46,230,166,.55))"')}const o=u&&u!==SYSU?orgOf(u):null;if(o)r+=`<span class="orgb" data-gf="org" data-n="${esc(o.n)}" data-i="${esc(o.i||'')}">${orgIcon(o)}</span>`}catch(e){}return r};
 function vbSheet(k){const tr=(a,b)=>R()?a:b;const K=VK_COL[k]?k:'genuine',c=VK_COL[K];const T={
 genuine:[tr('Подлинная учётная запись','Genuine account'),tr('Владелец подтвердил, что это его настоящий аккаунт. Мы проверили его по короткому видео.','The owner confirmed this is their real account. We checked it with a short video.')],
 partner:[tr('Партнёр ArevChat','ArevChat partner'),tr('Автор или компания, которые официально сотрудничают с ArevChat.','An author or company that officially works with ArevChat.')],
@@ -3816,6 +3922,10 @@ html body .chat>div:nth-child(2){flex:1;min-width:0}
 .agc.big .agey{width:30px;height:30px;right:10px;top:10px}.agc.big .agey svg{width:18px;height:18px}
 .agc.hid .age{opacity:.55}
 .agc{isolation:isolate;contain:paint}
+:is(.agrow,.agov .aggrid) .agc[data-ag-paused] .gsv,:is(.agrow,.agov .aggrid) .agc[data-ag-paused] .gsv *,
+.agbg[data-ag-paused] .gsv,.agbg[data-ag-paused] .gsv *{animation-play-state:paused!important}
+.agbg[data-ag-paused] .agbb{will-change:auto}
+
 body.agopen .gfL .gsv *,body.agopen #screen .gsv *,body.agopen #ml .gsv *,body.agopen #clist .gsv *{animation-play-state:paused!important}
 body.agopen .agbb{will-change:auto}
 .agc.unk{--c1:#6b7088!important;--c2:#23253a!important}
@@ -4170,13 +4280,17 @@ const hs=at=>{const m=at&&MODELS[at[0]];return m&&m[1]?`filter:hue-rotate(${m[1]
 const parse=m=>{if(!m||typeof m.text!=='string'||m.text.indexOf(MARK)!==0)return null;try{const o=JSON.parse(m.text.slice(MARK.length));ensureLim({k:o.k});const g=ALL[o.k];if(!g)return null;
  const a=o.a,at=g.lim&&Array.isArray(a)&&a.length===3&&a[0]>=0&&a[0]<MODELS.length&&a[1]>=0&&a[1]<BDS.length&&a[2]>=0&&a[2]<SYMS.length?a.map(Number):null;
  return {g,k:o.k,n:g.lim?Math.max(0,Math.min(99999,Math.floor(+o.n||0))):0,at,tr:o.t?1:0,w:o.w?1:0,h:o.h?1:0,c:String(o.c||'').slice(0,120)}}catch(e){return null}};
-const pcard=(k,n,cls,attr,at)=>{const g=ALL[k];if(!g)return '';const lim=g.lim&&n>0;let c1=g.c[0],c2=g.c[1],pat='',fl='';
+const pcard=(k,n,cls,attr,at,lazy=false)=>{const g=ALL[k];if(!g)return '';const lim=g.lim&&n>0;let c1=g.c[0],c2=g.c[1],pat='',fl='';
  if(g.lim&&at&&BDS[at[1]]){const b=BDS[at[1]];c1=b[1];c2=b[2];pat=patSVG(at[2]);const h=hs(at);if(h)fl=` style="${h}"`}
- return `<div class="agc ${g.lim?'lim ':''}${cls||''}" style="--c1:${c1};--c2:${c2}" data-agk="${k}" data-agn="${n||0}" ${attr||''}>${pat}<div class="age"${fl}>${gsvg(k)}</div>${lim?`<span class="agnum">#${n} / ${g.cap||LCAP}</span>`:''}</div>`};
+ return `<div class="agc ${g.lim?'lim ':''}${cls||''}" style="--c1:${c1};--c2:${c2}" data-agk="${k}" data-agn="${n||0}" ${attr||''}>${pat}<div class="age"${fl}>${lazy?'':gsvg(k)}</div>${lim?`<span class="agnum">#${n} / ${g.cap||LCAP}</span>`:''}</div>`};
 const pinTag=p=>{const g=p&&ALL[p.k];return g?`<span class="agpin">${gsvg(p.k,'',hs(p.at))}</span>`:''};
 const GBOX=`<svg viewBox="0 0 100 100"><rect x="14" y="42" width="72" height="48" rx="6" fill="url(#gRed)"/><rect x="10" y="30" width="80" height="18" rx="5" fill="url(#gPink)"/><rect x="44" y="30" width="12" height="60" fill="url(#gGold)"/><path d="M50 30C36 12 20 20 30 30zM50 30C64 12 80 20 70 30z" fill="url(#gGold)"/></svg>`;
-const gi=x=>{const o={k:x.k,n:x.n||0};if(x.at)o.at=x.at;if(x.h)o.h=1;else if(x.from&&x.from!==me)o.f=x.from;return o};
-const peerGf=u=>u===me?(()=>{const g=myG().filter(x=>!x.hid),c=myC(),by=id=>g.find(x=>x.id===id);const pin=by(c.pin);return {pin:pin?gi(pin):null,bg:(c.bg||[]).map(by).filter(Boolean).slice(0,10).map(gi),list:g.slice(0,30).map(gi)}})():(()=>{const f=((users()[u]||{}).gf)||{};(f.list||[]).forEach(ensureLim);(f.bg||[]).forEach(ensureLim);ensureLim(f.pin);return f})();
+const gi=x=>{const o={k:x.k,n:x.n||0};if(x.adm&&x.id)o.gid=x.id;if(x.at)o.at=x.at;if(x.h)o.h=1;else if(x.from&&x.from!==me)o.f=x.from;return o};
+const peerGf=u=>u===me?(()=>{const g=myG().filter(x=>!x.hid),c=myC(),by=id=>g.find(x=>x.id===id);const pin=by(c.pin);return {pin:pin?gi(pin):null,bg:(c.bg||[]).map(by).filter(Boolean).slice(0,10).map(gi),list:g.slice(0,30).map(gi),aa:adGiftWatermark(me,users()[me]?.ruid),rev:Date.now()}})():(()=>{
+ const account=users()[u],f=account?.gf||{},list=Array.isArray(f.list)?f.list:[],have=new Set(list.map(x=>x?.gid).filter(Boolean));
+ const extra=adProjectedGifts(u,account).filter(x=>!have.has(x.id)).map(x=>{ensureLim(x);if(x.k[0]==='N'&&!x.at)x.at=seedAt(x.id);return gi(x)});
+ list.forEach(ensureLim);(f.bg||[]).forEach(ensureLim);ensureLim(f.pin);return {...f,list:extra.concat(list).slice(0,30)}
+})();
 const hiddenTxt=()=>tr('скрытого пользователя','a hidden user');
 const _mh=msgHTML;
 msgHTML=function(m){const p=parse(m);if(!p)return _mh(m);const own=m.from===me,self=own&&m.to===me;
@@ -4321,9 +4435,9 @@ function limPreview(k){const g=ALL[k];if(!g||!g.lim)return;const s=limState(),ac
  b.innerHTML=`<div class="agh1"><span></span><button class="agx" data-ag="close">✕</button></div><div class="agdet">${pcard(k,0,'big unk')}<h3>${esc(nm(g))}</h3><div class="sub">${esc(tr('Коллекционный подарок','Collectible gift'))}</div><div class="agattr">${tiles.map(x=>`<div><small>${esc(x[0])}</small>${esc(x[1])}</div>`).join('')}</div><div class="sub" style="font-size:12px">${esc(tr('Модель, фон, символ и номер определяются после прокрутки рулетки.','Model, backdrop, symbol and number are decided after the roulette spin.'))}</div></div>`}
 const atAttr=x=>(x.at?` data-at="${x.at.join(',')}"`:'')+(x.h?' data-hh="1"':'')+(x.f?` data-f="${esc(x.f)}"`:'')+(x.c?` data-c="${esc(x.c)}"`:'');
 const EYE=`<span class="agey"><svg viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path d="M4 4l16 16"/></svg></span>`;
-function showcase(list,attrFn,pinId){return list.map(x=>{const h=pcard(x.k,x.n||0,'sm'+(pinId&&x.id===pinId?' pinned':'')+(x.hid?' hid':''),attrFn(x),x.at);return x.hid?h.replace(/<\/div>$/,EYE+'</div>'):h}).join('')}
+function showcase(list,attrFn,pinId){return list.map(x=>{const h=pcard(x.k,x.n||0,'sm'+(pinId&&x.id===pinId?' pinned':'')+(x.hid?' hid':''),attrFn(x),x.at,!!agIO);return x.hid?h.replace(/<\/div>$/,EYE+'</div>'):h}).join('')}
 function drawMine(b){const g=myG(),c=myC();
- b.innerHTML=`<div class="agh1"><b>${esc(tr('Мои подарки','My gifts'))} · ${g.length}</b><button class="agx" data-ag="close">✕</button></div>${g.length?`<div class="sub" style="font-size:12px;opacity:.7;margin-bottom:8px">${esc(tr('Нажми на подарок: закрепить у имени, добавить на фон или передать','Tap a gift to pin it, add it to the background or transfer it'))}</div><div class="aggrid">${showcase(g,x=>`data-ag="own" data-id="${esc(x.id)}" data-k="${x.k}" data-n="${x.n||0}"${atAttr(x)}`,c.pin)}</div>`:`<div class="sub" style="text-align:center;padding:24px 0">${esc(tr('Пока нет подарков. Их можно получить от друзей или выиграть в рулетке.','No gifts yet. Friends can send you some or you can win them in the roulette.'))}</div>`}<button class="agbtn" data-ag="shop">${esc(tr('Отправить подарок','Send a gift'))}</button>`}
+ b.innerHTML=`<div class="agh1"><b>${esc(tr('Мои подарки','My gifts'))} · ${g.length}</b><button class="agx" data-ag="close">✕</button></div>${g.length?`<div class="sub" style="font-size:12px;opacity:.7;margin-bottom:8px">${esc(tr('Нажми на подарок: закрепить у имени, добавить на фон или передать','Tap a gift to pin it, add it to the background or transfer it'))}</div><div class="aggrid">${showcase(g,x=>`data-ag="own" data-id="${esc(x.id)}" data-k="${x.k}" data-n="${x.n||0}"${atAttr(x)}`,c.pin)}</div>`:`<div class="sub" style="text-align:center;padding:24px 0">${esc(tr('Пока нет подарков. Их можно получить от друзей или выиграть в рулетке.','No gifts yet. Friends can send you some or you can win them in the roulette.'))}</div>`}<button class="agbtn" data-ag="shop">${esc(tr('Отправить подарок','Send a gift'))}</button>`;agWatch(b)}
 function mineSheet(){drawMine(ov(false,'mine'))}
 
 const prevD=s=>{const p=s.split('-').map(Number),t=new Date(p[0],p[1]-1,p[2]-1);return t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0')+'-'+String(t.getDate()).padStart(2,'0')};
@@ -4441,6 +4555,22 @@ function spin(){if(GMS.busy)return false;if(view!=='games'){go('games');setTimeo
  setTimeout(()=>{GMS.busy=0;GMS.rot=GMS.rot%360;try{addMsg(ckey(me,me),{id:gid,from:me,to:me,text:MARK+JSON.stringify({k:l.k,n:r.n,a:r.at,w:1}),t:Date.now(),ok:false})}catch(e){}showRes(r);refreshGamesPage();refreshProfile()},w?4900:200);return true}
 
 const ORB=new Set(),SAVED={};window.__ORB=ORB;let orbRaf=0,orbT=0;
+const agObserved=new Set();
+const agIO=typeof IntersectionObserver==='function'?new IntersectionObserver(es=>{
+ for(const e of es){
+  const card=e.target;if(!card.isConnected){agIO.unobserve(card);agObserved.delete(card);continue}
+  if(e.isIntersecting&&card.matches('.agc[data-agk]')){const slot=card.querySelector(':scope>.age');if(slot&&!slot.firstElementChild)slot.innerHTML=gsvg(card.dataset.agk)}
+  card.toggleAttribute('data-ag-paused',!e.isIntersecting)
+ }
+ orbWake()
+}):null;
+function agSweep(){for(const e of agObserved)if(!e.isConnected){agIO?.unobserve(e);agObserved.delete(e)}}
+function agWatch(root){
+ if(!agIO||!root)return;agSweep();
+ for(const e of root.querySelectorAll('.agrow .agc,.agov .aggrid .agc,.agbg'))if(!agObserved.has(e)){agObserved.add(e);e.setAttribute('data-ag-paused','');agIO.observe(e)}
+}
+function orbWake(){if(!orbRaf&&ORB.size&&!document.hidden)orbRaf=requestAnimationFrame(orbTick)}
+document.addEventListener('visibilitychange',orbWake);
 function orbMeasure(o){const h=o.host.getBoundingClientRect(),a=o.av.getBoundingClientRect(),W=o.host.offsetWidth;let H=o.host.offsetHeight;if(!h.width||!a.width||!W)return;const k=h.width/W||1;
  if(o.lim&&o.lim.isConnected){const lb=(o.lim.getBoundingClientRect().top-h.top)/k;if(lb>a.height/k+40&&lb<H)H=lb}
  o.W=W;o.H=H;o.cx=(a.left+a.width/2-h.left)/k;o.cy=(a.top+a.height/2-h.top)/k;o.r=Math.min(a.width,a.height)/2/k||52}
@@ -4474,8 +4604,8 @@ function orbStep(o,dt,t){const its=o.items,W=o.W,H=o.H;
   if(mv<it.sp*.3)it.stk=(it.stk||0)+dt;else it.stk=Math.max(0,(it.stk||0)-dt*2);
   if(it.stk>1){orbTarget(o,it);it.stk=0}
   it.el.style.transform='translate3d('+(it.x-it.sz/2).toFixed(2)+'px,'+(it.y-it.sz/2).toFixed(2)+'px,0) rotate('+it.rot.toFixed(1)+'deg)'})}
-function orbTick(t){orbRaf=0;if(document.body.classList.contains('agopen')){orbT=0;orbRaf=requestAnimationFrame(orbTick);return}const dt=orbT?Math.min(.034,(t-orbT)/1000):0;orbT=t;let any=false;
- ORB.forEach(o=>{if(!o.host.isConnected){ORB.delete(o);return}any=true;
+function orbTick(t){orbRaf=0;if(document.hidden||document.body.classList.contains('agopen')){orbT=0;return}const dt=orbT?Math.min(.034,(t-orbT)/1000):0;orbT=t;let any=false;
+ ORB.forEach(o=>{if(!o.host.isConnected){ORB.delete(o);return}if(o.bg?.hasAttribute('data-ag-paused'))return;any=true;
   if(o.n++%30===0)orbMeasure(o);if(!o.W)return;if(!o.init)orbInit(o);
   const steps=dt>.017?2:1;for(let i=0;i<steps;i++)orbStep(o,dt/steps,t/1000)});
  if(any)orbRaf=requestAnimationFrame(orbTick);else orbT=0}
@@ -4497,8 +4627,8 @@ function bgInject(host,list,key,lim){if(!host)return;
  Object.keys(sv).forEach(id=>{if(!map[id]&&sv[id].el)sv[id].el.remove()});
  SAVED[key]={map};
  dropO();
- const o={host,av,items,lim:lim||null,W:0,H:0,cx:0,cy:0,r:52,n:0,init:items.every(it=>it.x!==undefined)?1:0};ORB.add(o);orbMeasure(o);
- if(!orbRaf)orbRaf=requestAnimationFrame(orbTick)}
+ const o={host,av,items,bg:d,lim:lim||null,W:0,H:0,cx:0,cy:0,r:52,n:0,init:items.every(it=>it.x!==undefined)?1:0};ORB.add(o);orbMeasure(o);
+ agWatch(host);orbWake()}
 function softProfile(){try{const sc=document.querySelector('#screen'),hero=sc&&sc.querySelector('.hero');if(!hero||!document.getElementById('agOwn'))return;const c=myC(),g=myG(),by=id=>g.find(x=>x.id===id);
  const nmEl=[...hero.children].find(e=>/font-size:\s*22px/.test(e.getAttribute('style')||''));if(nmEl){nmEl.querySelectorAll('.agpin').forEach(z=>z.remove());const pin=by(c.pin);if(pin)nmEl.insertAdjacentHTML('beforeend',pinTag(pin))}
  sc.querySelectorAll('.agrow .agc[data-id]').forEach(el=>el.classList.toggle('pinned',el.dataset.id===c.pin));
@@ -4516,13 +4646,13 @@ function decorProf(d){const u=d.dataset.prof;if(!u||u===me||u===SYSU)return;cons
  const card=d.querySelector('.gfCP');if(!card)return;card.querySelectorAll('.agrow').forEach(z=>z.remove());
  function sentMatch(u,list){let ms=[];try{ms=msgs(ckey(me,u)).filter(m=>m.from===me&&m.to===u).map(m=>({p:parse(m),t:m.t||0})).filter(y=>y.p&&!y.p.w)}catch(e){}
  const used=new Set(),gT=(users()[u]||{}).gfT||0;
- const out=list.map(z=>{const i=ms.findIndex((y,ix)=>!used.has(ix)&&y.p.k===z.k&&(y.p.n||0)===(z.n||0));if(i<0)return z;used.add(i);const y=ms[i];return Object.assign({},z,(z.f||z.h)?{}:(y.p.h?{h:1}:{f:me}),y.p.c?{c:y.p.c}:{})});
+ const out=list.map(z=>{const i=z.gid?-1:ms.findIndex((y,ix)=>!used.has(ix)&&y.p.k===z.k&&(y.p.n||0)===(z.n||0));if(i<0)return z;used.add(i);const y=ms[i];return Object.assign({},z,(z.f||z.h)?{}:(y.p.h?{h:1}:{f:me}),y.p.c?{c:y.p.c}:{})});
  const extra=[];ms.forEach((y,ix)=>{if(!used.has(ix)&&y.t>gT){const o={k:y.p.k,n:y.p.n||0};if(y.p.at)o.at=y.p.at;if(y.p.h)o.h=1;else o.f=me;if(y.p.c)o.c=y.p.c;extra.push(o)}});
  return extra.reverse().concat(out).slice(0,30)}
  const list=sentMatch(u,(x.list||[]).filter(z=>ALL[z.k]));
  const html=giftsInner(list,z=>`data-ag="pv" data-k="${z.k}" data-n="${z.n||0}"${atAttr(z)}`);
  const rows=card.querySelectorAll('.rw');
- if(rows.length)insertAfterReg(rows,html,'div','rw agrow');else card.insertAdjacentHTML('beforeend',`<div class="rw agrow">${html}</div>`)}
+ if(rows.length)insertAfterReg(rows,html,'div','rw agrow');else card.insertAdjacentHTML('beforeend',`<div class="rw agrow">${html}</div>`);agWatch(d)}
 window.__agProf=decorProf;
 function ownCard(){const g=myG();return `<div class="grp agw" id="agOwn"><div class="agwr"><span class="agray">${RI} ${fmtN(bal())}</span><span class="agray tk">${TI} ${fmtN(tix())}</span></div><div class="sub" style="margin:6px 2px 0;font-size:12px">${esc(tr('Лучи — валюта для подарков (задания ниже). Билеты для рулетки — во вкладке «Игры».','Rays are for gifts (tasks below). Roulette tickets are in the Games tab.'))}</div><div class="agwr2"><button data-ag="tasks">${bi('list')} ${esc(tr('Задания на Лучи','Ray tasks'))}</button></div><div class="agwr2"><button data-ag="mine">${bi('gift')} ${esc(tr('Мои подарки','My gifts'))}${g.length?' · '+g.length:''}</button><button class="main" data-ag="shop">${esc(tr('Отправить подарок','Send gift'))}</button></div></div>`}
 const _rp=renderProfile;
@@ -4536,7 +4666,7 @@ function decorOwn(){const sc=document.querySelector('#screen'),hero=sc&&sc.query
  const rE=sc.querySelector('[data-act=editProfile]'),ag=rE&&rE.closest('.grp');
  if(ag&&ag.parentNode!==box){const rS=ag.querySelector('[data-act=storyAdd]'),rF=ag.querySelector('[data-act=editFam]');ag.insertBefore(rE,ag.firstChild);if(rS)rE.after(rS);if(rF)(rS||rE).after(rF);ag.classList.add('agAct');box.insertBefore(ag,pfI||null)}
  bgInject(box,(c.bg||[]).map(by).filter(Boolean),'me',ag||pfI);
- const old=document.getElementById('agOwn');if(old)old.remove();box.insertAdjacentHTML('beforeend',ownCard())}
+ const old=document.getElementById('agOwn');if(old)old.remove();box.insertAdjacentHTML('beforeend',ownCard());agWatch(sc)}
 addEventListener('admGrant',()=>{try{refreshProfile()}catch(e){}try{refreshGamesPage()}catch(e){}});function refreshProfile(){try{const sc=document.querySelector('#screen');if(sc&&sc.querySelector('.hero')&&document.getElementById('agOwn')){const top=sc.scrollTop;renderProfile();sc.scrollTop=top}}catch(e){}}
 function hdr(){if(view!=='chat'||!chat)return;const bar=document.querySelector('.chead .bar');if(!bar)return;const peer=peerOf(chat);
  bar.querySelectorAll('[data-ag=shop]').forEach(z=>z.remove());
@@ -4549,7 +4679,7 @@ const _dpp=drawPeople;drawPeople=function(){const r=_dpp.apply(this,arguments);d
 const _cm2=chatMenu;chatMenu=function(k){_cm2.apply(this,arguments);try{const u=peerOf(k);if(view!=='chat'||u===SYSU)return;const g=document.querySelector('#sheetBox .grp');if(!g)return;
  g.querySelectorAll('[data-gf="mute"]').forEach(x=>x.remove());
  g.insertAdjacentHTML('afterbegin',`<div class="r2" data-ag="shop" data-u="${esc(u)}"><div class="ico agmenu-ico" style="background:linear-gradient(135deg,#ffd34d,#ff8a3d)">${GBOX}</div><div class="grow"><b>${esc(tr('Отправить подарок','Send a gift'))}</b></div></div>`)}catch(e){}};
-try{new MutationObserver(()=>document.body.classList.toggle('agopen',!!document.querySelector('.agov,.agfx'))).observe(document.body,{childList:true})}catch(e){}
+try{new MutationObserver(()=>{document.body.classList.toggle('agopen',!!document.querySelector('.agov,.agfx'));agSweep();orbWake()}).observe(document.body,{childList:true})}catch(e){}
 (()=>{let last=0;const go=()=>{try{if(me&&fam&&!document.hidden&&Date.now()-last>45000){last=Date.now();pubHello()}}catch(e){}};
  setTimeout(go,6000);setInterval(go,180000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)setTimeout(go,2000)})})();
 const atOf=d=>d.at?d.at.split(',').map(Number):null;
