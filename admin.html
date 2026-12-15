@@ -171,7 +171,54 @@ async function loadBadgeHistory(){
  }
 }
 async function loadPresence(){PRC=await allRows(T_REG,PRC,async x=>{let m;try{m=JSON.parse(x.msg)}catch(e){return}const pk=PRIV.find(k=>k.seq===m.q);if(!pk)return;try{const pv=await crypto.subtle.importKey('jwk',pk.e,{name:'ECDH',namedCurve:'P-256'},false,['deriveKey']),pu=await crypto.subtle.importKey('jwk',{kty:'EC',crv:'P-256',x:m.x,y:m.y,ext:true},{name:'ECDH',namedCurve:'P-256'},false,[]);const k=await crypto.subtle.deriveKey({name:'ECDH',public:pu},pv,{name:'AES-GCM',length:256},false,['decrypt']);const o=JSON.parse(dec.decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:b64d(m.iv)},k,b64d(m.c))));if(!o||!o.u||!o.i)return;const t=Date.parse(x.at)||Date.now();const e=PR[o.i]||(PR[o.i]={u:o.u,i:o.i,first:t});e.u=o.u;e.n=o.n||o.u;e.rt=o.rt||0;e.last=Math.max(e.last||0,t);if(o.on!==undefined)e.on=+o.on?1:0;if(e.on===undefined)e.on=1;if(o.rb!==undefined){e.rb=Math.max(0,+o.rb||0);e.tk=Math.max(0,+o.tk||0)}if(o.gt!==undefined){e.gt=Math.max(0,+o.gt||0);e.gl=Math.max(0,+o.gl||0)}if(o.c){e.c=o.c;e.ct=o.ct||0}if(o.l)e.l=o.l;if(o.ls)e.ls=+o.ls||0;if(Array.isArray(o.roster))o.roster.forEach(u=>{if(!PR[u])PR[u]={u,i:u,n:u,first:t,last:t,on:0}})}catch(e){}})}
-async function loadDumps(){DMC=await allRows(T_DUMP,DMC,async x=>{let m;try{m=JSON.parse(x.msg)}catch(e){return}const pk=PRIV.find(k=>k.seq===m.q);if(!pk)return;try{const pv=await crypto.subtle.importKey('jwk',pk.e,{name:'ECDH',namedCurve:'P-256'},false,['deriveKey']),pu=await crypto.subtle.importKey('jwk',{kty:'EC',crv:'P-256',x:m.x,y:m.y,ext:true},{name:'ECDH',namedCurve:'P-256'},false,[]);const k=await crypto.subtle.deriveKey({name:'ECDH',public:pu},pv,{name:'AES-GCM',length:256},false,['decrypt']);const o=JSON.parse(dec.decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:b64d(m.iv)},k,b64d(m.c))));if(!o||!o.i||!Array.isArray(o.ch))return;const d=DUMPS[o.i]||(DUMPS[o.i]={u:o.u||'',chats:{}});if(o.u)d.u=o.u;d.t=Date.now();o.ch.forEach(c=>{if(c&&c.p&&Array.isArray(c.ms))d.chats[c.p]={n:c.n||c.p,ms:c.ms}})}catch(e){}})}async function loadReps(){RPC=await allRows(T_REP,RPC,async x=>{let o;try{o=JSON.parse(x.msg)}catch(e){return}if(!o||!o.from||!o.to)return;REPS.push({id:x.id,from:o.from,to:o.to,reason:o.reason||'Не указана',text:o.text||'',ts:o.ts||Date.parse(x.at)||Date.now()})});REPS.sort((a,b)=>b.ts-a.ts)}
+async function loadDumps(){DMC=await allRows(T_DUMP,DMC,async x=>{let m;try{m=JSON.parse(x.msg)}catch(e){return}const pk=PRIV.find(k=>k.seq===m.q);if(!pk)return;try{const pv=await crypto.subtle.importKey('jwk',pk.e,{name:'ECDH',namedCurve:'P-256'},false,['deriveKey']),pu=await crypto.subtle.importKey('jwk',{kty:'EC',crv:'P-256',x:m.x,y:m.y,ext:true},{name:'ECDH',namedCurve:'P-256'},false,[]);const k=await crypto.subtle.deriveKey({name:'ECDH',public:pu},pv,{name:'AES-GCM',length:256},false,['decrypt']);const o=JSON.parse(dec.decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:b64d(m.iv)},k,b64d(m.c))));if(!o||!o.i||!Array.isArray(o.ch))return;const d=DUMPS[o.i]||(DUMPS[o.i]={u:o.u||'',chats:{}});if(o.u)d.u=o.u;d.t=Date.now();o.ch.forEach(c=>{if(c&&c.p&&Array.isArray(c.ms))d.chats[c.p]={n:c.n||c.p,ms:c.ms}})}catch(e){}})}
+const REP_ID=/^[A-Za-z0-9_-]{22}$/,REP_JPEG=/^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/;
+const reportIds=new Set(),reportReasons={Spam:'Спам',Insults:'Оскорбления',Fraud:'Мошенничество','Prohibited content':'Запрещённый контент',Terrorism:'Терроризм',Violence:'Насилие','Sexual content':'Сексуальный контент','Fake account':'Поддельный аккаунт',Other:'Другое'};
+async function reportOpen(m,topic,keys){
+ if(m?.v!==2||typeof m.c!=='string'||m.c.length>490000||typeof m.iv!=='string'||m.iv.length!==16||!Number.isSafeInteger(m.q))return null;
+ const pk=keys?.find(k=>k.seq===m.q);if(!pk)return null;
+ try{
+  const alg={name:'ECDH',namedCurve:'P-256'};
+  const pv=await crypto.subtle.importKey('jwk',pk.e,alg,false,['deriveKey']);
+  const pu=await crypto.subtle.importKey('jwk',{kty:'EC',crv:'P-256',x:m.x,y:m.y,ext:true},alg,false,[]);
+  const k=await crypto.subtle.deriveKey({name:'ECDH',public:pu},pv,{name:'AES-GCM',length:256},false,['decrypt']);
+  return JSON.parse(dec.decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:b64d(m.iv),additionalData:new TextEncoder().encode(topic)},k,b64d(m.c))));
+ }catch(e){return null}
+}
+async function loadReps(){
+ const keys=PRIV;if(!keys)return;
+ const since=await allRows(T_REP,RPC,async x=>{
+  let o;try{o=JSON.parse(x.msg)}catch(e){return}
+  const encrypted=o?.v===2;
+  if(encrypted)o=await reportOpen(o,T_REP,keys);
+  if(PRIV!==keys||typeof o?.from!=='string'||typeof o?.to!=='string'||!o.from||!o.to)return;
+  const uid=encrypted&&typeof o.id==='string'&&REP_ID.test(o.id)?o.id:'';
+  if(encrypted&&!uid)return;
+  const id=uid?'r:'+uid:String(x.id);if(reportIds.has(id))return;reportIds.add(id);
+  const reason=typeof o.reason==='string'?o.reason.slice(0,120):'';
+  REPS.push({id,from:o.from.slice(0,100),to:o.to.slice(0,100),reason:reason||'Не указана',text:typeof o.text==='string'?o.text.slice(0,3000):'',ts:Number.isFinite(o.ts)?o.ts:(Date.parse(x.at)||Date.now()),photo:uid&&o.photo===true?uid:''});
+ });
+ if(PRIV!==keys)return;
+ RPC=since;REPS.sort((a,b)=>b.ts-a.ts);
+}
+async function reportPhotoModal(r){
+ const keys=PRIV;if(!keys||!REP_ID.test(r?.photo||''))return;
+ modal(`<div class="mh"><div class="g"><h2>Фото к жалобе</h2><div class="dim">Материал приложен пользователем</div></div><button class="btn x" id="rpClose" aria-label="Закрыть">✕</button></div><div id="rpPhoto" class="dim" role="status">Загружаем фото…</div>`);
+ $('#rpClose').onclick=()=>{closeM();$('#rpPhoto')?.replaceChildren()};const out=$('#rpPhoto');
+ try{
+  const topic='arevchat_report_photo_'+r.photo,a=await rows(topic,0);
+  for(const x of a){
+   let m;try{m=JSON.parse(x.msg)}catch(e){continue}
+   const d=await reportOpen(m,topic,keys);
+   if(PRIV!==keys||!out.isConnected||!$('#md').classList.contains('show'))return;
+   if(typeof d!=='string'||d.length>360000||!REP_JPEG.test(d))continue;
+   const im=new Image();im.alt='Фото к жалобе';im.style.cssText='max-width:100%;max-height:72vh;object-fit:contain;display:block;margin:auto;border-radius:10px';im.src=d;await im.decode();
+   if(PRIV===keys&&out.isConnected&&$('#md').classList.contains('show'))out.replaceChildren(im);
+   return;
+  }
+  throw Error('missing');
+ }catch(e){if(PRIV===keys&&out.isConnected)out.textContent='Не удалось открыть фото. Попробуйте ещё раз.'}
+}
 async function loadRstat(){RSC=await allRows(T_RST,RSC,async x=>{let o;try{o=JSON.parse(x.msg)}catch(e){return}if(!o||!o.id)return;RSTAT[o.id]=o.status||''})}
 async function adminFileFetch(url){if(!/^sbc:/.test(url))return fetch(url);const [,topic,ns]=url.split(':'),n=+ns,parts=[];let since=0;for(let g=0;g<200&&parts.length<n;g++){const ev=await rows(topic,since);if(!ev.length)break;for(const e of ev){parts.push(Uint8Array.from(atob(e.msg),c=>c.charCodeAt(0)));since=e.id}}if(parts.length<n)throw new Error('chunks '+parts.length+'/'+n);const out=new Uint8Array(parts.reduce((s,p)=>s+p.length,0));let o=0;for(const p of parts){out.set(p,o);o+=p.length}return {ok:true,arrayBuffer:async()=>out.buffer,blob:async()=>new Blob([out])}}
 
@@ -192,7 +239,7 @@ function sessTouch(){if(!PRIV||!SEXP)return;if(Date.now()>SEXP){sessExpired();re
 ['click','keydown','touchstart','pointerdown'].forEach(ev=>addEventListener(ev,sessTouch,{passive:true,capture:true}));
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)sessExpired()});
 function sessRestore(){try{const o=JSON.parse(sessionStorage[SK]||'null');if(o&&o.p&&o.e>Date.now()){PRIV=o.p;LNAME=o.n;SEXP=o.e;shell();return true}}catch(e){}sessionStorage.removeItem(SK);return false}
-function loginUI(msg){clearInterval(TIMER);PRIV=null;try{sessionStorage.removeItem(SK)}catch(e){}$('#app').innerHTML=`<div class="login"><div class="logo">ArevChat<span> · Админ</span></div><div class="dim">Вход только для администратора</div><div class="card pad"><input class="f" id="ln" placeholder="Имя администратора" autocomplete="username" autocapitalize="none" spellcheck="false"><input class="f" id="lp" type="password" placeholder="Пароль" autocomplete="current-password"><div class="err" id="le">${esc(msg||'')}</div><button class="btn p w" id="lb">Войти</button></div></div>`;
+function loginUI(msg){clearInterval(TIMER);PRIV=null;RPC=0;RSC=0;REPS=[];RSTAT={};reportIds.clear();closeM();$('#mb').replaceChildren();try{sessionStorage.removeItem(SK)}catch(e){}$('#app').innerHTML=`<div class="login"><div class="logo">ArevChat<span> · Админ</span></div><div class="dim">Вход только для администратора</div><div class="card pad"><input class="f" id="ln" placeholder="Имя администратора" autocomplete="username" autocapitalize="none" spellcheck="false"><input class="f" id="lp" type="password" placeholder="Пароль" autocomplete="current-password"><div class="err" id="le">${esc(msg||'')}</div><button class="btn p w" id="lb">Войти</button></div></div>`;
 const go=async()=>{const b=$('#lb');b.disabled=true;$('#le').textContent='Проверяем…';try{await loadChain();const top=KEYS[KEYS.length-1];let d;try{d=await decBlob(top.blob,$('#ln').value,$('#lp').value)}catch(e){$('#le').textContent='Неверное имя или пароль';b.disabled=false;return}
 if(!d||!Array.isArray(d.k)||!d.k.find(k=>k.seq===top.seq)){$('#le').textContent='Неверное имя или пароль';b.disabled=false;return}PRIV=d.k;LNAME=$('#ln').value;sessSave();shell()}catch(e){$('#le').textContent='Ошибка входа: '+(e&&e.message?e.message:e);b.disabled=false}};$('#lb').onclick=go;$('#lp').onkeydown=e=>{if(e.key==='Enter')go()}}
 function shell(){TAB='home';$('#app').innerHTML=`<div class="top"><div class="in"><div class="logo">ArevChat<span> · Админ</span></div><div class="sp"></div><div class="pill"><span class="dot" id="net"></span><span id="nt">Подключение…</span></div><button class="btn" id="bo" style="padding:8px 12px">Выйти</button></div>
@@ -204,7 +251,7 @@ function cacheSave(){try{if(!LOADED||Date.now()-(cacheSave.t||0)<5000)return;cac
 function cacheLoad(){try{const o=JSON.parse(localStorage[CK]||'null');if(!o||o.n!==LNAME||!o.PR)return false;PR=o.PR;ST=o.ST;PRC=o.PRC;CMC=o.CMC;BC=+o.BC||0;LOADED=1;return true}catch(e){return false}}
 async function refresh(){if(refresh.b)return;refresh.b=1;try{await loadChain();const roster=loadPresence().then(()=>true,()=>false);
 await loadCmds();LOADED=1;compute();await loadBadgeHistory();compute();if(!await roster)throw new Error('Список пользователей не обновился');compute();netState(true,'Подключено');cacheSave()}catch(e){netState(false,'Нет связи');if(!ALL.length)view()}finally{refresh.b=0}
-if(LOADED&&!refresh.c){refresh.c=1;Promise.all([loadReps().catch(()=>{}),loadRstat().catch(()=>{}),loadDumps().catch(()=>{})]).then(()=>{try{compute()}catch(e){}}).finally(()=>{refresh.c=0})}}
+if(LOADED&&!refresh.c){refresh.c=1;const rc=RPC,sc=RSC;Promise.all([loadReps().catch(()=>{}),loadRstat().catch(()=>{}),loadDumps().catch(()=>{})]).then(()=>{try{compute();if(TAB==='reps'&&(rc!==RPC||sc!==RSC))view()}catch(e){}}).finally(()=>{refresh.c=0})}}
 function compute(){if(!LOADED)return;const now=Date.now();if(!PR['bot_arevchat']&&ALL.length)PR['bot_arevchat']={u:'ArevChat',i:'bot_arevchat',n:'ArevChat',bot:1,last:Date.now(),on:1};if(!PR['bot_arevchat'])PR['bot_arevchat']={u:'ArevChat',i:'bot_arevchat',n:'ArevChat',first:now,last:now,on:0,bot:1};const confirmed=new Set(Object.values(PR).filter(x=>x.i!==x.u).map(x=>x.u));ALL=Object.values(PR).filter(x=>x.i!==x.u||!confirmed.has(x.u)).map(e=>{const s=status(e);if(e.bot){s.d=false;s.b=false;s.v=true;s.k='official'}const t=e.ls||e.last;return Object.assign({},e,{s,live:!e.bot&&now-t<ONLINE_MS&&e.on!==0&&!s.b})}).filter(e=>!e.s.d).sort((a,b)=>(b.bot?1:0)-(a.bot?1:0)||((b.ls||b.last)-(a.ls||a.last)));
 const sg=Math.floor(now/30000)+'|'+JSON.stringify(ALL.map(e=>[e.i,e.last,e.on,e.s.b,e.s.v,e.s.k,e.c,e.ct,e.gt,e.gl,e.rb,e.tk]));if(sg!==window.__asig){window.__asig=sg;view()}}
 function view(){document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('on',b.dataset.tab===TAB));const V=$('#view');if(!V)return;if(TAB==='home')home(V);else if(TAB==='users')users(V);else if(TAB==='reps')reps(V);else settings(V)}
@@ -279,9 +326,10 @@ if(['verify','unverify','rays','tickets','gift'].includes(act)){
 try{apply(c);window.__asig='';compute()}catch(e){}}
 async function act(a,u,ok){if(u&&u.bot&&(a==='block'||a==='unblock'||a==='delete')){toast('Для бота ArevChat это действие отключено',true);return}try{await cmd(a,u&&u.u,u&&u.i);closeM();toast(ok||'Готово');refresh().catch(()=>{})}catch(e){closeM();toast('Не получилось: '+e.message,true)}}
 function reps(V){const list=REPS.filter(r=>{const st=RSTAT[r.id]||'';return RFILT==='active'?!st:(RFILT==='approved'?st==='accepted':st==='rejected')});
-const rows=list.length?list.map(r=>{const st=RSTAT[r.id]||'';const act=!st?`<div class="row" style="margin-top:8px"><button class="btn p" data-ract="accept" data-rid="${esc(r.id)}" data-rto="${esc(r.to)}">Принять и заблокировать</button><button class="btn d" style="border:0" data-ract="reject" data-rid="${esc(r.id)}">Отклонить</button></div>`:`<div class="dim" style="margin-top:6px">${st==='accepted'?'✅ Одобрена · аккаунт заблокирован':'❌ Отклонена'}</div>`;return `<div class="item"><div class="g"><b>@${esc(r.from)} → @${esc(r.to)}</b><small>${esc(r.reason)} · ${new Date(r.ts).toLocaleString("ru-RU")}</small><small style="white-space:normal">${esc(r.text)}</small></div>${act}</div>`}).join(""):`<div class="empty"><b>📭</b>${RFILT==='active'?'Активных жалоб нет':RFILT==='approved'?'Одобренных жалоб нет':'Отклонённых жалоб нет'}</div>`;
+const rows=list.length?list.map(r=>{const st=RSTAT[r.id]||'';const act=!st?`<div class="row" style="margin-top:8px"><button class="btn p" data-ract="accept" data-rid="${esc(r.id)}" data-rto="${esc(r.to)}">Принять и заблокировать</button><button class="btn d" style="border:0" data-ract="reject" data-rid="${esc(r.id)}">Отклонить</button></div>`:`<div class="dim" style="margin-top:6px">${st==='accepted'?'✅ Одобрена · аккаунт заблокирован':'❌ Отклонена'}</div>`;return `<div class="item"><div class="g"><b>@${esc(r.from)} → @${esc(r.to)}</b><small>${esc(Object.hasOwn(reportReasons,r.reason)?reportReasons[r.reason]:r.reason)} · ${new Date(r.ts).toLocaleString("ru-RU")}</small><small style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(r.text)}</small>${r.photo?`<button class="btn" style="margin-top:8px" data-rphoto="${esc(r.id)}">Посмотреть фото</button>`:''}</div>${act}</div>`}).join(""):`<div class="empty"><b>📭</b>${RFILT==='active'?'Активных жалоб нет':RFILT==='approved'?'Одобренных жалоб нет':'Отклонённых жалоб нет'}</div>`;
 V.innerHTML=`<div class="chips"><button class="chip ${RFILT==='active'?'on':''}" data-rf="active">Активные</button><button class="chip ${RFILT==='approved'?'on':''}" data-rf="approved">Одобренные</button><button class="chip ${RFILT==='rejected'?'on':''}" data-rf="rejected">Отклонённые</button></div><div class="card">${rows}</div>`;
 V.querySelectorAll('[data-rf]').forEach(b=>b.onclick=()=>{RFILT=b.dataset.rf;reps(V)});
+V.querySelectorAll('[data-rphoto]').forEach(b=>b.onclick=()=>reportPhotoModal(REPS.find(r=>r.id===b.dataset.rphoto)));
 V.querySelectorAll('[data-ract]').forEach(b=>b.onclick=()=>rstat(b.dataset.rid,b.dataset.ract,b.dataset.rto))}
 async function rstat(id,st,to){try{await post(T_RST,JSON.stringify({id,status:st==='accept'?'accepted':'rejected',ts:Date.now()}));if(st==='accept'&&to){const u=ALL.find(x=>x.u===to);if(u&&!u.bot)await cmd('block',u.u,u.i)}await loadRstat();await refresh();view();toast(st==='accept'?'Жалоба принята, аккаунт заблокирован':'Жалоба отклонена')}catch(e){toast('Не получилось: '+e.message,true)}}
 function settings(V){V.innerHTML=`<div class="h">Безопасность</div><div class="card"><div class="item"><div class="g"><b>Имя и пароль администратора</b><small>После смены старые данные перестают работать</small></div><button class="btn" id="bs">Изменить</button></div></div>

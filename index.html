@@ -403,6 +403,7 @@ html body #ml .bubble.arev-file-bubble{box-sizing:border-box;width:fit-content!i
 #ml .arev-file-bubble .mfile:focus-visible{outline:2px solid var(--a);outline-offset:2px}
 </style>
 <script src="js/altcha-3.9.0.js" defer></script>
+<script src="js/report.js" defer></script>
 <style>.arev-captcha-dialog{box-sizing:border-box;width:min(420px,calc(100% - 32px));padding:20px;border:1px solid var(--line);border-radius:18px;background:var(--card);color:var(--text);margin:auto}.arev-captcha-dialog::backdrop{background:rgba(0,0,0,.68)}.arev-captcha-dialog h2{margin:0 0 8px;font-size:19px}.arev-captcha-dialog p{margin:0 0 12px}.arev-captcha-dialog altcha-widget{display:block;margin-bottom:12px;color-scheme:light}</style>
 <style id="arevGiftMotion">
 .agov.det.agSwipeShade{background:none!important;animation:none;isolation:isolate}
@@ -2308,19 +2309,11 @@ function chatMenu(k){if(!k)return;const u=peerOf(k);const bot=u===SYSU;if(bot&&v
 const items=[];
 const sr=row('search','#2f9bff','Search','Search messages in the chat','chatSearch',k);
 const pn=row('pin','#ff9f0a',pinnedC(k)?t('unpin'):t('pin'),pinnedC(k)?X('Remove from the top of the list'):X('Move chat to the top'),'chatPin',k);
-const rp=`<div class="r2" data-act="chatReport" data-v="${u}"><div class="ico" style="background:#ff9f0a">🚩</div><div class="grow"><b>${X('Report')}</b><small>${X('Report this user')}</small></div></div>`;
-if(view==='chat'||bot){items.push(sr);if(!bot&&u!==me&&!users()[u]?.bot)items.push(`<div class="r2" data-act="chatProtection" data-id="${esc(u)}"><div class="ico" style="background:#2f9bff">${ic('lock')}</div><div class="grow"><b>${guardLabel('Ключ защиты чата','Chat protection key')}</b><small>${guardLabel('Дополнительное шифрование','Additional encryption')}</small></div></div>`)}
+const rp=`<div class="r2" data-act="chatReport" data-v="${esc(u)}"><div class="ico" style="background:#ff9f0a">🚩</div><div class="grow"><b>${X('Report')}</b><small>${X('Report this user')}</small></div></div>`;
+if(view==='chat'||bot){items.push(sr);if(!bot&&u!==me&&!users()[u]?.bot)items.push(rp);if(!bot&&u!==me&&!users()[u]?.bot)items.push(`<div class="r2" data-act="chatProtection" data-id="${esc(u)}"><div class="ico" style="background:#2f9bff">${ic('lock')}</div><div class="grow"><b>${guardLabel('Ключ защиты чата','Chat protection key')}</b><small>${guardLabel('Дополнительное шифрование','Additional encryption')}</small></div></div>`)}
 else if(u===me){items.push(pn)}
 else{items.push(pn,row('down','#8e8e93',isArch(k)?AT('Вернуть из архива','Restore from archive'):AT('В архив','To archive'),AT('Скрыть чат из основного списка','Hide chat from the main list'),'chatArch',k),rp,row('lock','#ff3b30',isBlocked(u)?'Unblock':'Block','Messages will not be delivered','chatBlock',u),row('trash','#ff3b30',X('Delete for me'),X('The chat will remain for the other person'),'chatDelMe',k),row('trash','#ff3b30',t('delBothAction'),t('delBothSub'),'chatDelBoth',k))}
 openSheet(`<div class="bar" style="justify-content:space-between"><b>${u===me?t('favT'):esc(nickOf(u))}${u===me?'':vb(u)}</b><button class="ibtn" data-act="close">${ic('close')}</button></div><div class="grp">${items.join('')}</div>`)}
-let CRREASON='',CRUSER='';
-function complaintSheet(u){CRUSER=u;const reasons=['Spam','Insults','Fraud','Prohibited content','Violence','Sexual content','Fake account','Other'];
-const chips=reasons.map(r=>`<div style="display:inline-block;width:calc(50% - 6px);margin:3px 3px;padding:10px;border:none;outline:none;box-shadow:none;border-radius:12px;background:${CRREASON===r?'rgba(255,255,255,.12)':'var(--bg)'};color:var(--text);text-align:center;cursor:pointer;font-weight:${CRREASON===r?'800':'400'}" data-act="crPick" data-v="${esc(r)}">${esc(X(r))}</div>`).join('');
-openSheet(`<div class="bar" style="justify-content:space-between"><b>${X('Report on @')}${esc(u)}</b><button class="ibtn" data-act="close">${ic('close')}</button></div>
-<div class="grp" style="border:none;box-shadow:none"><div class="sub">${X('Reason for the report')}</div><div style="display:flex;flex-wrap:wrap">${chips}</div>
-<div class="sub" style="margin-top:10px">${X('Explanation')}</div><textarea id="crT" class="inp" rows="4" placeholder="${X('Describe what happened')}" style="border:none;outline:none;box-shadow:none;background:var(--bg)"></textarea>
-<button class="btn" data-act="crSend" data-v="${esc(u)}" style="margin-top:12px;box-shadow:none">${X('Send report')}</button></div>`)}
-async function complaintSend(u){const r=CRREASON||'',t=($('#crT')||{}).value||'';if(!r){toast(X('Choose a reason for the report'));return}if(!t.trim()){toast(X('Describe the reason in more detail'));return}try{await sbPost('arevchat_report_v1',JSON.stringify({from:me,to:u,reason:r,text:t.trim(),ts:Date.now()}));closeSheet();toast(X('Report sent'))}catch(e){closeSheet();toast(X('The report is saved locally and will be sent later'))}}
 function blockedSheet(){const l=blkList();openSheet(`<div class="bar" style="justify-content:space-between"><b>Blocked</b><button class="ibtn" data-act="close">${ic('close')}</button></div><div class="grp">${l.length?l.map(u=>`<div class="r2">${av(u,40)}<div class="grow"><b>${esc(nickOf(u))}${vb(u)}</b><small>@${esc(u)}</small></div><button class="pill" data-act="unblock" data-id="${esc(u)}">Unblock</button></div>`).join(''):'<div class="sub" style="text-align:center">Nobody here</div>'}</div>`)}
 (function(){let tm=null,sx=0,sy=0,cur=null,fired=false,lastTouch=0;const clr=()=>{clearTimeout(tm);tm=null;cur=null};
 const isBotChat=c=>{try{return peerOf(c.dataset.chat)===SYSU}catch(e){return false}};
@@ -2812,8 +2805,6 @@ case 'chatDelMe':chatDelMe(v);return true;
 case 'chatDelBoth':chatDelBoth(v);return true;
 case 'chatBotLocked':toast('This action isn’t available for the ArevChat bot');return true;
 case 'chatReport':complaintSheet(v);return true;
-case 'crPick':CRREASON=v;complaintSheet(CRUSER);return true;
-case 'crSend':complaintSend(v);return true;
 case 'unblock':unblockUser(id);return true;
 case 'blockedList':blockedSheet();return true;
 case 'accEnter':accPick(id);return true;
@@ -3514,7 +3505,7 @@ html body .bubble.me:not(.sysm){background:linear-gradient(135deg,rgba(0,229,255
 <script>
 
 (function(){
-const APP_VER=(()=>{try{const v=window.AndroidHost?.appVersion?.();if(typeof v==='string'&&/^\d+\.\d+\.\d+$/.test(v))return v}catch(e){}return '1.0.87'})();
+const APP_VER=(()=>{try{const v=window.AndroidHost?.appVersion?.();if(typeof v==='string'&&/^\d+\.\d+\.\d+$/.test(v))return v}catch(e){}return '1.0.88'})();
 const BIO_MAX=50;
 const VERIF_API='';/* адрес сервера приёма заявок на верификацию */
 const ORG_REG={};/* username:{n:'Название организации',i:'эмодзи или https/data:image'} */
