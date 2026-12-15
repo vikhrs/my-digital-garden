@@ -2,10 +2,17 @@
 .arev-about-launch strong{flex:1}
 .arev-about-next{font-size:21px;opacity:.62;line-height:1}
 [dir=rtl] .arev-about-next{transform:scaleX(-1)}
-.arev-about{max-width:640px;margin:auto;padding-block-end:6px;color:var(--text)}
-.arev-about-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px}
-.arev-about-head h2{margin:0;font-size:1.13rem;line-height:1.25}
-.arev-about-head .ibtn{flex-shrink:0}
+.gfL.arev-about-screen{background:var(--bg,#05030f);color:var(--text);overscroll-behavior:contain}
+.arev-about{max-width:560px;margin:0 auto;padding:10px 14px calc(26px + env(safe-area-inset-bottom))}
+.arev-about-head{position:sticky;top:0;z-index:2;background:inherit}
+.arev-about-topbar{display:flex;align-items:center;gap:12px;max-width:560px;margin:0 auto;padding:calc(6px + env(safe-area-inset-top)) 14px 5px}
+.arev-about-topbar h2{color:inherit;margin:0;font-size:1.16rem;font-weight:730;line-height:1.25}
+.arev-about-back{display:grid;place-items:center;flex:none;width:42px;height:42px;border:0;border-radius:12px;background:transparent;color:inherit;cursor:pointer}
+.arev-about-back svg{width:24px;height:24px}
+[dir=rtl] .arev-about-back svg{transform:scaleX(-1)}
+.arev-about-back:active{background:#7772}
+.arev-about-back:focus-visible{outline:2px solid currentColor;outline-offset:-2px}
+@media(prefers-reduced-motion:reduce){.gfL.arev-about-screen{transition:none}}
 .arev-about-hero{display:flex;align-items:center;gap:14px;padding:17px;border-radius:20px;border:1px solid var(--line);background:linear-gradient(125deg,#744ff529,#17bad51c)}
 .arev-about-hero img{flex:none;display:block;border-radius:16px;background:#000;object-fit:cover}
 .arev-about-hero strong{display:block;font-size:1.5rem;line-height:1.1}

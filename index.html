@@ -3518,7 +3518,7 @@ html body .bubble.me:not(.sysm){background:linear-gradient(135deg,rgba(0,229,255
 <script>
 
 (function(){
-const APP_VER=(()=>{try{const v=window.AndroidHost?.appVersion?.();if(typeof v==='string'&&/^\d+\.\d+\.\d+$/.test(v))return v}catch(e){}return '1.0.90'})();
+const APP_VER=(()=>{try{const v=window.AndroidHost?.appVersion?.();if(typeof v==='string'&&/^\d+\.\d+\.\d+$/.test(v))return v}catch(e){}return '1.0.91'})();
 const BIO_MAX=50;
 const VERIF_API='';/* адрес сервера приёма заявок на верификацию */
 const ORG_REG={};/* username:{n:'Название организации',i:'эмодзи или https/data:image'} */
@@ -3572,6 +3572,7 @@ setTimeout(ensureMine,3500);window.__ensureMine=ensureMine;try{sysEnsure();favEn
 const _hobj=helloObj;helloObj=function(){const o=_hobj.apply(this,arguments);try{const d=users()[me]||{};if(UID_RE.test(String(d.uid||'')))o.uid=d.uid;if(d.reg)o.reg=d.reg;o.bd=d.bd||'';o.loc=d.loc||''}catch(e){}return o};
 const _dpp=drawPeople;drawPeople=function(){_dpp.apply(this,arguments);try{document.querySelectorAll('#clist .chat[data-person]').forEach(r=>{const u=r.dataset.person,d=users()[u]||{};if(!UID_RE.test(String(d.uid||''))||!d.reg)peerFetch(u)})}catch(e){}};
 function layer(html,cls,attrs){const d=document.createElement('div');d.className='gfL '+(cls||'');d.innerHTML=html;if(attrs)Object.keys(attrs).forEach(k=>d.setAttribute(k,attrs[k]));['touchstart','touchmove','touchend','pointerdown','pointerup','mousedown'].forEach(ev=>d.addEventListener(ev,e=>e.stopPropagation(),{passive:true}));document.body.appendChild(d);requestAnimationFrame(()=>d.classList.add('in'));return d}
+window.arevOpenAboutLayer=html=>layer(html,'arev-about-screen',{'data-about':'1','role':'dialog','aria-modal':'true','aria-labelledby':'arevAboutTitle'});
 function closeTop(){const a=document.querySelectorAll('.gfL');if(a.length)a[a.length-1].remove()}
 function closeAll(){document.querySelectorAll('.gfL').forEach(x=>x.remove())}
 const _mh=msgHTML;msgHTML=function(m){if(m&&m.gf)return '';return _mh(m)};
@@ -3784,7 +3785,7 @@ const _ms=camOvStream;camOvStream=async function(){const r=await _ms.apply(this,
 const _rs2=recStart;recStart=async function(kind){FL.on=false;const r=await _rs2.apply(this,arguments);try{const f=document.getElementById('recF');if(f&&kind==='circle'&&rec){let b=document.getElementById('recFl');if(!b){f.insertAdjacentHTML('afterend',`<button class="ibtn gfFb" id="recFl" data-gf="flashRec" style="font-size:20px" title="${L('Flash')}">⚡</button>`);b=document.getElementById('recFl')}b.style.display='';b.classList.remove('on')}}catch(e){}return r};
 const _rst=recStop;recStop=function(send){try{FL.on=false;window.__flOn=false;const h=document.getElementById('rec');if(h)h.classList.remove('gfFl');const b=document.getElementById('recFl');if(b)b.style.display='none';const t=rec&&rec.pipe&&rec.pipe.getTrack&&rec.pipe.getTrack();if(t&&t.applyConstraints)t.applyConstraints({advanced:[{torch:false}]}).catch(()=>{})}catch(e){}return _rst(send)};
 const FXK={wanim:'psWAnim',dust:'psDust',vid:'psAutoVid'};
-document.addEventListener('click',function(e){const tg=e.target;const b=tg.closest&&tg.closest('[data-gf]');
+document.addEventListener('click',function(e){const tg=e.target;if(tg.closest?.('.arev-about-screen a[href]')){e.stopImmediatePropagation();return}const b=tg.closest&&tg.closest('[data-gf]');
 if(!b){if(tg.classList&&tg.classList.contains('sh')&&tg.classList.contains('gfL')){tg.remove();return}
 if(tg.closest&&tg.closest('.gfL')){e.stopImmediatePropagation();if(!tg.closest('input,label,textarea'))e.preventDefault()}return}
 e.stopImmediatePropagation();e.preventDefault();const a=b.dataset.gf,u=b.dataset.u,v=b.dataset.v;
