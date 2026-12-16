@@ -10,14 +10,9 @@ const codeSheetCurrent=(owner,key)=>!codeNewBusy&&me===owner&&(()=>{
 function codeSheetPrepare(owner,a,key){
  if(codeSheetFlight?.key===key)return codeSheetFlight.run;
  const run=(async()=>{
-  const status=await window.arevAccount.state(owner,a,{fresh:true});
+  const ok=await codePush(true,()=>window.arevHistoryTransfer.pack(owner,a.lc));
   if(!codeSheetCurrent(owner,key))return 'changed';
-  if(status!=='ok')return status;
-  const history=await window.arevHistoryTransfer.pack(owner,a.lc);
-  if(!codeSheetCurrent(owner,key))return 'changed';
-  const ok=await codePush(true,history);
-  if(!codeSheetCurrent(owner,key))return 'changed';
-  if(!ok)return 'unavailable';
+  if(ok!==true)return typeof ok==='string'?ok:'unavailable';
   codeSheetReady={key,until:Date.now()+10000};
   return 'ready';
  })();
@@ -37,24 +32,31 @@ async function codeFetch(c,row){return row?codeDec(c,row.msg):null}
 async function codeLast(c,topic){const [ev]=await sbGet(topic||await codeTopic(c),0,true,1,6500);return ev?codeDec(c,ev.message):null}
 async function codeWrite(c,record,topic){const iv=crypto.getRandomValues(new Uint8Array(12)),ct=await crypto.subtle.encrypt({name:'AES-GCM',iv},await codeKey(c),new TextEncoder().encode(JSON.stringify(record)));
  await hedgedPost(JSON.stringify({action:'post',rows:[{topic:topic||await codeTopic(c),msg:b64u(iv)+'.'+b64u(ct)}]}),9500,[0])}
-async function codePush(strict,history){
- const owner=me,a=users()[owner],c=a?.lc;if(codeNewBusy||!owner||!c||!codeLeft(a))return false;
+async function codePush(strict,prepareHistory){
+ // A code already shown to the user names an immutable history snapshot.
+ // Do not create codes in background or rewrite a published record.
+ const owner=me,a=users()[owner],c=a?.lc;
+ if(typeof prepareHistory!=='function'||codeNewBusy||!owner||!c||!codeLeft(a))return false;
  let run=codeFlights.get(c);
- if(run&&history){await run.catch(()=>{});return codePush(strict,history)}
  if(!run){
   run=(async()=>{
-   const state=await window.arevAccount.state(owner,a,{fresh:true});if(state!=='ok')throw Error(window.arevAccount.word(state));
+   const account=await window.arevAccount.state(owner,a,{fresh:true});
+   if(account!=='ok')return account;
    const topic=await codeTopic(c),last=await codeLast(c,topic);
-   const still=()=>!codeNewBusy&&me===owner&&users()[owner]?.lc===c&&codeLeft(users()[owner])>0;
-   if(last?.rev)return false;
+   const still=()=>codeSheetCurrent(owner,codeSheetKey(owner,a));
+   if(!still()||last?.rev)return false;
+   if(last&&(last.u!==owner||last.t!==a.lcT||last.r!==a.ruid))return false;
+   if(last?.history||last?.historyReady===1)return true;
+   const history=await prepareHistory();
    if(!still())return false;
-   const rec={u:owner,n:a.nick||owner,f:a.fam||'',b:String(a.bio||'').slice(0,200),t:a.lcT,r:a.ruid||'',rt:a.rt||0,pid:a.publicId||'',pn:a.publicName||owner,gs:arevGenerationSince(owner)||undefined};
-   if(last&&(last.u!==owner||last.t!==a.lcT))return false;
-   if(history||last?.history)rec.history=history||last.history;
-   if(last?.u&&!['u','n','f','b','t','r','rt','pid','pn'].some(k=>last[k]!==rec[k])&&last.history?.topic===rec.history?.topic)return true;
+   const current=users()[owner];
+   const rec={u:owner,n:current.nick||owner,f:current.fam||'',b:String(current.bio||'').slice(0,200),t:a.lcT,r:a.ruid||'',rt:current.rt||0,pid:current.publicId||'',pn:current.publicName||owner,gs:arevGenerationSince(owner)||undefined,historyReady:1,history:history||null};
+   const beforeWrite=await codeLast(c,topic);
+   if(!still()||beforeWrite?.rev||beforeWrite?.history||beforeWrite?.historyReady===1)return false;
+   if(beforeWrite&&(beforeWrite.u!==owner||beforeWrite.r!==a.ruid||beforeWrite.t!==a.lcT))return false;
    await codeWrite(c,rec,topic);
    const confirmed=await codeLast(c,topic);
-   return still()&&confirmed?.u===owner&&confirmed.t===a.lcT&&!confirmed.rev&&confirmed.history?.topic===rec.history?.topic;
+   return still()&&confirmed?.u===owner&&confirmed.r===a.ruid&&confirmed.t===a.lcT&&!confirmed.rev&&confirmed.historyReady===1&&confirmed.history?.topic===rec.history?.topic&&confirmed.history?.key===rec.history?.key;
   })();
   codeFlights.set(c,run);void run.finally(()=>{if(codeFlights.get(c)===run)codeFlights.delete(c)}).catch(()=>{});
  }
@@ -63,8 +65,6 @@ async function codePush(strict,history){
 function codeEnsure(){
  const db=users(),a=db[me];if(!a||a.peer||a.bot||a.hash==='peer:')return;
  if(!codeLeft(a)){a.lc=genCode();a.lcT=Date.now();saveUsers(db)}
- void codePush();
- if(!window.__codeT)window.__codeT=setInterval(()=>{void codePush()},600000);
  if(!window.__codeW)window.__codeW=setInterval(()=>{void codeWatch()},5000);
 }
 function codeRow(){const a=users()[me]||{};return `<div class="r2" data-act="codeSheet"><div class="ico" style="background:#34c759;font-size:20px;line-height:1">🔒</div><div class="grow"><b>${X('Sign-in code')}</b><small>${a.lc&&codeLeft(a)?X('Valid for another')+' '+codeMin(codeLeft(a))+' '+X('min'):X('Tap to create')}</small></div></div>${row('chat','#6978d7',esc(codeWord('Перенести переписки','Import chats')),esc(codeWord('По коду с другого устройства','Use a code from your other device')),'historyImport')}`}
@@ -76,7 +76,7 @@ async function codeSheet(){
  const c=a.lc,key=codeSheetKey(owner,a);
  const limit=new Date(a.lcT+CODE_TTL).toLocaleTimeString(lang==='ru'?'ru-RU':undefined,{hour:'2-digit',minute:'2-digit'});
  const ready=codeSheetReady?.key===key&&codeSheetReady.until>Date.now();
- openSheet(`<div class="bar" style="justify-content:space-between"><b>${X('Sign-in code')}</b><button class="ibtn" data-act="close">${ic('close')}</button></div><div id="codeBox"><div class="sub">${esc(codeWord('Введи этот одноразовый код на другом устройстве. Никому его не сообщай.','Enter this one-time code on your other device. Don’t share it with anyone.'))}</div><div id="codeBig" hidden style="font-size:26px;font-weight:800;letter-spacing:3px;text-align:center;margin:14px 0;user-select:all"></div><div id="codeState" role="status" class="sub" style="margin:12px 0"></div><button id="codeCopyBtn" type="button" class="btn" data-act="codeCopy" style="display:none" hidden disabled>${X('Copy')}</button><button type="button" class="btn ghost" data-act="codeNew">${esc(codeWord('Выпустить новый код','Generate a new code'))}</button></div>`);
+ openSheet(`<div class="bar" style="justify-content:space-between"><b>${X('Sign-in code')}</b><button class="ibtn" data-act="close">${ic('close')}</button></div><div id="codeBox"><div class="sub">${esc(codeWord('Введи этот код на другом устройстве: вход и перенос сохранённых чатов пройдут вместе. Никому не сообщай код.','Use this code on your other device to sign in and bring your saved chats in one step. Don’t share the code.'))}</div><div id="codeBig" hidden style="font-size:26px;font-weight:800;letter-spacing:3px;text-align:center;margin:14px 0;user-select:all"></div><div id="codeState" role="status" class="sub" style="margin:12px 0"></div><button id="codeCopyBtn" type="button" class="btn" data-act="codeCopy" style="display:none" hidden disabled>${X('Copy')}</button><button type="button" class="btn ghost" data-act="codeNew">${esc(codeWord('Выпустить новый код','Generate a new code'))}</button></div>`);
  const box=$('#codeBox'),state=$('#codeState'),big=$('#codeBig'),copy=$('#codeCopyBtn');
  const current=()=>box.isConnected&&codeSheetCurrent(owner,key);
  const show=()=>{
@@ -87,7 +87,7 @@ async function codeSheet(){
   if(codeSheetReady?.key===key)codeSheetReady=null;
   box.__ready=null;big.textContent='';big.hidden=true;copy.hidden=true;copy.style.display='none';copy.disabled=true;state.textContent=message;
  };
- if(ready)show();else state.textContent=codeWord('Готовим код входа…','Getting your sign-in code ready…');
+ if(ready)show();else state.textContent=codeWord('Готовим код и переписки…','Preparing your sign-in code and chats…');
  try{
   const status=await codeSheetPrepare(owner,a,key);
   if(!current()||status==='changed')return;
@@ -139,7 +139,8 @@ async function login(cArg){
   if(c.length!==12){E.textContent=w('Введи 12 символов кода входа.','Enter the 12-character sign-in code.');return}
   E.textContent='';const proof=await arevCaptchaSolve('login');if(!proof)return;
   E.textContent=w('Проверяем код…','Checking code…');
-  const checked=await arevCaptchaPost('login',proof,{topic:await codeTopic(c)});
+  const topic=await codeTopic(c);
+  const checked=await arevCaptchaPost('login',proof,{topic});
   let rec;
   try{rec=await codeFetch(c,checked.row)}catch(e){E.textContent=w('Не удалось прочитать запись кода. Выпусти новый код на старом устройстве.','Could not read the code record. Generate a new code on the old device.');return}
   if(!rec){
@@ -162,10 +163,22 @@ async function login(cArg){
   const claim={ruid:rec.r,rt:Number(rec.rt)||0,publicId:rec.pid||(known?.ruid===rec.r?known.publicId:'')||'',publicName:rec.pn||(known?.ruid===rec.r?known.publicName:rec.u)};
   const check=await window.arevAccount.state(rec.u,claim,{fresh:true});
   if(check!=='ok'){E.textContent=window.arevAccount.word(check);return}
+  if(!rec.history&&rec.historyReady!==1){
+   E.textContent=w('В этом коде нет копии переписок. На устройстве, где чаты видны, открой «Код входа» и возьми свежий код.','This code was not prepared with chat history. Open Sign-in code on the device that has your chats and use a fresh code.');return
+  }
   let history;
   if(rec.history){
    E.textContent=w('Загружаем переписки…','Loading your chats…');
+   try{if(window.__memStorage)throw Error('Storage unavailable');await devKey()}
+   catch(_){E.textContent=w('Хранилище недоступно. Код не использован.','Local storage is unavailable. The code has not been used.');return}
    try{history=await window.arevHistoryTransfer.fetch(rec.u,rec.r,rec.history)}catch(e){E.textContent=w('Не удалось загрузить переписки. Проверь интернет и попробуй войти ещё раз: код ещё не использован.','Could not load your chats. Check your connection and try again: the code has not been used.');return}
+  }
+  const latest=await codeLast(c,topic);
+  if(!latest||latest.rev||latest.u!==rec.u||latest.r!==rec.r||latest.t!==rec.t||latest.t+CODE_TTL<=Date.now()){
+   E.textContent=exp;return
+  }
+  if(latest.historyReady!==rec.historyReady||latest.history?.topic!==rec.history?.topic||latest.history?.key!==rec.history?.key){
+   E.textContent=w('Копия переписок обновилась. Введи тот же код ещё раз.','The chat copy changed. Enter the same code again.');return
   }
   try{await codeConsume(c,rec.u)}catch(e){E.textContent=w('Не удалось подтвердить вход. Проверь интернет и попробуй снова.','Could not redeem the code. Check your connection and try again.');return}
   const db=users(),old=db[rec.u]||{};

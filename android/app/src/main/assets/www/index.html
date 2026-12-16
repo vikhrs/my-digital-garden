@@ -2912,7 +2912,7 @@ openSheet(`<div class="bar" style="justify-content:space-between"><b>${t('schedL
 /* link transfer */
 const APP_URL=''; /* put your domain here, for example 'https://arevchat.example/' - otherwise the address the app was opened from is used */
 function appBase(){const u=String(APP_URL||'').trim();if(u)return u.replace(/#.*$/,'').replace(/\/?$/,'/');return location.origin+location.pathname.replace(/index\.html$/i,'')}
-async function buildLink(){let a=users()[me]||{};if(!a.lc||codeLeft(a)<=0){const db=users();if(!db[me])throw new Error('nocode');db[me].lc=genCode();db[me].lcT=Date.now();saveUsers(db);a=db[me]}if(!await codePush(true))throw Error(codeWord('Код ещё недоступен. Открой «Код входа» и выпусти новый.','Code unavailable. Open Sign-in code and generate a new one.'));return appBase()+'#c='+a.lc}
+async function buildLink(){let a=users()[me]||{};if(!a.lc||codeLeft(a)<=0){const db=users();if(!db[me])throw new Error('nocode');db[me].lc=genCode();db[me].lcT=Date.now();saveUsers(db);a=db[me]}if(await codeSheetPrepare(me,a,codeSheetKey(me,a))!=='ready')throw Error(codeWord('Код ещё недоступен. Открой «Код входа» и выпусти новый.','Code unavailable. Open Sign-in code and generate a new one.'));return appBase()+'#c='+a.lc}
 
 async function qrImport(code){
 const id=String(code).trim();if(!id)throw new Error('noid');
