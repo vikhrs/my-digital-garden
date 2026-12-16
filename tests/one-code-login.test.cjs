@@ -14,7 +14,7 @@ function fixture(){
    crypto,TextEncoder,TextDecoder,Blob,CompressionStream,DecompressionStream,
    window:{arevAccount:{state:async()=> 'ok',word:x=>x}},document:{addEventListener(){}},SYSU:'system',
    me:account[owner]?owner:null,arevAuthBusy:false,ADS:{},localStorage:{},devKey:async()=>({}),
-   arevCaptchaWord:(_a,b)=>b,arevCaptchaSolve:async()=> 'fixture-proof',
+   arevCaptchaWord:(_a,b)=>b,X:x=>x,arevCaptchaSolve:async()=> 'fixture-proof',
    arevCaptchaPost:async(action,proof,{topic})=>{
     assert.equal(action,'login');assert.equal(proof,'fixture-proof');return {row:entries.findLast(e=>e.topic===topic)};
    },
@@ -45,6 +45,9 @@ function fixture(){
 }
 (async()=>{
  const f=fixture(),a=f.device({alice:fresh()},{[room]:[{id:'m1',from:other,text:'first',t:1},{id:'m2',from:owner,text:'second',ok:true,t:2}]});
+ const row=a.run('codeRow()');
+ assert.deepEqual(Array.from(row.matchAll(/data-act="([^"]+)"/g),m=>m[1]),['codeSheet']);
+ assert.doesNotMatch(codeSource,/historyImport|Перенести переписки/);
  assert.equal(await a.run('codePush(false)'),false);assert.equal(f.entries.length,0);
  assert.equal(await a.run('codeSheetPrepare(me,users()[me],codeSheetKey(me,users()[me]))'),'ready');
  assert.ok(f.entries.some(x=>x.topic.startsWith('hist_')));
