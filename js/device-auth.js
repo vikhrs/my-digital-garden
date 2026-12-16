@@ -2,6 +2,29 @@
 const CODE_AL='ABCDEFGHJKLMNPQRSTUVWXYZ23456789',CODE_TTL=20*60*1000;
 const codeFlights=new Map();
 let codeNewBusy=false;
+let codeSheetFlight=null,codeSheetReady=null;
+const codeSheetKey=(owner,a)=>JSON.stringify([owner,a.ruid||'',a.lc,a.lcT]);
+const codeSheetCurrent=(owner,key)=>!codeNewBusy&&me===owner&&(()=>{
+ const a=users()[owner];return codeLeft(a)>0&&codeSheetKey(owner,a)===key;
+})();
+function codeSheetPrepare(owner,a,key){
+ if(codeSheetFlight?.key===key)return codeSheetFlight.run;
+ const run=(async()=>{
+  const status=await window.arevAccount.state(owner,a,{fresh:true});
+  if(!codeSheetCurrent(owner,key))return 'changed';
+  if(status!=='ok')return status;
+  const history=await window.arevHistoryTransfer.pack(owner,a.lc);
+  if(!codeSheetCurrent(owner,key))return 'changed';
+  const ok=await codePush(true,history);
+  if(!codeSheetCurrent(owner,key))return 'changed';
+  if(!ok)return 'unavailable';
+  codeSheetReady={key,until:Date.now()+10000};
+  return 'ready';
+ })();
+ codeSheetFlight={key,run};
+ void run.finally(()=>{if(codeSheetFlight?.run===run)codeSheetFlight=null}).catch(()=>{});
+ return run;
+}
 function genCode(){return Array.from(crypto.getRandomValues(new Uint8Array(12)),x=>CODE_AL[x%32]).join('')}
 function normCode(c){return String(c||'').normalize('NFKC').toUpperCase().replace(/[^A-Z0-9]/g,'')}
 function fmtCode(c){return (String(c).match(/.{1,4}/g)||[]).join('-')}
@@ -50,20 +73,28 @@ async function codeSheet(){
  const owner=me,db=users(),a=db[owner];if(!a)return;
  if(codeNewBusy)return;
  if(!codeLeft(a)){a.lc=genCode();a.lcT=Date.now();saveUsers(db)}
- const c=a.lc,limit=new Date(a.lcT+CODE_TTL).toLocaleTimeString(lang==='ru'?'ru-RU':undefined,{hour:'2-digit',minute:'2-digit'});
- openSheet(`<div class="bar" style="justify-content:space-between"><b>${X('Sign-in code')}</b><button class="ibtn" data-act="close">${ic('close')}</button></div><div id="codeBox"><div class="sub">${esc(codeWord('Код одноразовый. Не показывай его другим.','This is a one-time code. Don’t share it with anyone.'))}</div><div id="codeState" role="status" class="sub" style="margin:12px 0"></div><div id="codeBig" hidden style="font-size:26px;font-weight:800;letter-spacing:3px;text-align:center;margin:14px 0;user-select:all"></div><button id="codeCopyBtn" type="button" class="btn" data-act="codeCopy" disabled>${X('Copy')}</button><button type="button" class="btn ghost" data-act="codeNew">${esc(codeWord('Выпустить новый код','Generate a new code'))}</button></div>`);
+ const c=a.lc,key=codeSheetKey(owner,a);
+ const limit=new Date(a.lcT+CODE_TTL).toLocaleTimeString(lang==='ru'?'ru-RU':undefined,{hour:'2-digit',minute:'2-digit'});
+ const ready=codeSheetReady?.key===key&&codeSheetReady.until>Date.now();
+ openSheet(`<div class="bar" style="justify-content:space-between"><b>${X('Sign-in code')}</b><button class="ibtn" data-act="close">${ic('close')}</button></div><div id="codeBox"><div class="sub">${esc(codeWord('Введи этот одноразовый код на другом устройстве. Никому его не сообщай.','Enter this one-time code on your other device. Don’t share it with anyone.'))}</div><div id="codeBig" hidden style="font-size:26px;font-weight:800;letter-spacing:3px;text-align:center;margin:14px 0;user-select:all"></div><div id="codeState" role="status" class="sub" style="margin:12px 0"></div><button id="codeCopyBtn" type="button" class="btn" data-act="codeCopy" style="display:none" hidden disabled>${X('Copy')}</button><button type="button" class="btn ghost" data-act="codeNew">${esc(codeWord('Выпустить новый код','Generate a new code'))}</button></div>`);
  const box=$('#codeBox'),state=$('#codeState'),big=$('#codeBig'),copy=$('#codeCopyBtn');
- const current=()=>box.isConnected&&me===owner&&users()[owner]?.lc===c;
- state.textContent=codeWord('Проверяем, что код доступен на сервере…','Checking that the code is available…');
+ const current=()=>box.isConnected&&codeSheetCurrent(owner,key);
+ const show=()=>{
+  big.textContent=fmtCode(c);big.hidden=false;box.__ready=c;copy.hidden=false;copy.style.display='';copy.disabled=false;
+  state.textContent=codeWord('Действует до ','Valid until ')+limit;
+ };
+ const fail=(message)=>{
+  if(codeSheetReady?.key===key)codeSheetReady=null;
+  box.__ready=null;big.textContent='';big.hidden=true;copy.hidden=true;copy.style.display='none';copy.disabled=true;state.textContent=message;
+ };
+ if(ready)show();else state.textContent=codeWord('Готовим код входа…','Getting your sign-in code ready…');
  try{
-  const status=await window.arevAccount.state(owner,a,{fresh:true});if(!current())return;
-  if(status!=='ok'){state.textContent=window.arevAccount.word(status);return}
-  const history=await window.arevHistoryTransfer.pack(owner,c);if(!current())return;
-  const ok=await codePush(true,history);if(!current())return;
-  if(!ok){state.textContent=codeWord('Этот код больше не доступен. Выпусти новый.','This code is no longer available. Generate a new one.');return}
-  big.textContent=fmtCode(c);big.hidden=false;box.__ready=c;copy.disabled=false;
-  state.textContent=codeWord('Код готов. Действует до ','Code is ready. Valid until ')+limit;
- }catch(e){if(current())state.textContent=codeWord('Не удалось опубликовать код. Проверь интернет и открой этот экран ещё раз.','Could not publish the code. Check your connection and reopen this screen.')}
+  const status=await codeSheetPrepare(owner,a,key);
+  if(!current()||status==='changed')return;
+  if(status==='ready')show();
+  else if(status==='unavailable')fail(codeWord('Этот код уже недоступен. Выпусти новый.','This code is no longer available. Generate a new one.'));
+  else fail(window.arevAccount.word(status));
+ }catch(e){if(current())fail(codeWord('Не удалось подготовить код. Проверь интернет и открой «Код входа» ещё раз.','Could not prepare the code. Check your connection and reopen Sign-in code.'))}
 }
 async function codeConsume(c,u){await codeWrite(c,{u,rev:1,used:1,t:Date.now()})}
 async function codeRotate(msg){
@@ -86,7 +117,7 @@ async function codeWatch(){
 async function codeRevoke(c){if(c){await codeFlights.get(c)?.catch(()=>{});await codeWrite(c,{u:me,rev:1,t:Date.now()})}}
 async function codeReissue(){
  const owner=me,a=users()[owner],box=$('#codeBox');if(!a||codeNewBusy)return;
- codeNewBusy=true;if(box){box.__ready=null;$('#codeBig').hidden=true;$('#codeCopyBtn').disabled=true;$('#codeState').textContent=codeWord('Меняем код…','Replacing code…')}
+ codeNewBusy=true;codeSheetReady=null;if(box){box.__ready=null;$('#codeBig').hidden=true;$('#codeBig').textContent='';$('#codeCopyBtn').hidden=true;$('#codeCopyBtn').style.display='none';$('#codeCopyBtn').disabled=true;$('#codeState').textContent=codeWord('Меняем код…','Replacing code…')}
  try{
   await codeRevoke(a.lc);if(me!==owner||users()[owner]?.lc!==a.lc)return;
   const db=users();db[owner].lc=genCode();db[owner].lcT=Date.now();saveUsers(db);
