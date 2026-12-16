@@ -31,15 +31,15 @@ if(location.origin===ORIGIN && [PATH,PATH+"index.html"].includes(location.pathna
   }
   function render(){
     if(!capable||view!=="settings"||!current())return;
-    const screen=document.querySelector("#screen"),area=screen?.querySelector("#arevFeatures");
-    if(!area||area.querySelector("[data-web-calls]"))return;
+    const screen=document.querySelector("#screen"),chatSettings=screen?.querySelector('[data-gf="csopen"]');
+    if(!chatSettings||screen.querySelector("[data-web-calls]"))return;
     const enabled=saved()?.user===current()&&Notification.permission==="granted";
-    area.insertAdjacentHTML("beforeend",row("phone","#6978d7",
+    chatSettings.insertAdjacentHTML("afterend",row("phone","#6978d7",
       words("Уведомления о звонках в браузере","Browser call notifications"),
       enabled?words("Включены. Нажми, чтобы отключить","On. Tap to turn off")
         :words("Входящие и пропущенные звонки","Incoming and missed calls"),
       "webCallNotifications"));
-    area.querySelector("[data-act=webCallNotifications]")?.setAttribute("data-web-calls","");
+    chatSettings.nextElementSibling?.setAttribute("data-web-calls","");
   }
   const original=renderSettings;
   renderSettings=function(){const v=original.apply(this,arguments);render();return v};
