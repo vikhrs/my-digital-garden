@@ -1,0 +1,321 @@
+--- a/app/src/main/java/com/arevchat/app/MainActivity.kt
++++ b/app/src/main/java/com/arevchat/app/MainActivity.kt
+@@ -39,7 +39,12 @@
+         super.onCreate(savedInstanceState)
+         sound = CallSound(this,getSystemService(AudioManager::class.java))
+         PushState.channel(this)
+-        PushState.onIncoming = { runOnUiThread { if (trusted) web.evaluateJavascript("window.__arevResumeCalls?.()",null) } }
++        PushState.onIncoming = { runOnUiThread {
++            if (trusted) {
++                deliverPushDecisions()
++                web.evaluateJavascript("window.__arevResumeCalls?.()",null)
++            }
++        } }
+         PushState.onMessage = { runOnUiThread { enrichWhileAlive() } }
+         PushState.onDeclined = { id -> runOnUiThread { if (trusted) web.evaluateJavascript("window.__arevRemoteDecline?.(${JSONObject.quote(id)})",null) } }
+         setTaskDescription(ActivityManager.TaskDescription("ArevChat",PushState.icon(this), android.graphics.Color.BLACK))
+@@ -350,9 +355,10 @@
+         if (PushState.handoff(this)) sound.setRoute("off")
+         val p = PushState.prefs(this)
+         val topic = p.getString("topic", null)
+-        // Keep the existing fallback until a matching push has reached this installation.
+-        if (::web.isInitialized && topic != null && p.getString("push_seen", null) == topic &&
+-            PushState.canPost(this) && !sound.isActive) {
++        // An ordinary message push proves nothing about incoming calls.
++        // Keep the existing relay fallback until a call alert has reached this account.
++        if (::web.isInitialized && topic != null && p.getString("push_call_seen", null) == topic &&
++            PushState.canPostCall(this) && !sound.isActive) {
+             web.onPause()
+             web.pauseTimers()
+             pausedForPush = true
+@@ -393,7 +399,7 @@
+         val preferences = PushState.prefs(this)
+         val old = preferences.getString("topic", null)
+         if (old != topic) {
+-            preferences.edit().putString("topic", topic).remove("registration").apply()
++            preferences.edit().putString("topic", topic).remove("registration").remove("push_call_seen").apply()
+             lastPushTokenAt = 0
+         }
+         deliverPushDecisions()
+@@ -422,7 +428,7 @@
+         if (!trusted) return@runOnUiThread
+         val prefs = PushState.prefs(this)
+         prefs.all.keys.filter { it.startsWith("call:") }.forEach { PushState.finish(this, it.removePrefix("call:")) }
+-        prefs.edit().remove("topic").remove("registration").remove("push_seen").apply()
++        prefs.edit().remove("topic").remove("registration").remove("push_seen").remove("push_call_seen").apply()
+         lastPushTokenAt = 0L
+         FirebaseMessaging.getInstance().deleteToken()
+     }
+@@ -437,7 +443,11 @@
+         val topic=PushState.prefs(this).getString("topic",null)
+         if(kind=="missed")PushState.missed(this,mapOf("to" to topic.orEmpty(),"from" to from.take(64),
+             "nick" to nick.take(80),"video" to if(video)"1" else "0"),cid)
+-        else if(kind=="declined")PushState.declinedNotice(this,cid,from.take(64),nick.take(80),topic)
++        else if(kind=="declined") {
++            val ticket=PushState.rememberLocalDecline(this,cid)
++            if(ticket.isNotBlank())Thread { PushState.sendDecline(ticket) }.start()
++            PushState.declinedNotice(this,cid,from.take(64),nick.take(80),topic)
++        }
+     }
+     internal fun isForeground() = trusted && PushState.inForeground(this)
+     internal fun pushRegistered(): Boolean {
+@@ -451,6 +461,8 @@
+         val status = PushState.terminal(this,cid) ?: return false
+         return status !in setOf("answer","decline") || PushState.current(this,cid) == null
+     }
++    internal fun remotelyDeclined(cid: String): Boolean =
++        trusted && PushState.terminal(this,cid) == "remote-decline"
+     internal fun presented(cid: String) = runOnUiThread { if(trusted) PushState.presented(this,cid) }
+     internal fun captureError(video: Boolean): String {
+         if (!trusted) return ""
+@@ -601,6 +613,7 @@
+     @JavascriptInterface fun notificationChat(): String = activity.readNotificationChat()
+     @JavascriptInterface fun consumeNotificationChat(id: String) { activity.consumeNotificationChat(id) }
+     @JavascriptInterface fun isFinished(cid: String): Boolean = activity.pushFinished(cid)
++    @JavascriptInterface fun remotelyDeclined(cid: String): Boolean = activity.remotelyDeclined(cid)
+     @JavascriptInterface fun presented(cid: String) { activity.presented(cid) }
+ }
+ class HostBridge(private val activity: MainActivity) {
+--- a/app/src/main/java/com/arevchat/app/ArevMessaging.kt
++++ b/app/src/main/java/com/arevchat/app/ArevMessaging.kt
+@@ -92,7 +92,7 @@
+             ?.takeIf { it.optLong("expires") > System.currentTimeMillis() &&
+                 it.optString("to") == prefs(c).getString("topic", null) }
+     }
+-    fun store(c: Context, data: Map<String, String>, id: String, expires: Long) {
++    fun store(c: Context, data: Map<String, String>, id: String, expires: Long, nativePush: Boolean) {
+         val p = prefs(c)
+         val edit = p.edit()
+         p.all.keys.filter { it.startsWith("call:") && current(c, it.removePrefix("call:")) == null }
+@@ -100,18 +100,19 @@
+         edit.putString("call:$id", JSONObject().put("cid", id)
+             .put("to", data["to"]).put("expires", expires).put("action", "")
+             .put("nick", name(data["nick"],data["from"])).put("from",data["from"].orEmpty()).put("video", data["video"] == "1" || data["video"] == "true")
+-            .put("reply",data["reply"].orEmpty().take(1200))
++            .put("reply",data["reply"].orEmpty().take(1200)).put("nativePush",nativePush)
+             .toString()).apply()
+     }
+-    @Synchronized fun showDispatchedCall(c: Context, data: Map<String, String>, id: String, expires: Long): Boolean {
+-        if (!canPost(c) || terminal(c,id) != null) return false
++    @Synchronized fun showDispatchedCall(c: Context, data: Map<String, String>, id: String, expires: Long, nativePush: Boolean = false): Boolean {
++        if (terminal(c,id) != null) return false
+         val existing = current(c,id)
+         if (existing != null) {
+             val reply = data["reply"].orEmpty()
+             val patchReply=reply.isNotEmpty() && existing.optString("reply").isEmpty()
+             val sender=data["from"].orEmpty()
+             val patchSender=sender.isNotEmpty() && existing.optString("from").isEmpty()
+-            if(patchReply || patchSender) {
++            if(patchReply || patchSender || (nativePush && !existing.optBoolean("nativePush"))) {
++                if(nativePush)existing.put("nativePush",true)
+                 if(patchReply)existing.put("reply",reply.take(1200))
+                 if(patchSender)existing.put("from",sender.take(64))
+                 prefs(c).edit().putString("call:$id",existing.toString()).apply()
+@@ -120,16 +121,20 @@
+             return true
+         }
+         if (expires <= System.currentTimeMillis()) return false
+-        store(c, data, id, expires)
++        store(c, data, id, expires, nativePush)
+         if (!inForeground(c)) postStoredCall(c,id) else onIncoming?.invoke()
+         return true
+     }
+     private fun postStoredCall(c: Context,cid: String): Boolean {
+         val call = current(c,cid) ?: return false
+-        if(terminal(c,cid) != null || call.optBoolean("notified") || !canPost(c)) return false
+-        prefs(c).edit().putString("call:$cid",call.put("notified",true).toString()).apply()
+-        val data = mapOf("nick" to call.optString("nick"),"video" to if(call.optBoolean("video")) "1" else "0")
+-        showCall(c,data,cid,call.optLong("expires")-System.currentTimeMillis())
++        if(terminal(c,cid) != null || call.optBoolean("notified") || !canPostCall(c)) return false
++        val data = mapOf("nick" to call.optString("nick"),"from" to call.optString("from"),
++            "video" to if(call.optBoolean("video")) "1" else "0")
++        if(!showCall(c,data,cid,call.optLong("expires")-System.currentTimeMillis()))return false
++        val p=prefs(c)
++        val edit=p.edit().putString("call:$cid",call.put("notified",true).toString())
++        if(call.optBoolean("nativePush"))edit.putString("push_call_seen",call.optString("to"))
++        edit.apply()
+         return true
+     }
+     @Synchronized fun handoff(c: Context): Boolean {
+@@ -196,21 +201,41 @@
+         c.getSystemService(NotificationManager::class.java).notify("arevchat-download",8,notice)
+     }
+ 
+-    fun sendDecline(ticket: String) {
+-        if (ticket.isBlank() || ticket.length > 1200) return
+-        (URL(REPLY_URL).openConnection() as HttpURLConnection).apply {
+-            try {
+-                requestMethod = "POST"
+-                setRequestProperty("apikey", API_KEY)
+-                setRequestProperty("Content-Type","application/json")
+-                connectTimeout = 3000
+-                readTimeout = 5000
+-                instanceFollowRedirects = false
+-                doOutput = true
+-                outputStream.use { it.write(JSONObject().put("action","decline").put("ticket",ticket).toString().toByteArray()) }
+-                if (responseCode in 200..299) inputStream.close() else errorStream?.close()
+-            } finally { disconnect() }
+-        }
++    private val declineInFlight = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
++    @Synchronized fun rememberLocalDecline(c: Context, cid: String): String {
++        if (!validCid(cid)) return ""
++        val ticket = current(c,cid)?.optString("reply").orEmpty()
++        if (terminal(c,cid) == null) mark(c,cid,"decline")
++        return if (terminal(c,cid)=="decline") ticket else ""
++    }
++    fun sendDecline(ticket: String): Boolean {
++        if (ticket.isBlank() || ticket.length > 1200 || !declineInFlight.add(ticket)) return false
++        try {
++            for (attempt in 0..2) {
++                val status = runCatching {
++                    (URL(REPLY_URL).openConnection() as HttpURLConnection).run {
++                        try {
++                            requestMethod = "POST"
++                            setRequestProperty("apikey", API_KEY)
++                            setRequestProperty("Content-Type","application/json")
++                            connectTimeout = 950
++                            readTimeout = 1250
++                            instanceFollowRedirects = false
++                            doOutput = true
++                            outputStream.use { it.write(JSONObject().put("action","decline").put("ticket",ticket).toString().toByteArray()) }
++                            val code=responseCode
++                            if (code in 200..299) inputStream.close() else errorStream?.close()
++                            code
++                        } finally { disconnect() }
++                    }
++                }.getOrDefault(0)
++                if (status in 200..299) return true
++                if (status in 400..499 && status!=408 && status!=429) return false
++                if (attempt<2) try { Thread.sleep(if(attempt==0)200L else 500L) }
++                    catch (_: InterruptedException) { Thread.currentThread().interrupt(); return false }
++            }
++        } finally { declineInFlight.remove(ticket) }
++        return false
+     }
+     fun decisions(c: Context) = prefs(c).all.keys.filter { it.startsWith("call:") }
+         .mapNotNull { current(c, it.removePrefix("call:")) }
+@@ -220,13 +245,20 @@
+         if (Build.VERSION.SDK_INT >= 33 && c.checkSelfPermission(POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return false
+         return Build.VERSION.SDK_INT < 24 || c.getSystemService(NotificationManager::class.java).areNotificationsEnabled()
+     }
++    fun canPostCall(c: Context): Boolean {
++        if(!canPost(c))return false
++        if(Build.VERSION.SDK_INT<26)return true
++        channel(c)
++        return c.getSystemService(NotificationManager::class.java).getNotificationChannel(CALLS)
++            ?.importance != NotificationManager.IMPORTANCE_NONE
++    }
+     private fun callIntent(c: Context, cid: String, action: String) = Intent(c, IncomingCallActivity::class.java)
+         .setAction(action).setData(Uri.Builder().scheme("arevchat-push").authority("call").appendPath(cid).build())
+         .putExtra(EXTRA, cid)
+ 
+     @Suppress("DEPRECATION")
+-    fun showCall(c: Context, data: Map<String, String>, cid: String, remaining: Long) {
+-        if (remaining <= 0 || !canPost(c)) return
++    fun showCall(c: Context, data: Map<String, String>, cid: String, remaining: Long): Boolean {
++        if (remaining <= 0 || !canPostCall(c)) return false
+         val mgr = c.getSystemService(NotificationManager::class.java)
+         val ring = ringtone(c)
+         val audio = ringAudio()
+@@ -245,8 +277,16 @@
+             .setContentText(if (data["video"] == "1" || data["video"] == "true") "Входящий видеозвонок" else "Входящий аудиозвонок")
+             .setCategory(Notification.CATEGORY_CALL).setVisibility(Notification.VISIBILITY_PRIVATE)
+             .setContentIntent(screen).setDeleteIntent(reject).setOngoing(true)
+-        if (Build.VERSION.SDK_INT >= 26) builder.setTimeoutAfter(remaining)
+-        // Android 14+ applies the user's choice and provides a heads-up fallback when FSI is denied.
++        if (Build.VERSION.SDK_INT >= 26) {
++            builder.setTimeoutAfter(remaining)
++            // Redacted lock-screen alert. Keep the name and actions private;
++            // the system still honors per-device notification/privacy settings.
++            builder.setPublicVersion(Notification.Builder(c,CALLS)
++                .setSmallIcon(R.drawable.notification_icon).setContentTitle("ArevChat")
++                .setContentText("Входящий звонок").setCategory(Notification.CATEGORY_CALL)
++                .setVisibility(Notification.VISIBILITY_PUBLIC).build())
++        }
++        // Keep the system's heads-up fallback, without a direct activity start.
+         builder.setFullScreenIntent(screen, true)
+         if (Build.VERSION.SDK_INT >= 31) {
+             builder.setStyle(Notification.CallStyle.forIncomingCall(Person.Builder().setName(name).setIcon(Icon.createWithBitmap(icon(c))).setImportant(true).build(), reject, accept)
+@@ -257,7 +297,7 @@
+             builder.addAction(Notification.Action.Builder(android.R.drawable.sym_action_call, "Ответить", accept).build())
+         }
+         val notification = builder.build().apply { this.flags = this.flags or Notification.FLAG_INSISTENT }
+-        mgr.notify("arev-call:$cid", 5, notification)
++        if(!runCatching { mgr.notify("arev-call:$cid", 5, notification) }.isSuccess)return false
+         if (Build.VERSION.SDK_INT < 26) {
+             // No persistent WebView/service: AlarmManager removes an expired ringing notification.
+             val expiry = Intent(c, DeclineCallReceiver::class.java)
+@@ -267,6 +307,7 @@
+             c.getSystemService(AlarmManager::class.java)
+                 .setExact(AlarmManager.ELAPSED_REALTIME_WAKEUP, SystemClock.elapsedRealtime() + remaining, operation)
+         }
++        return true
+     }
+ 
+     @Suppress("DEPRECATION")
+@@ -284,12 +325,16 @@
+                 .setContentText(body).setContentIntent(open).setAutoCancel(true).setOnlyAlertOnce(true)
+                 .setCategory(Notification.CATEGORY_MESSAGE).setVisibility(Notification.VISIBILITY_PRIVATE).build())
+     }
+-    fun remaining(sent: Long) = (sent + TIMEOUT_MS - System.currentTimeMillis()).coerceAtMost(TIMEOUT_MS)
++    fun remaining(sent: Long, now: Long = System.currentTimeMillis()): Long {
++        if(sent<=0 || sent>now+120_000L)return 0L
++        val age=(now-sent).coerceAtLeast(0L)
++        return (TIMEOUT_MS-age).coerceAtLeast(0L)
++    }
+ }
+ 
+ class ArevMessaging : FirebaseMessagingService() {
+     override fun onNewToken(token: String) {
+-        PushState.prefs(this).edit().remove("registration").apply()
++        PushState.prefs(this).edit().remove("registration").remove("push_call_seen").apply()
+     }
+ 
+     override fun onMessageReceived(message: RemoteMessage) {
+@@ -309,10 +354,19 @@
+             "call" -> {
+                 if (!PushState.validCid(cid)) return
+                 val id = cid ?: return
+-                val sent = data["ts"]?.toLongOrNull() ?: message.sentTime
+-                val remaining = PushState.remaining(sent)
+-                if (remaining <= 0 || sent > System.currentTimeMillis() + 10_000) return
+-                PushState.showDispatchedCall(this, data, id, System.currentTimeMillis() + remaining)
++                // Prefer the provider send time. An adjusted phone clock must
++                // not turn a fresh provider event into a dropped call.
++                val sent = message.sentTime.takeIf { it > 0L } ?: data["ts"]?.toLongOrNull() ?: return
++                val now=System.currentTimeMillis()
++                val remaining = PushState.remaining(sent, now)
++                if (remaining <= 0) return
++                // The user may decline a relay offer before FCM supplies its
++                // signed response ticket. Retry delivery without reopening it.
++                if (PushState.terminal(this,id)=="decline") {
++                    PushState.sendDecline(data["reply"].orEmpty())
++                    return
++                }
++                PushState.showDispatchedCall(this, data, id, now + remaining, nativePush = true)
+             }
+             "end", "cancel" -> if (cid != null) PushState.finish(this,cid,"cancel")
+             "missed" -> if (cid != null) PushState.missed(this,data,cid)
+@@ -332,7 +386,10 @@
+             return
+         }
+         val ticket = PushState.current(context,cid)?.optString("reply").orEmpty()
+-        if (!PushState.decision(context,cid,"decline") || ticket.isBlank()) return
++        if (!PushState.decision(context,cid,"decline")) return
++        // If a web view is alive, let it send the regular signaling event too.
++        PushState.onIncoming?.invoke()
++        if (ticket.isBlank()) return
+         val pending = goAsync()
+         Thread { try { runCatching { PushState.sendDecline(ticket) } } finally { pending.finish() } }.start()
+     }
+--- a/app/build.gradle
++++ b/app/build.gradle
+@@ -4,7 +4,7 @@
+     id 'com.google.gms.google-services'
+ }
+ // Increment this release serial once per release. The patch rolls over every 100.
+-def arevReleaseSerial = 103
++def arevReleaseSerial = 105
+ def arevVersionName = { int release ->
+     "${1 + release.intdiv(1000)}.${release.intdiv(100) % 10}.${release % 100}"
+ }

@@ -1,0 +1,129 @@
+--- a/app/src/main/assets/www/index.html
++++ b/app/src/main/assets/www/index.html
+@@ -416,8 +416,6 @@
+ #arevBoot{display:none}
+ html.arev-boot #auth,html.arev-boot #app{visibility:hidden!important}
+ html.arev-boot #arevBoot{position:fixed;inset:0;z-index:2147483647;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:#080913;color:#f5f5ff;text-align:center;padding:24px;font:650 16px system-ui}
+-#arevBoot img{width:62px;height:62px;border-radius:17px}
+-#arevBoot strong{font-size:23px}
+ #arevBootRetry{background:#292c45;border:0;border-radius:11px;color:inherit;padding:10px 18px;font:inherit;cursor:pointer}
+ </style>
+ <style>
+@@ -543,7 +541,7 @@
+ #regToSaved{margin-top:8px}
+ #regToSaved[hidden]{display:none}
+ </style>
+-<div id="arevBoot"><img src="assets/icons/arevchat-icon.jpg" alt="" width="62" height="62"><strong>ArevChat</strong><span id="arevBootStatus" role="status"></span><button type="button" id="arevBootRetry" hidden></button></div>
++<div id="arevBoot"><span id="arevBootStatus" role="status"></span><button type="button" id="arevBootRetry" hidden></button></div>
+ <svg width="0" height="0" style="position:absolute"><defs>
+ <linearGradient id="g1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#00e5ff"/><stop offset="1" stop-color="#8b5cf6"/></linearGradient></defs></svg>
+ 
+@@ -1024,7 +1022,32 @@
+ function addMsg(k,m,autoReply=true){if(!m||!arevHistoryAfter(k,m.t))return false;if(m.from===me&&k===ckey(me,me)){m.ok=true;m.dl=true}if(autoReply&&m.from===me&&replyTo&&k===chat&&!m.rp&&!m.fw&&!m.sch&&m.kind!=='call'&&m.id){m.rp=replyTo;setReply(null)}const i0=chatIdx();if(!i0.includes(k)){i0.push(k);saveIdx(i0)}const a=msgs(k);if(m.id&&a.some(x=>x.id===m.id))return false;a.push(m);saveMsgs(k,a);try{adBump()}catch(e){}try{fxMsg(k,m)}catch(e){}if(m.from===me){window.__fb=1;setTimeout(()=>{window.__fb=0},1500)}return true}
+ window.__fast={};
+ function hasContent(s){s=String(s||'').replace(/[\u200B-\u200F\u2060\u2800\u3164\u115F\u1160\uFEFF\u00AD\u034F\u180E]/g,'').trim();return /[\p{L}\p{N}\p{P}\p{S}]/u.test(s)}
+-async function fastSend(k,id){window.__txHold=Date.now();try{const a=msgs(k),m=a.find(x=>x.id===id);if(!m||m.ok||m.mid||m.kind)return;const to=peerOf(k);let et,fbk=0;const wireReply=guardSafeReply(m.rp);window.__fStage='encrypt text';et=await __to(encText(to,m.text),15000,'encText timeout');const sg=await signPayload({t:'msg',id:m.id,from:me,to,et,ts:m.t,rp:wireReply,fw:m.fw});const pp=pub({t:'msg',id:m.id,from:me,to,et,sg,ts:m.t,nick:nickOf(me),rp:wireReply,fw:m.fw,fbk});let early=false;try{const jn=window.__rtCh&&window.__rtCh.state==='joined';await Promise.race([pp.catch(()=>{}),new Promise(z=>setTimeout(z,jn?300:1200))]);early=true}catch(e){}if(!early)await pp;else pp.catch(()=>{const c=msgs(k),y=c.find(z=>z.id===id);if(y&&y.ok){y.ok=false;saveMsgs(k,c);try{flushRelay()}catch(e){}}});const b=msgs(k),x=b.find(y=>y.id===id);if(x){x.ok=true;saveMsgs(k,b)}if(view==='chat'&&chat===k)drawMsgs();try{pushRemote(to,'ArevChat · '+nickOf(me),t('newMsg'),4,id)}catch(e){}}catch(e){try{flushErr(e)}catch(_){}}finally{delete window.__fast[id];try{flushRelay()}catch(e){}}}
++async function fastSend(k,id){
++ const owner=me,relay=fam,to=owner&&peerOf(k),m=msgs(k).find(x=>x.id===id);
++ const current=()=>!!owner&&!!relay&&me===owner&&fam===relay;
++ const pending=()=>current()&&msgs(k).some(x=>x.id===id&&x.from===owner&&!x.ok&&!x.err&&!x.del&&!x.mid&&!x.kind);
++ window.__txHold=Date.now();
++ try{
++  if(!m||!to||!pending())return;
++  const wireReply=guardSafeReply(m.rp);
++  window.__fStage='encrypt text';
++  const et=await __to(encText(to,m.text),15000,'encText timeout');
++  if(!pending())return;
++  const base={t:'msg',id,from:owner,to,et,ts:m.t,rp:wireReply,fw:m.fw};
++  const sg=await __to(signPayload(base),15000,'sign timeout');
++  if(!pending())return;
++  // The live relay can broadcast immediately, but only the durable relay
++  // response (or recipient's actual receipt) can mark the message as sent.
++  await pub({...base,sg,nick:nickOf(owner),fbk:0});
++  if(!current())return;
++  const a=msgs(k),x=a.find(y=>y.id===id&&y.from===owner&&!y.err&&!y.del);
++  if(!x)return;
++  x.ok=true;saveMsgs(k,a);
++  if(view==='chat'&&chat===k)drawMsgs();
++  if(!x.dl&&!x.rd)void pushRemote(to,'ArevChat · '+nickOf(owner),t('newMsg'),4,id);
++ }catch(e){if(current())try{flushErr(e)}catch(_){}}
++ finally{delete window.__fast[id];if(current())try{flushRelay()}catch(e){}}
++}
+ function sendMsg(){window.__txHold=Date.now();const v=$('#cIn').value.trim().slice(0,1500);if(!hasContent(v)||!chat)return;if(!canMessage(peerOf(chat))){toast(t('restricted'));return}
+ const nid=uid();addMsg(chat,{id:nid,from:me,to:peerOf(chat),text:v,t:Date.now(),ok:false});$('#cIn').value='';try{const d0=drfAll();delete d0[chat];wr('gDraft_'+me,d0);localStorage.removeItem(drfPrefix()+chat)}catch(e){}drawMsgs();try{const ci=$('#cIn');if(ci){ci.focus({preventScroll:true});try{ci.setSelectionRange(0,0)}catch(e){}}}catch(e){}let useFast=true;try{const pv=privOf();if(pv.msg==='contacts'||pv.seen==='contacts')useFast=false}catch(e){}if(useFast){window.__fast[nid]=1;fastSend(chat,nid)}else flushRelay()}
+ async function shrinkVid(file){try{if(!window.MediaRecorder||!HTMLVideoElement.prototype.captureStream)return file;const v=document.createElement('video');v.src=URL.createObjectURL(file);v.muted=false;v.playsInline=true;await new Promise((res,rej)=>{v.onloadedmetadata=res;v.onerror=rej});const st=v.captureStream(30);const mr=MediaRecorder.isTypeSupported('video/webm;codecs=vp8,opus')?new MediaRecorder(st,{mimeType:'video/webm;codecs=vp8,opus',videoBitsPerSecond:5000000,audioBitsPerSecond:96000}):new MediaRecorder(st);const chunks=[];mr.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data)};const done=new Promise(res=>{mr.onstop=res});v.play().catch(()=>{});mr.start(500);await new Promise(res=>{const tick=()=>{if(v.ended)res();else requestAnimationFrame(tick)};tick()});try{mr.stop()}catch(e){}await done;v.pause();URL.revokeObjectURL(v.src);const out=new Blob(chunks,{type:mr.mimeType||'video/webm'});return out.size&&out.size<file.size?out:file}catch(e){return file}}
+@@ -1689,7 +1712,7 @@
+ const sg=await __to(signPayload({t:'msg',id:m.id,from:me,to,et,ts:m.t,rp:wireReply,fw:m.fw}),15000,'sign timeout');window.__fStage='send text';
+ await __to(pub({t:'msg',id:m.id,from:me,to,et,sg,ts:m.t,nick:nickOf(me),rp:wireReply,fw:m.fw,fbk}),25000,'send text timeout');(()=>{window.__pcS=window.__pcS||{};const pv0=privOf();if((pv0.msg==='contacts'||pv0.seen==='contacts')&&!window.__pcS[to]){window.__pcS[to]=1;pubHello();pingSeen(true)}})();pushRemote(to,'ArevChat · '+nickOf(me),t('newMsg'),4,m.id)}const a=msgs(k),x=a.find(y=>y.id===m.id);if(x){x.ok=true;saveMsgs(k,a)}if(view==='chat'&&chat===k)drawMsgs();backoff=2000}catch(e){if(e&&(e.message==='big'||e.message==='nofile')){const a=msgs(k),x=a.find(y=>y.id===m.id);if(x){x.ok=true;x.err=1;saveMsgs(k,a)}continue}try{flushErr(e)}catch(_){}fail=true;break}}if(fail)break}}
+ finally{flushing=false}
+-if(fail){setTimeout(flushRelay,backoff);backoff=Math.min(backoff*2,15000)}else{try{if(chatIdx().some(k=>k.split('::').includes(me)&&msgs(k).some(x=>x.id&&x.from===me&&!x.ok&&!x.mid&&x.kind!=='call')))setTimeout(flushRelay,150)}catch(e){}}}
++if(fail){setTimeout(flushRelay,backoff);backoff=Math.min(backoff*2,15000)}else{try{if(chatIdx().some(k=>k.split('::').includes(me)&&msgs(k).some(x=>x.id&&x.from===me&&!x.ok&&!x.mid&&x.kind!=='call'&&!(window.__fast&&window.__fast[x.id]))))setTimeout(flushRelay,150)}catch(e){}}}
+ addEventListener('online',()=>{backoff=2000;flushRelay();connectStream();pull()});
+ setInterval(()=>{try{if(!me||document.hidden)return;const now=Date.now();let stuck=null;for(const k of chatIdx().filter(x=>x.split('::').includes(me))){const m=msgs(k).find(x=>x.id&&x.from===me&&x.mid&&!x.ok&&!x.err&&now-(x.t||now)>8000);if(m){stuck=m;break}}if(!stuck)return;let why='';if(!fam)why='no family channel (fam=null): check family code / connection';else if(flushing)why='previous send still running, stage: '+(window.__fStage||'?')+', '+Math.round((now-(window.__fStart||now))/1000)+'s';else why='waiting to retry';if(window.__lastErr&&Date.now()-(window.__lastErrT||0)<90000)why='ERROR: '+window.__lastErr;window.__wdWhy=why;flushRelay();const upl=false&&/^upload/.test(window.__fStage||'')&&(Date.now()-(window.__fStart||0)<600000);if(upl&&(window.__upPct||0)>0&&(window.__upPct||0)<100){let pb=document.getElementById('sendErrBar');if(!pb){pb=document.createElement('div');pb.id='sendErrBar';pb.style.cssText='position:fixed;left:8px;right:8px;top:calc(8px + env(safe-area-inset-top));z-index:99998;color:#fff;border-radius:14px;padding:10px 14px;font:600 13px system-ui,sans-serif;box-shadow:0 6px 20px rgba(0,0,0,.5)';pb.onclick=()=>pb.remove();document.body.appendChild(pb)}pb.style.background='#12408a';pb.textContent='1.0.22 · Uploading '+window.__upPct+'% · '+(window.__fStage||'')+' · ws:'+(window.__rtState||'-')+' · '+(window.__lastUpErr||'ok')+' · chunk '+(window.__chunkMs||'-')+'ms';return}if(!(window.__lastErr&&Date.now()-(window.__lastErrT||0)<90000&&!/timeout|stalled|network|failed to fetch|abort|load failed/i.test(window.__lastErr)))return;if(now-(window.__wdT||0)>15000){window.__wdT=now;let bar=document.getElementById('sendErrBar');if(!bar){bar=document.createElement('div');bar.id='sendErrBar';bar.style.cssText='position:fixed;left:8px;right:8px;top:calc(8px + env(safe-area-inset-top));z-index:99998;background:#7a1020;color:#fff;border-radius:14px;padding:10px 14px;font:600 13px system-ui,sans-serif;word-break:break-word;box-shadow:0 6px 20px rgba(0,0,0,.5)';bar.onclick=()=>bar.remove();document.body.appendChild(bar)}bar.textContent='Media not sent: '+why+' (tap to close)'}}catch(e){}},4000);
+ 
+@@ -1981,7 +2004,7 @@
+ const o={body,tag,icon:window.__I192||'assets/icons/icon-192.png',badge:window.__I192||'assets/icons/icon-192.png',renotify:true,data:{url:location.href,account:window.AndroidHost?String(me||''):''}};o.vibrate=[200,100,200];if(strong){o.requireInteraction=true;o.vibrate=[300,150,300,150,300]}
+ showNote(title,o)}catch(e){}}
+ async function ntopic(u){const h=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('arevchat-notify:'+((users()[me]||{}).fam||'')+':'+u));return 'pfn_'+[...new Uint8Array(h)].map(b=>b.toString(16).padStart(2,'0')).join('').slice(0,32)}
+-async function pushRemote(to,title,message,prio,mid=''){try{const tp=await ntopic(to);{const pc=prio===5?(window.__pc||{}):{};fcmSend({to:tp,type:prio===5?'call':'msg',title,message,from:me,nick:nickOf(me),cid:pc.cid||String(mid||''),video:pc.video?1:0,ts:Date.now()})}fetch(SB_URL+'/functions/v1/push',{method:'POST',headers:SBH,body:JSON.stringify({to:tp,title,message,url:location.href.split('#')[0]})}).catch(()=>{})}catch(e){}}
++async function pushRemote(to,title,message,prio,mid=''){try{const owner=me,relay=fam,pc=prio===5?(window.__pc||{}):{};if(!owner||!relay)return;const tp=await ntopic(to);if(me!==owner||fam!==relay)return;{fcmSend({to:tp,type:prio===5?'call':'msg',title,message,from:owner,nick:nickOf(owner),cid:pc.cid||String(mid||''),video:pc.video?1:0,ts:Date.now()})}fetch(SB_URL+'/functions/v1/push',{method:'POST',headers:SBH,body:JSON.stringify({to:tp,title,message,url:location.href.split('#')[0]})}).catch(()=>{})}catch(e){}}
+ async function pushSheet(){openSheet(`<div class="bar" style="justify-content:space-between"><b>${t('pushTitle')}</b><button class="ibtn" data-act="close">${ic('close')}</button></div><div class="sub">${window.AndroidHost?(AndroidPush.isRegistered()?'Фоновые уведомления подключены.':'Это устройство ещё не подключено к фоновым уведомлениям.'):'Notifications arrive while the app is open or minimised.'}</div>${window.AndroidHost?'<button class="btn" onclick="AndroidHost.openCallSettings()">Настройки входящих звонков</button><button class="btn ghost" onclick="AndroidHost.openAppPermissions()">Разрешения приложения</button>':''}`)}
+ 
+ /* ===== FCM / Android push. FILL IN the __...__ placeholders with data from Firebase ===== */
+@@ -2093,7 +2116,13 @@
+ let cs=null;const earlyIce=Object.create(null),offerOpening=new Map(),signalEnds=new Map();
+ const ICEBASE=[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'},{urls:'stun:stun.cloudflare.com:3478'}];
+ function iceCfg(){let x=[];try{x=JSON.parse(localStorage['psTurn_'+me]||'[]')}catch(e){}return {iceServers:ICEBASE.concat(x),iceCandidatePoolSize:2}}
+-function sendSig(u,cid,k,d,x){if(!fam)return;const mk=()=>Object.assign({t:'csig',from:me,to:u,cid,k,d,ts:Date.now()},x||{});pub(mk()).catch(()=>{setTimeout(()=>pub(mk()).catch(()=>{}),1500)});if(k==='end'||k==='decline'||k==='busy')setTimeout(()=>pub(mk()).catch(()=>{}),1200)}
++function sendSig(u,cid,k,d,x){
++ const owner=me,relay=fam;if(!owner||!relay)return;
++ const evt=Object.assign({t:'csig',from:owner,to:u,cid,k,d,ts:Date.now()},x||{});
++ const send=()=>me===owner&&fam===relay?pub(evt):Promise.resolve();
++ send().catch(()=>{setTimeout(()=>send().catch(()=>{}),1500)});
++ if(['end','decline','busy'].includes(k))setTimeout(()=>send().catch(()=>{}),700)
++}
+ async function zipS(str){try{if(typeof CompressionStream==='undefined')throw 0;const c=new CompressionStream('deflate-raw'),w=c.writable.getWriter();w.write(new TextEncoder().encode(str));w.close();return 'z'+b64u(await new Response(c.readable).arrayBuffer())}catch(e){return 'r'+str}}
+ async function unzipS(x){if(x[0]==='r')return x.slice(1);const d=new DecompressionStream('deflate-raw'),w=d.writable.getWriter();w.write(unb64u(x.slice(1)));w.close();return new TextDecoder().decode(await new Response(d.readable).arrayBuffer())}
+ function flushOut(c){if(!c.ready||!c.out||!c.out.length)return;while(c.out.length)sendSig(c.u,c.cid,'ice',c.out.splice(0,5))}
+@@ -2143,7 +2172,7 @@
+ if(call!==c)return;
+ const delivery=pub(evt);c.offerStarted=true;
+ if(window.AndroidPush){c.callPush=sendCallPush(c,'call');cs={id:c.cid,u,video:!!video,answered:false,t0:Date.now()};callTimer=setTimeout(()=>arevFinishOutgoing(c.cid,'no_answer'),45000)}
+-await delivery;if(call!==c)return;c.ready=true;flushOut(c)}catch(e){if(call===c){toast(t('netNoLib'));endCall()}return}
++c.ready=true;flushOut(c);await delivery;if(call!==c)return}catch(e){if(call===c&&!c.up){toast(t('netNoLib'));endCall()}return}
+ if(!window.AndroidPush){cs={id:c.cid,u,video:!!video,answered:false,t0:Date.now()};callTimer=setTimeout(()=>arevFinishOutgoing(c.cid,'no_answer'),45000)}}
+ async function onSig(o){
+ const age=Date.now()-Number(o.ts), id=o.cid, u=o.from;
+@@ -2204,12 +2233,22 @@
+   c.remoteSet=true;void addIce(c,c.q.splice(0));
+   const ans=await pc.createAnswer();await pc.setLocalDescription(ans);const d=await zipS(ans.sdp);if(call!==c)return;
+   const delivery=pub({t:'csig',from:me,to:p.u,cid:p.cid,k:'answer',d,ts:Date.now()});
+-  try{await Promise.race([delivery,new Promise(resolve=>setTimeout(resolve,200))])}catch(e){if(call===c&&!c.up)throw e}
+   if(call===c){c.ready=true;flushOut(c)}
+   await delivery;
+  }catch(e){if(call===c&&!c.up){toast(e?.name==='NotAllowedError'||e?.name==='NotReadableError'?(window.AndroidHost?AndroidHost.captureError(p.video):t('noMedia')):t('callFail'));endCall()}}
+ }
+-function declineCall(expired=false){ringStop();if(window.AndroidCall)callRoute('off');const c=pendingCall;if(c&&window.AndroidPush){AndroidPush.incomingOutcome(c.cid,c.u||'',c.nick||'',!!c.video,expired?'missed':'declined');if(!expired){AndroidPush.presented(c.cid);AndroidPush.done(c.cid)}}pendingCall=null;closeSheet();if(c&&!expired)c.close()}
++function declineCall(expired=false){
++ ringStop();if(window.AndroidCall)callRoute('off');const c=pendingCall;pendingCall=null;
++ if(c&&!expired){
++  const key=c.u+':'+c.cid;if(signalEnds.size>=256)signalEnds.delete(signalEnds.keys().next().value);
++  signalEnds.set(key,Date.now());delete earlyIce[key];c.close();
++ }
++ if(c&&window.AndroidPush)try{
++  AndroidPush.incomingOutcome(c.cid,c.u||'',c.nick||'',!!c.video,expired?'missed':'declined');
++  if(!expired){AndroidPush.presented(c.cid);AndroidPush.done(c.cid)}
++ }catch(e){}
++ closeSheet()
++}
+ function endCall(){ringStop();clearTimeout(callTimer);
+ const wasAnswered=!!(call?.remoteAnswered||call?.up||cs?.answered);
+ if(cs){const x=cs;cs=null;const dur=x.answered?Math.max(1,Math.round((Date.now()-x.t1)/1000)):0,st=x.answered?'done':'missed',k=ckey(me,x.u);
+@@ -2860,6 +2899,7 @@
+   };
+   window.__arevRemoteDecline=(id)=>arevFinishOutgoing(id,'declined',true);
+   window.__arevResumeCalls=()=>{if(me&&fam){
++    if(call?.outgoing&&AndroidPush.remotelyDeclined?.(call.cid))arevFinishOutgoing(call.cid,'declined',true);
+     const c=pendingCall;
+     if(c&&AndroidPush.isFinished(c.cid)){pendingCall=null;ringStop();closeSheet()}
+     else if(c?.nativeDeferred&&AndroidPush.inForeground()&&!window.__arevHandlePending()){
