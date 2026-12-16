@@ -79,6 +79,17 @@ async function saveSched(){
  schedSaving=true;const entries=[],stored=[];let n=0,committed=false;
  const current=()=>schedTarget===d&&$('#schedErr')===er&&mediaAllowed(d,true);
  try{
+  if(d.owner!==d.peer){
+   if(atts.length>1||text&&atts.length){er.textContent=AT('Запланируй текст и каждое вложение отдельно.','Schedule text and each attachment separately.');return}
+   if(atts.length&&atts[0][1].size>AREV_SCHED_MEDIA_MAX){er.textContent=AT('Для отложенной отправки файл должен быть не больше 6 МБ.','Scheduled files must be no larger than 6 MB.');return}
+   if(text.length>1500||when<Date.now()+(atts.length?90000:15000)||when>Date.now()+7*86400000){
+    er.textContent=atts.length?AT('Выбери время от 90 секунд до 7 дней вперёд, чтобы файл успел загрузиться.','Pick a time from 90 seconds to 7 days away, so the file can upload.'):
+      AT('До 1500 символов. Выбери время от 15 секунд до 7 дней вперёд.','Up to 1500 characters. Pick a time 15 seconds to 7 days away.');return
+   }
+   if(atts.length)er.textContent=AT('Шифруем и загружаем файл…','Encrypting and uploading file…');
+   await serverSchedSave(d,text,when,current,atts.length?{kind:atts[0][0],file:atts[0][1]}:null);
+   return
+  }
   if(text)entries.push({id:uid(),chat:d.k,kind:'text',text,mid:'',when:when+(n++),created:Date.now()});
   for(const [kind,f] of atts){
    if(!current())return;
@@ -90,7 +101,7 @@ async function saveSched(){
   entries.forEach(s=>s.target=target);
   saveSchedList(schedList().concat(entries));committed=true;
   closeSheet();toast(t('schedDone'));void checkSched();if(view==='chat')drawMsgs()
- }catch(e){if(current())er.textContent=AT('Не удалось сохранить сообщение. Попробуйте ещё раз.','Could not save this message. Try again.')}
+ }catch(e){if(current())er.textContent=AT('Не удалось подтвердить чат или сохранить расписание. Сообщение не поставлено в локальную очередь.','Could not verify the chat or save the schedule. The message was not queued on this device.')}
  finally{if(!committed)stored.forEach(id=>void mediaDiscard(id));schedSaving=false}
 }
 
@@ -147,6 +158,7 @@ function schedScopeOK(s){
 }
 function schedStatus(s){
  if(!schedScopeOK(s))return schedReviewNote();
+ if(s.server===1)return (s.cancelling?AT('Подтверждаем отмену','Confirming cancellation'):serverSchedNote(s.serverState))+' · '+schedHuman(s.when);
  if(s.failed==='missing_attachment')return schedMissingNote();
  if(schedHandedOff(s))return AT('Передано на отправку','Handed off for sending');
  return nickOf(s.target.peer)+' · '+(s.when<=Date.now()?AT('Ожидает отправки','Waiting to send'):schedHuman(s.when));
@@ -179,6 +191,13 @@ function cancelSched(id){
  return 'cancelled';
 }
 function cancelScheduledAction(id){
+ const remote=serverSchedFind(id);if(remote){
+  if(remote.serverState==='failed'||remote.serverState==='cancelled'){
+   saveSchedList(schedList().filter(s=>s.id!==id));closeSheet();if(view==='chat')drawMsgs();return
+  }
+  if(remote.serverState==='delivered'){toast(schedTooLate());return}
+  void serverSchedAction(id,'cancel');return
+ }
  try{
   const result=cancelSched(id);
   if(result==='handed_off'){toast(schedTooLate());return}
@@ -188,6 +207,7 @@ function cancelScheduledAction(id){
 }
 function sendScheduledNow(id){
  const list=schedList(),s=list.find(x=>x.id===id);if(!s)return;
+ if(s.server===1)return;
  if(schedHandedOff(s)){toast(schedTooLate());return}
  if(s.failed){toast(schedMissingNote());return}
  if(!schedScopeOK(s)){toast(schedReviewNote());return}
@@ -200,6 +220,13 @@ function releaseScheduledPreview(){
 async function schedView(id){
  const s=schedList().find(x=>x.id===id),owner=me,ownId=users()[me]?.ruid||'';
  if(!s)return;
+ if(s.server===1){
+  const active=schedScopeOK(s)&&['waiting','uncertain'].includes(s.serverState);
+  const retry=active&&s.serverState==='uncertain'&&!s.cancelling&&s.ticket;
+  openSheet(`<div class="bar" style="justify-content:space-between"><b>${X('Scheduled')}</b><button class="ibtn" data-act="close">${ic('close')}</button></div><div class="sub" id="svStatus" data-schedule-id="${esc(s.id)}">${esc(schedStatus(s))}</div><div class="bubble me">${esc(s.text||s.name||(SK[s.kind]||SK.text)[1])}</div>${retry?`<button class="btn" data-act="schedRetry" data-id="${esc(s.id)}">${AT('Повторить запрос','Retry request')}</button>`:''}${active?`<button class="btn ghost" data-act="schedCancel" data-id="${esc(s.id)}">${X('Cancel sending')}</button>`:''}`);
+  if(active)void serverSchedAction(id,s.cancelling?'cancel':'status',false);
+  return
+ }
  const eligible=schedScopeOK(s)&&!s.failed&&!schedHandedOff(s);
  const note=s.failed?schedMissingNote():schedHandedOff(s)?schedTooLate():AT(
   'Получатель не подтверждён. Это сообщение не отправится автоматически. Откройте нужный чат и создайте новое.',
@@ -220,7 +247,8 @@ async function schedView(id){
 let schedCheckBusy=false;
 async function checkSched(){
  if(!me||!fam||!DEVK||document.hidden||schedCheckBusy)return;
- const owner=me,due=schedList().filter(s=>!s.sent&&!s.failed&&Number.isFinite(s.when)&&s.when<=Date.now()).sort((a,b)=>a.when-b.when);
+ void serverSchedRefresh();
+ const owner=me,due=schedList().filter(s=>s.server!==1&&!s.sent&&!s.failed&&Number.isFinite(s.when)&&s.when<=Date.now()).sort((a,b)=>a.when-b.when);
  if(!due.length)return;
  schedCheckBusy=true;
  try{

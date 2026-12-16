@@ -588,6 +588,7 @@ html.arev-boot #arevBoot{position:fixed;inset:0;z-index:2147483647;display:flex;
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js" onerror="document.write('<script src=&quot;https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js&quot;><\/script>')"></script>
 <script src="js/chat-history.js"></script>
+<script src="js/server-schedule.js"></script>
 <script src="js/media-target.js"></script>
 <script src="js/history-transfer.js"></script>
 <script src="js/account-status.js"></script>
@@ -678,7 +679,7 @@ function mirrorEnsure(u){const db=users();if(!db[u]){db[u]={nick:u,salt:'',hash:
 function mirrorRedraw(k){if(view==='chat'&&chat===k)drawMsgs();else if(view==='chats')drawChatList()}
 async function mirrorOwn(o){try{const k=mirrorEnsure(o.to);if(msgs(k).some(x=>x.id===o.id))return;const text=await decText(o.to,o.et);if(!hasContent(text))return;if(addMsg(k,{id:o.id,from:me,to:o.to,text,t:arevHistoryStamp(k,o.ts),ok:true,rp:o.rp,fw:o.fw}))mirrorRedraw(k)}catch(e){}}
 function mirrorOwnCall(o){try{const k=mirrorEnsure(o.to);if(addMsg(k,{id:'c'+o.id,from:me,kind:'call',dir:'out',outcome:o.outcome,st:o.st,dur:o.dur||0,video:!!o.video,t:o.ts||Date.now(),s:true,ok:true}))mirrorRedraw(k)}catch(e){}}
-async function mirrorOwnMedia(o,url,evId){try{const u=o.to,k0=ckey(me,u);if(msgs(k0).some(x=>x.id===o.id))return;const r=await sbFileFetch(url);if(!r.ok)throw 0;const buf=new Uint8Array(await r.arrayBuffer()),pt=await guardDecryptMedia(buf,o,o.to);const mid='m'+o.id;await idbPut(mid,new Blob([pt],{type:o.mime||'application/octet-stream'}));const k=mirrorEnsure(u);if(addMsg(k,{id:o.id,from:me,to:u,text:'',kind:o.kind,mid,dur:o.dur||0,name:o.name,t:arevHistoryStamp(k,o.ts),ok:true,rp:o.rp,fw:o.fw}))mirrorRedraw(k)}catch(e){if(evId)delete seen[evId]}}
+async function mirrorOwnMedia(o,url,evId){try{const sender=me;if((o.scheduledMedia||url.startsWith('asd:'))&&(!await arevSchedMediaValid(o,url)||me!==sender))return;const u=o.to,k0=ckey(me,u);if(msgs(k0).some(x=>x.id===o.id))return;const r=await sbFileFetch(url);if(!r.ok)throw 0;const buf=new Uint8Array(await r.arrayBuffer()),pt=await guardDecryptMedia(buf,o,o.to);const mid='m'+o.id;await idbPut(mid,new Blob([pt],{type:o.mime||'application/octet-stream'}));const k=mirrorEnsure(u);if(addMsg(k,{id:o.id,from:me,to:u,text:'',kind:o.kind,mid,dur:o.dur||0,name:o.name,t:arevHistoryStamp(k,o.ts),ok:true,rp:o.rp,fw:o.fw}))mirrorRedraw(k)}catch(e){if(evId)delete seen[evId]}}
 function editMsgSheet(id){const {m}=findMsg(id);if(!m||m.from!==me||!m.text)return;if(m.fav||m.sys){toast('The welcome message cannot be changed');return}openSheet(`<div class="bar" style="justify-content:space-between"><b>Edit message</b><button class="ibtn" data-act="close">${ic('close')}</button></div><textarea id="edTxt" maxlength="800" style="min-height:90px"></textarea><button class="btn" data-act="editSave" data-id="${id}">Save</button>`);setTimeout(()=>{const x=$('#edTxt');if(x){x.value=m.text;x.focus()}},60)}
 async function editSave(id){{const q0=findMsg(id).m;if(q0&&(q0.fav||q0.sys)){toast('The welcome message cannot be changed');return}}const x=$('#edTxt'),v=x?x.value.trim().slice(0,800):'';if(!v){toast('The message can’t be empty');return}const {a,m}=findMsg(id);if(!m||m.from!==me)return;if(v!==m.text){const et=await encText(peerFor(),v),sg=await signPayload({t:'edit',from:me,to:peerFor(),id,et});m.text=v;m.ed=true;saveMsgs(chat,a);drawMsgs();sendEvt({t:'edit',from:me,to:peerFor(),id,et,sg})}closeSheet()}
 (function(){
@@ -938,7 +939,7 @@ const own=m.from===me;const plain=!!m.text&&!m.mid,isFile=!!m.mid&&m.kind==='fil
 return `<div class="bubble ${own?'me':''} ${m.pin?'pinned':''} ${plain?'arev-text-bubble':isFile?'arev-file-bubble':''}" data-id="${m.id||''}" ${m.mid&&m.kind!=='file'?`data-mid="${m.mid}" data-kind="${m.kind}" data-dur="${m.dur||0}"`:''}>${m.pin?'📌 ':''}${fwQ(m)}${m.mid?(m.kind==='file'?arevFileCard(m):(m.kind==='circle'?`<div class="cwrap" data-cir="${m.mid}"><div class="mph"></div></div>`:'<div class="mph"></div>')):''}${m.text?`<span class="mtx">${window.arevDirectory?.text(m.text)??hlQ(m.text)}</span>`:''}${own&&!MKD&&!plain?`<span class="tick ${m.rd?'rd':''}">${m.rd?'✓✓':(!m.err&&(m.dl||m.ok)?'✓':'•••')}</span>`:''}${st}${chips?`<div class="rxs">${chips}</div>`:''}</div>`}
 function drawMsgs(){const ml=$('#ml');if(!ml)return;let list=msgs(chat).filter(m=>!m.del&&(m.text||m.mid||m.kind||m.sys||m.fw||m.url||m.sch));if(window.__cq){const q=window.__cq.toLowerCase();list=list.filter(m=>[m.text,m.name,m.sys&&m.sys.title,m.sys&&m.sys.text,m.sys&&m.sys.dev,m.sys&&m.sys.place&&geoFmt(m.sys.place),m.sys&&m.sys.when].filter(Boolean).join(' ').toLowerCase().includes(q))}
 const first=!ml.dataset.init,near=first||window.__fb||ml.scrollHeight-ml.scrollTop-ml.clientHeight<160;ml.dataset.init='1';
-const pend=schedList().filter(s=>s.chat===chat&&!s.sent).sort((a,b)=>a.when-b.when).map(s=>`<div class="bubble me sched" data-act="schedView" data-sid="${s.id}" style="opacity:.85;border:1px dashed var(--a);cursor:pointer"><div>${s.kind==='text'?esc(s.text):((SK[s.kind]||SK.text)[0]+' '+(SK[s.kind]||SK.text)[1])}</div><div style="font-size:11px;opacity:.85;text-align:right">🕒 ${X('in')} <span class="cd" data-when="${s.when}">${fmtCd(s.when-Date.now())}</span></div></div>`).join('');
+const pend=schedList().filter(s=>s.chat===chat&&!s.sent&&!['delivered','cancelled'].includes(s.serverState)).sort((a,b)=>a.when-b.when).map(s=>`<div class="bubble me sched" data-act="schedView" data-sid="${s.id}" style="opacity:.85;border:1px dashed var(--a);cursor:pointer"><div>${s.kind==='text'?esc(s.text):((SK[s.kind]||SK.text)[0]+' '+(SK[s.kind]||SK.text)[1])}</div><div style="font-size:11px;opacity:.85;text-align:right">🕒 ${s.server===1?esc(schedStatus(s)):`${X('in')} <span class="cd" data-when="${s.when}">${fmtCd(s.when-Date.now())}</span>`}</div></div>`).join('');
 const __h=list.map(msgHTML).join('')+pend+(window.__cq&&!list.length?'<div class="sub" style="text-align:center;padding:20px">Nothing found</div>':'');if(ml.__h===__h)return;ml.__h=__h;ml.innerHTML=__h;
 const pins=list.filter(m=>m.pin),pb=$('#pinbar');if(pb){const pm=pins[pins.length-1];pb.innerHTML=pm?`<div class="pinbar" data-act="gotoPin" data-id="${pm.id}"><i class="pbl"></i><div class="pbt"><b>${t('pinned')}${pins.length>1?' · '+pins.length:''}</b><span>${esc(((pm.text&&pm.text.charCodeAt(0)!==0x2063)?pm.text:preview(pm)).replace(/\s+/g,' ').slice(0,90))}</span></div><span class="pbi">${ic('pin')}</span></div>`:''}
 const down=()=>{if(near&&ml.__stick!==false)ml.scrollTop=ml.scrollHeight};
@@ -1311,6 +1312,7 @@ async function sbUpload(body,key){
  return 'sbc:'+topic+':'+n}
 
 async function sbFileFetch(url){
+ if(typeof url==='string'&&url.startsWith('asd:'))return arevSchedDownload(url);
  if(/^rtc:/.test(url)){const [,key,ns]=url.split(':'),n=+ns;let e=null;for(let w=0;w<150;w++){e=(window.__rtcStore||{})[key];if(e&&e.m.size>=n)break;await new Promise(z=>setTimeout(z,200))}if(!e||e.m.size<n)throw new Error('rt chunks '+(e?e.m.size:0)+'/'+n);const ps=[];for(let q=0;q<n;q++){if(!e.m.has(q))throw new Error('rt chunk missing');ps.push(e.m.get(q))}const out=new Uint8Array(ps.reduce((a,p)=>a+p.length,0));let o=0;for(const p of ps){out.set(p,o);o+=p.length}delete window.__rtcStore[key];return {ok:true,arrayBuffer:async()=>out.buffer,blob:async()=>new Blob([out])}}
  if(!/^sbc:/.test(url))return fetch(url);
  const [,topic,ns]=url.split(':'),n=+ns,map=new Map(),legacy=[];let since=0,idle=0,GL=16;
@@ -1767,7 +1769,7 @@ window.__lastUpErr='';window.__fStage='upload ('+Math.round(body.length/1024)+' 
 try{await __to(sbPost(relay.topic,meta+'|'+url),25000,'post timeout')}catch(pe){check();if(!/timeout|abort|network|fetch|failed/i.test(String(pe&&pe.message||pe)))throw pe;try{for(const kk of chatIdx()){const arr=msgs(kk)||[];const x=arr.find(y=>y.id===m.id);if(x){x.ok=true;saveMsgs(kk,arr);if(view==='chat'&&chat===kk)drawMsgs();break}}}catch(e3){}(async()=>{for(let n=0;n<6&&current();n++){try{await sbPost(relay.topic,meta+'|'+url);return}catch(e2){await new Promise(r=>setTimeout(r,8000))}}})()}window.__fStage='';try{delete C[m.id];delete window.__bm[m.mid]}catch(e){}
 check();const lbl={voice:t('lblVoice'),circle:t('lblCircle'),video:t('lblVideo'),image:t('lblPhoto')}[m.kind]||'📎';
 pushRemote(to,'ArevChat · '+nickOf(me),localStorage.psPushText==='0'?t('newMsg'):lbl,4)}
-async function recvMedia(o,url,evId,old,arrival){const owner=me,k=ckey(owner,o.from),ts=arevHistoryStamp(k,o.ts,arrival);if(!arevHistoryAfter(k,ts))return;try{try{if(msgs(ckey(me,o.from)).some(x=>x.id===o.id&&x.mid))return}catch(e){}const r=await sbFileFetch(url);if(!r.ok)throw 0;const buf=new Uint8Array(await r.arrayBuffer());let pt=await guardDecryptMedia(buf,o,o.from);
+async function recvMedia(o,url,evId,old,arrival){const owner=me,k=ckey(owner,o.from),ts=arevHistoryStamp(k,o.ts,arrival);if(!arevHistoryAfter(k,ts))return;try{if((o.scheduledMedia||url.startsWith('asd:'))&&!await arevSchedMediaValid(o,url))return;if(owner!==me)return;try{if(msgs(ckey(me,o.from)).some(x=>x.id===o.id&&x.mid))return}catch(e){}const r=await sbFileFetch(url);if(!r.ok)throw 0;const buf=new Uint8Array(await r.arrayBuffer());let pt=await guardDecryptMedia(buf,o,o.from);
 if(!pt||!pt.byteLength)throw 0;if(owner!==me||!arevHistoryAfter(k,ts))return;const mid='m'+o.id;await idbPut(mid,new Blob([pt],{type:o.mime||'application/octet-stream'}));
 const u=o.from,db=users();if(!db[u])db[u]={nick:o.nick||u,salt:'',hash:'peer:',peer:true,t:Date.now()};saveUsers(db);
 if(owner!==me)return;
@@ -2227,12 +2229,12 @@ function fmtCd(ms){const rel=unit=>new Intl.NumberFormat(lang,{style:'unit',unit
 setInterval(()=>{document.querySelectorAll('.cd[data-when]').forEach(e=>{e.textContent=fmtCd(+e.dataset.when-Date.now())});try{if(document.getElementById('schedHuman')&&document.getElementById('schedWhen'))schedWhenUpd()}catch(e){}},1000);
 function schedWhenUpd(){try{schedPickLabel()}catch(e){}const w=$('#schedWhen'),h=$('#schedHuman');if(!w||!h)return;const ts=new Date(w.value).getTime();h.innerHTML=ts&&ts>Date.now()?(AT('Запланировано на','Scheduled for')+' '+schedHuman(ts)+' · '+X('in')+' <b class="cd" data-when="'+ts+'">'+fmtCd(ts-Date.now())+'</b>'):X('Choose a time in the future')}
 function schedQuick(v){const n=new Date();let d;if(v==='h1')d=new Date(Date.now()+36e5);else if(v==='eve'){d=new Date();d.setHours(20,0,0,0);if(d<=n)d=new Date(d.getTime()+864e5)}else{d=new Date(Date.now()+864e5);d.setHours(9,0,0,0)}const w=$('#schedWhen');if(w)w.value=toLocalInput(d.getTime());schedWhenUpd()}
-const SCH_TABS=[['voice','🎤','Voice'],['photo','📷','Photo'],['video','🎬','Video'],['circle','⭕','Circle']];
+const SCH_TABS=[['voice','🎤','Voice'],['photo','📷','Photo'],['video','🎬','Video'],['circle','⭕','Circle'],['file','📁','File']];
 function drawSchedChips(){const c=$('#schedChips');if(!c)return;c.innerHTML=SCH_TABS.map(([k,i,n])=>`<button class="tab ${schedTab===k?'on':''}" data-act="schedTab" data-v="${k}">${i}<span>${n}${schedAtt[k]?' ✓':''}</span></button>`).join('')}
 function scheduleSheetFull(){const d=mediaTarget(chat,false);if(!mediaAllowed(d,true)){mediaCancelled(d);return}schedCleanup();const def=Date.now()+36e5;
 openSheet(`<div class="bar" style="justify-content:space-between"><b>${t('schedT')} · ${esc(nickOf(d.peer))}</b><button class="ibtn" data-act="close">${ic('close')}</button></div>
 <textarea id="schedText" placeholder="${X("Message text")}" style="min-height:70px"></textarea>
-<div class="sub">${schedLocalNote()}</div>
+<div class="sub">${AT('Сервер отправит сообщение после подтверждения расписания. Вложения до 6 МБ планируй по одному. В «Избранном» отправка с этого устройства.','Once confirmed, the server sends your message. Schedule attachments up to 6 MB one at a time. Saved Messages are sent from this device.')}</div>
 <div class="tabs" id="schedChips"></div>
 <div id="schedBody"></div>
 <div class="sub" style="margin-top:10px">${t('schedWhen')}</div>
@@ -2275,8 +2277,9 @@ setInterval(checkSched,3000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)void checkSched()});
 window.addEventListener('pageshow',()=>void checkSched());
 window.addEventListener('online',()=>void checkSched());
+setInterval(()=>void serverSchedRefresh(),15000);
 const SK={voice:['🎤','Voice message'],photo:['📷','Photo'],video:['🎬','Video'],circle:['⭕','Circle'],file:['📁','File'],text:['✏️','']};
-function schedSheet(){const a=schedList().sort((x,y)=>x.when-y.when);
+function schedSheet(){const a=schedList().filter(s=>!['delivered','cancelled'].includes(s.serverState)).sort((x,y)=>x.when-y.when);
 const items=a.length?a.map(s=>`<div class="r2" data-act="schedView" data-sid="${s.id}"><div class="ico" style="background:var(--card)">${(SK[s.kind]||SK.text)[0]}</div><div class="grow"><b>${esc((s.text||(SK[s.kind]||SK.text)[1]).slice(0,60))}</b><small>${esc(schedStatus(s))}</small></div><button class="ibtn" data-act="schedCancel" data-id="${s.id}">${ic('trash')}</button></div>`).join(''):`<div class="sub" style="text-align:center">${t('schedEmpty')}</div>`;
 openSheet(`<div class="bar" style="justify-content:space-between"><b>${t('schedList')}</b><button class="ibtn" data-act="close">${ic('close')}</button></div>${items}`)}
 /* link transfer */
@@ -2878,6 +2881,7 @@ case 'schedCamOff':schedLiveStop();drawSchedBody();return true;
 case 'schedView':schedView((b&&b.dataset.sid)||id);return true;
 case 'schedNow':sendScheduledNow(id);return true;
 case 'schedCancel':cancelScheduledAction(id);return true;
+case 'schedRetry':void serverSchedAction(id,'queue');return true;
 case 'recFlip':if(rec&&rec.pipe)rec.pipe.flip();return true;
 case 'decor':{if(v==='all')localStorage.psDecorOff=localStorage.psDecorOff==='1'?'0':'1';else{const was=decSet(v);if(/^r(Conf|Heart|Star|Snow)$/.test(v))['rConf','rHeart','rStar','rSnow'].forEach(q=>localStorage[DK[q]]='0');localStorage[DK[v]]=was?'0':'1'}decorApply();designSheet();return true}
 case 'design':designSheet();return true;
@@ -3281,9 +3285,10 @@ function schedKindView(v){
  if(bt)bt.textContent='⏰ '+m[0]+' '+X(m[1])+' · '+nickOf(peerOf(chat));
  const ch=document.getElementById('schedChips');if(ch)ch.style.display='none';
  const ta=document.getElementById('schedText');
- if(ta&&ta.nextElementSibling&&ta.nextElementSibling.classList.contains('sub'))ta.nextElementSibling.style.display='none';
+
  if(ta){
   if(v==='text'){ta.placeholder=X('Message text');ta.style.minHeight='140px';setTimeout(()=>{try{ta.focus()}catch(e){}},80)}
+  else if(schedTarget&&schedTarget.owner!==schedTarget.peer){ta.hidden=true;ta.style.display='none'}
   else{ta.placeholder=X('Text (optional, sent as a separate message)');ta.style.minHeight='56px'}
  }
 }
