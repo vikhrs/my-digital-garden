@@ -101,7 +101,7 @@
  async function state(u,a,{fresh=false}={}){
   const stopped=local(u,a);if(stopped)return stopped;
   const canonical=a?.publicId&&NAME.test(a.publicName||'')?a.publicName:u;
-  const [p]=await Promise.all([profile(canonical),fresh?Promise.race([adSync(),new Promise(r=>setTimeout(r,4700))]):null]);
+  const [p]=await Promise.all([profile(canonical),fresh?Promise.race([adSync(true),new Promise(r=>setTimeout(r,4700))]):null]);
   // Check again after consuming the latest signed admin log, and never turn a
   // request failure into proof that the account is gone.
   const ad=local(u,a,p.id)||canonical!==u&&local(canonical,a,p.id);if(ad)return ad;

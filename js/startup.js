@@ -3,19 +3,36 @@
  const root=document.documentElement,splash=document.getElementById('arevBoot'),status=document.getElementById('arevBootStatus');
  if(!splash)return;
  const ru=typeof lang!=='undefined'&&lang==='ru';
- const timeout=new Promise((_,reject)=>setTimeout(()=>reject(new Error('startup')),12000));
- const ready=async()=>{
+ const animate=()=>!!window.AndroidHost&&!document.hidden&&!matchMedia('(prefers-reduced-motion: reduce)').matches;
+ let finished=false,failed=false,fadeFallback;
+ const finish=()=>{
+  if(failed||finished)return;
+  finished=true;clearTimeout(fadeFallback);
+  root.classList.remove('arev-boot','arev-opened');
+  requestAnimationFrame(()=>requestAnimationFrame(()=>{
+   try{window.AndroidHost?.startupRendered?.()}catch(e){}
+  }));
+ };
+ const fail=()=>{
+  if(finished||failed)return;
+  failed=true;clearTimeout(guard);
+  splash.dataset.failed='1';
+  status.textContent=ru?'Не удалось открыть ArevChat.':'Could not open ArevChat.';
+  const retry=document.getElementById('arevBootRetry');retry.hidden=false;retry.textContent=ru?'Повторить':'Try again';retry.onclick=()=>location.reload();
+ };
+ const guard=setTimeout(fail,12000);
+ const content=async()=>{
   if(typeof authPage!=='function'||typeof codeEnsure!=='function'||typeof window.arevSignupConsent?.read!=='function')throw Error('startup assets');
   await window.arevInitialRender;
   if(!document.getElementById('pageLogin')?.querySelector('[data-act=loginMenu]'))throw Error('startup layout');
  };
- Promise.race([ready(),timeout]).then(()=>{
-  root.classList.remove('arev-boot');
-  requestAnimationFrame(()=>requestAnimationFrame(()=>{
-   try{window.AndroidHost?.startupRendered?.()}catch(e){}
-  }));
- },()=>{
-  status.textContent=ru?'Не удалось открыть ArevChat.':'Could not open ArevChat.';
-  const retry=document.getElementById('arevBootRetry');retry.hidden=false;retry.textContent=ru?'Повторить':'Try again';retry.onclick=()=>location.reload();
- });
+ Promise.all([content(),window.__arevLaunchReady]).then(()=>{
+  if(failed)return;
+  clearTimeout(guard);
+  if(!animate()){finish();return}
+  // The actual screen is ready underneath before the logo moves. No second loading stage.
+  splash.addEventListener('animationend',e=>{if(e.target===splash&&e.animationName==='arevLaunchOut')finish()});
+  root.classList.replace('arev-boot','arev-opened');
+  fadeFallback=setTimeout(finish,325);
+ },fail);
 })();
