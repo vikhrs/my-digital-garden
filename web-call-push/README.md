@@ -1,24 +1,12 @@
-# ArevChat browser call notifications
+# Browser push for ArevChat calls
+The web client is attached only to the main GitHub Pages messenger. In Settings, enable **Browser call notifications** in a supported secure browser. Registration is opt-in and uses the existing Firebase project. The private Firebase credential remains in the existing Edge Function secret.
 
-Browser components for the main ArevChat site. They are **not activated** in
-the current production page. No Android bridge or service is changed.
+The backend binds a dedicated browser registration to the canonical Supabase user and a current Auth session. Session deletion cascades to the subscription; expired sessions, changed family/username, and blocked/deleted profiles do not receive notifications. The browser also guards notification display by recipient and browser binding. Logout/disable clears the local binding and sends the opaque removal proof. A local-only sign-in-code import does not create a verified Auth session and cannot enable web push.
 
-* Call `connectWebCallPush` from the web opt-in button. The callback must bind
-  the FCM registration token to a server-verified ArevChat account, not to an
-  unverified username or browser-supplied recipient ID.
-* Register the dedicated service worker with its own scope: do not replace the
-  existing site worker. Keep the Firebase provisioning detail in browser code
-  limited to the public configuration and public VAPID key.
-* Server: add web-specific, expiring token registrations; remove them on
-  logout/revocation. Use the existing Firebase project and send data-only FCM
-  events to the verified recipient's web tokens. Do not mix them into Android's
-  token table without filtering platforms. Incoming offers must exist before
-  a visible push; missed calls are only cancellations/timeouts before answer.
-* Page: connect onMessage and the worker click to the real, authenticated
-  call/chat flow, re-checking the call and recipient after opening. A closed
-  tab cannot itself accept a call; the user must open the site.
-* Release: test real browser registration and a call between two test accounts,
-  with the receiving tab open, backgrounded and closed. Verify incoming,
-  missed, declined and answered states and that Android still works unchanged.
+The server follows the existing Android trusted call event path with a separate background web fan-out. Native Android routing, token table, payload, signing, and return behavior are unchanged. Web-originated push sends only to browser registrations and only after publishing the offer. Duplicate/reordered notices are filtered; an acknowledged call is not shown as missed. Clicking a live notification opens or focuses the existing messenger; it does not accept a call automatically. Reading encrypted call signaling still uses the normal messenger flow.
 
-Run local contract checks: `node web-call-push/events.test.cjs`.
+## Deploy
+Apply only `server/schema.sql` to the existing ArevChat database. Publish `server/index.ts` as the entrypoint of `push-fcm-new`, with `server/web-calls.mjs` as its adjacent dependency, and retain the existing gateway configuration. Do not apply older project-setup scripts. Rollback is to restore the previous Edge bundle and web commit; the new subscription data then stays inert.
+
+## Verification
+`node events.test.cjs`. The SQL and service-worker fixtures use `@electric-sql/pglite@0.3.15` and `fake-indexeddb@6.2.4`. For a live check, use two controlled accounts with verified Web sessions. Opt in at Settings; close the recipient tab; dial from the other account; check Incoming, then hang up unanswered and check Missed. Repeat answered and declined, check that no Missed notification replaces a terminal state, and confirm that turning notifications off stops delivery. Browser/system notification permissions still apply; a suspended or force-stopped browser depends on its operating system.

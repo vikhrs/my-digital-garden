@@ -900,9 +900,14 @@ async function start(u,history){
  me=u;localStorage.psMe=u;localStorage.removeItem('gAuthChoice');void window.arevAccount.bindAuthorized(u,starting);await Promise.allSettled([loadMsgStore(),idKeys()]);if(me!==u)return;if(history){try{if(!await window.arevHistoryTransfer.apply(u,history))toast(arevCaptchaWord('История загружена, но не вся сохранилась на устройстве.','History loaded, but some could not be saved on this device.'))}catch(e){toast(arevCaptchaWord('Не удалось сохранить историю на устройстве.','Could not save chat history on this device.'))}}try{addMyAcc(u)}catch(e){}lockApp();setTimeout(checkSched,3000);$('#auth').style.display='none';$('#app').style.display='flex';updateMeAv();purgeBots();migrateSeen();famStart(u).catch(e=>{console.error(e);toast('Could not connect to the family channel: '+(e&&e.message?e.message:e))}).finally(()=>{try{if(me!==u)return;if(view==='chat'&&$('#ml')){chatState();drawMsgs()}else render()}catch(e){}});try{if(localStorage.gView==='chat'&&(!localStorage.gChat||localStorage.gChatMe!==me||!String(localStorage.gChat).split('::').includes(me))){localStorage.gView='chats';localStorage.removeItem('gChat')}}catch(e){}
 goRestore();const __nav=document.querySelector('nav');if(__nav&&view!=='chat')__nav.style.display='';
 codeEnsure();
+void window.arevWebCalls?.resume();
 window.__annNeeded=false;
 try{const pending=localStorage.gLoginPend==='1';localStorage.removeItem('gLoginPend');const switched=localStorage.gAccSwitched==='1';localStorage.removeItem('gAccSwitched');window.__annNeeded=pending&&!switched}catch(e){window.__annNeeded=false}sysEnsure();setTimeout(devAnnounce,2500);setTimeout(devAnnounce,8000);try{localStorage.removeItem('gAddFrom');localStorage.removeItem('psPushText');const ab=document.getElementById('addBack');if(ab)ab.remove()}catch(e){}setTimeout(sbDiag,1500);setTimeout(pushSync,2500);setTimeout(regSync,300)}
-function logout(keep){if(window.AndroidPush){forgetPushDevice(me);AndroidPush.clear();}try{window.__safeSnap()}catch(e){}try{peer&&peer.destroy()}catch{}try{const o={};Object.keys(localStorage).forEach(k=>{if(k!=='psMe'&&/^(ps|g)/.test(k)&&(keep===true||k!=='psLang2'))o[k]=localStorage.getItem(k)});window.name='ARV:'+JSON.stringify(o)}catch(e){}if(keep!==true){try{localStorage.gAuthChoice='1';localStorage.gAccs=JSON.stringify(myAccs().filter(x=>x!==me))}catch(e){}try{localStorage.removeItem('psLang2')}catch(e){}}try{localStorage.removeItem('psMe')}catch(e){}try{sessionStorage.setItem('psForcedOut','1')}catch(e){}location.reload()}
+function logout(keep){const cleanup=window.arevWebCalls?.active()?window.arevWebCalls.beforeExit(me):null;
+ if(cleanup){void Promise.race([cleanup.catch(()=>{}),new Promise(r=>setTimeout(r,450))]).then(()=>arevLogoutNow(keep));return}
+ arevLogoutNow(keep)
+}
+function arevLogoutNow(keep){if(window.AndroidPush){forgetPushDevice(me);AndroidPush.clear();}try{window.__safeSnap()}catch(e){}try{peer&&peer.destroy()}catch{}try{const o={};Object.keys(localStorage).forEach(k=>{if(k!=='psMe'&&/^(ps|g)/.test(k)&&(keep===true||k!=='psLang2'))o[k]=localStorage.getItem(k)});window.name='ARV:'+JSON.stringify(o)}catch(e){}if(keep!==true){try{localStorage.gAuthChoice='1';localStorage.gAccs=JSON.stringify(myAccs().filter(x=>x!==me))}catch(e){}try{localStorage.removeItem('psLang2')}catch(e){}}try{localStorage.removeItem('psMe')}catch(e){}try{sessionStorage.setItem('psForcedOut','1')}catch(e){}location.reload()}
 
 function purgeBots(){const db=users();let ch=false;for(const k of Object.keys(db)){if(db[k].bot||k==='__botsSeeded'){delete db[k];ch=true}}if(ch){saveUsers(db);saveIdx(chatIdx().filter(k=>!k.split('::').some(x=>!db[x])))}}
 try{if(!localStorage.gBotsPurged){purgeBots();localStorage.gBotsPurged='1'}}catch(e){}
@@ -1777,7 +1782,7 @@ let regBusy=false,regGate=false,adHintPending=false;
 function regWipeLocal(u){try{const db=users();delete db[u];saveUsers(db);const idx=chatIdx(),keep=[];idx.forEach(k=>{if(k.split('::').includes(u)){try{localStorage.removeItem('psM2_'+k)}catch(e){}}else keep.push(k)});saveIdx(keep);Object.keys(localStorage).forEach(k=>{if(k.endsWith('_'+u)&&/^(ps|g)/.test(k))localStorage.removeItem(k)});localStorage.gAccs=JSON.stringify(myAccs().filter(x=>x!==u))}catch(e){}}
 function wipeSweep(){return;try{if(!ADS.wipe)return;const db=users();Object.keys(db).forEach(u=>{const c=db[u];if(!c||c.bot||u===SYSU||u===me)return;if((c.rt||c.t||0)<ADS.wipe)regWipeLocal(u)});try{renderAuthTiles()}catch(e){}}catch(e){}}
 setInterval(()=>{if(!me&&!document.hidden){adSync().then(()=>{regRebuild();wipeSweep();if(!me)renderAuthTiles()}).catch(()=>{})}},4000);
-async function regGateShow(st){if(regGate)return;regGate=true;const who=me,del=st==='deleted',blocked=st==='blocked';
+async function regGateShow(st){if(regGate)return;regGate=true;void window.arevWebCalls?.beforeExit(me);const who=me,del=st==='deleted',blocked=st==='blocked';
  const wording=(ru,en)=>arevCaptchaWord(ru,en);
  const title=del?wording('Аккаунт удалён администратором','Account deleted by an administrator'):blocked?wording('Доступ к аккаунту заблокирован','Account access blocked'):wording('Аккаунт больше недоступен','Account unavailable');
  try{localStorage.removeItem('psMe');localStorage.removeItem('gAddFrom');sessionStorage.setItem('psForcedOut','1')}catch(_){}
@@ -2642,6 +2647,10 @@ if(call){return}const c=callObj(uid(),u,video);call=c;c.outgoing=true;window.And
 try{const pc=newPC(c),off=await pc.createOffer();await pc.setLocalDescription(off);const evt={t:'csig',from:me,to:u,cid:c.cid,k:'offer',d:await zipS(off.sdp),video:!!video,nick:nickOf(me),ts:Date.now()};
 if(call!==c)return;
 const delivery=pub(evt);c.offerStarted=true;
+if(window.arevWebCalls){
+ const owner=evt.from;
+ c.webPush=delivery.then(()=>window.arevWebCalls.send(owner,u,c.cid,'call',c.video)).catch(()=>{});
+}
 if(window.AndroidPush){c.callPush=sendCallPush(c,'call');cs={id:c.cid,u,video:!!video,answered:false,t0:Date.now()};callTimer=setTimeout(()=>arevFinishOutgoing(c.cid,'no_answer'),45000)}
 c.ready=true;flushOut(c);await delivery;if(call!==c)return}catch(e){if(call===c&&!c.up){toast(t('netNoLib'));endCall()}return}
 if(!window.AndroidPush){cs={id:c.cid,u,video:!!video,answered:false,t0:Date.now()};callTimer=setTimeout(()=>arevFinishOutgoing(c.cid,'no_answer'),45000)}}
@@ -2689,7 +2698,7 @@ function incomingCall(c){if(window.AndroidCall){
   }
   AndroidPush.presented(c.cid||'');
   callRoute(c.video?'speaker':'ear');setTimeout(()=>{if(pendingCall===c)declineCall(true)},Math.max(0,(c.expires||Date.now()+45000)-Date.now()));
-}else notifyLocal(t('callFrom')+' '+(c.nick||c.u),c.video?t('callVid'):t('callAud'),'call',true);
+}else if(!window.arevWebCalls?.active())notifyLocal(t('callFrom')+' '+(c.nick||c.u),c.video?t('callVid'):t('callAud'),'call',true);
 const u=c.u;ringStart('in');
 if(window.AndroidPush?.showIncoming?.(c.cid||''))return;
 openSheet(`<div style="text-align:center;padding:10px">${av(u,72)}<h3>${esc(c.nick||nickOf(u))}</h3><div class="sub">${c.video?t('callVid'):t('callAud')}</div><button class="btn" data-act="callYes">${t('nbAccept')}</button><button class="btn ghost" data-act="callNo">${t('nbDecline')}</button></div>`)}
@@ -2706,7 +2715,8 @@ async function acceptCall(){
   const pc=newPC(c);await pc.setRemoteDescription({type:'offer',sdp:p.sdp});if(call!==c)return;
   c.remoteSet=true;void addIce(c,c.q.splice(0));
   const ans=await pc.createAnswer();await pc.setLocalDescription(ans);const d=await zipS(ans.sdp);if(call!==c)return;
-  const delivery=pub({t:'csig',from:me,to:p.u,cid:p.cid,k:'answer',d,ts:Date.now()});
+  const owner=me,delivery=pub({t:'csig',from:owner,to:p.u,cid:p.cid,k:'answer',d,ts:Date.now()});
+  if(window.arevWebCalls)void delivery.then(()=>window.arevWebCalls.finish(owner,p.u,p.cid,'answered',p.video)).catch(()=>{});
   if(call===c){c.ready=true;flushOut(c)}
   await delivery;
  }catch(e){if(call===c&&!c.up){toast(e?.name==='NotAllowedError'||e?.name==='NotReadableError'?(window.AndroidHost?AndroidHost.captureError(p.video):t('noMedia')):t('callFail'));endCall()}}
@@ -2716,6 +2726,7 @@ function declineCall(expired=false){
  if(c&&!expired){
   const key=c.u+':'+c.cid;if(signalEnds.size>=256)signalEnds.delete(signalEnds.keys().next().value);
   signalEnds.set(key,Date.now());delete earlyIce[key];c.close();
+  void window.arevWebCalls?.finish(me,c.u,c.cid,'declined',c.video);
  }
  if(c&&window.AndroidPush)try{
   AndroidPush.incomingOutcome(c.cid,c.u||'',c.nick||'',!!c.video,expired?'missed':'declined');
@@ -2731,7 +2742,10 @@ sendEvt({t:'callrec',id:x.id,from:me,to:x.u,video:x.video,st,outcome:x.outcome,d
 if(localStream){localStream.getTracks().forEach(x=>x.stop());localStream=null}
 const c=call;call=null;window.__arevPip(false);$('#call').classList.remove('arev-call-min','arev-camera-off');arevAudioDockSync();if(c){window.AndroidCall?.inactive?.(c.cid);if(window.AndroidPush){AndroidPush.done(c.cid);if(c.outgoing&&c.offerStarted&&!c.remoteEnded&&c.cid&&c.u){
   void sendCallPush(c,wasAnswered?'cancel':'missed');
-}};try{c.close()}catch{}}$('#call').style.display='none';$('#callAv').style.display='none';$('#rv').srcObject=null;$('#lv').srcObject=null;restoreCallAudioSession();callRoute('off')}
+}}else if(c.webPush&&c.outgoing&&!c.remoteEnded&&me){
+  const owner=me;
+  void c.webPush.then(()=>window.arevWebCalls?.send(owner,c.u,c.cid,wasAnswered?'cancel':'missed',c.video)).catch(()=>{});
+};try{c.close()}catch{}}$('#call').style.display='none';$('#callAv').style.display='none';$('#rv').srcObject=null;$('#lv').srcObject=null;restoreCallAudioSession();callRoute('off')}
 function toggleMute(){if(!localStream)return;isMuted=!isMuted;localStream.getAudioTracks().forEach(x=>x.enabled=!isMuted);$('#muteB').innerHTML=ic(isMuted?'micoff':'mic');$('#muteB').style.background=isMuted?'#e5384f':'#333';toast(isMuted?t('micOff'):t('micOn'))}
 function toggleCam(){if(!localStream)return;camOff=!camOff;$('#call').classList.toggle('arev-camera-off',camOff);localStream.getVideoTracks().forEach(x=>x.enabled=!camOff);$('#camB').style.background=camOff?'#e5384f':'#333';$('#lv').style.opacity=camOff?.25:1;if(call&&call.cid)sendSig(call.u,call.cid,'cam',!camOff)}
 async function findOnline(u){toast(t('searching'));if(!peer||!peerReady){toast(t('netNoLib'));return}
@@ -6228,4 +6242,5 @@ const b=e.target.closest&&e.target.closest('[data-ib]');if(b){e.preventDefault()
 })();
 </script>
 <link rel="stylesheet" href="js/aurora.css?v=147-web1">
+<script type="module" src="web-call-push/messenger.mjs"></script>
 </body></html>

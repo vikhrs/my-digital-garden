@@ -12,7 +12,7 @@ export function supportsWebCallPush() {
 
 /* Call directly from the opt-in button. bindVerifiedToken is supplied by the
    messenger after it has verified the signed-in account on its own server. */
-export async function connectWebCallPush(bindVerifiedToken, onForeground = () => {}) {
+export async function connectWebCallPush(bindVerifiedToken, onForeground = () => {}, { renew = false } = {}) {
   if (typeof bindVerifiedToken !== "function" || !supportsWebCallPush()) return { ok:false, reason:"unsupported" };
   const permission = Notification.permission === "default"
     ? await Notification.requestPermission()
@@ -27,14 +27,22 @@ export async function connectWebCallPush(bindVerifiedToken, onForeground = () =>
     || firebase.initializeApp(globalThis.arevWebFirebase, name);
   const messaging = fcm.getMessaging(fbApp);
   const serviceWorkerRegistration = await navigator.serviceWorker.register(new URL("sw.js", appScope), { scope: appScope.href });
+  // navigator.serviceWorker.ready refers to the page scope, not this dedicated worker.
+  if(!serviceWorkerRegistration.active)await new Promise((resolve,reject)=>{
+    const w=serviceWorkerRegistration.installing||serviceWorkerRegistration.waiting;
+    const timeout=setTimeout(()=>done(new Error("service worker activation timed out")),12000);
+    const changed=()=>{if(serviceWorkerRegistration.active?.state==="activated")done();else if(w?.state==="redundant")done(new Error("service worker failed"))};
+    const done=e=>{clearTimeout(timeout);w?.removeEventListener("statechange",changed);e?reject(e):resolve()};
+    w?.addEventListener("statechange",changed);changed();
+  });
   const token = await fcm.getToken(messaging, {
     vapidKey: globalThis.arevWebVapid,
     serviceWorkerRegistration
   });
   const result = await bindVerifiedToken(token);
   if (!result?.ok) {
-    await fcm.deleteToken(messaging).catch(() => {});
-    return { ok:false, reason:"account_binding_failed" };
+    if(!renew)await fcm.deleteToken(messaging).catch(() => {});
+    return { ok:false, reason:result?.reason || "account_binding_failed" };
   }
   const stop = fcm.onMessage(messaging, onForeground);
   return { ok:true, stop, forget: async () => { stop(); await fcm.deleteToken(messaging); } };

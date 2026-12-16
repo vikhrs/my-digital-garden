@@ -1,0 +1,54 @@
+import assert from "node:assert/strict";
+import {readFile} from "node:fs/promises";
+import {PGlite} from "@electric-sql/pglite";
+const db = new PGlite();
+const owner="11111111-1111-4111-8111-111111111111", peer="22222222-2222-4222-8222-222222222222";
+const login="33333333-3333-4333-8333-333333333333", other="44444444-4444-4444-8444-444444444444";
+const browser="55555555-5555-4555-8555-555555555555";
+await db.exec(`
+ create role anon;create role authenticated;create role service_role bypassrls;
+ create schema auth;create table auth.users(id uuid primary key);
+ create table auth.sessions(id uuid primary key,user_id uuid not null references auth.users(id),not_after timestamptz);
+ create table public.profiles(id uuid primary key,username text not null,is_banned boolean,family_code text);
+ insert into auth.users values('${owner}'),('${peer}');
+ insert into auth.sessions values('${login}','${owner}',now()+interval '1 hour'),('${other}','${peer}',null);
+ insert into public.profiles values('${owner}','fixture',false,'fam'),('${peer}','peer',false,'fam');
+`);
+await db.exec(await readFile(new URL("./schema.sql",import.meta.url),"utf8"));
+await db.exec(`insert into public.arev_web_call_subscriptions(binding,owner_id,login_id,username,family_hash,topic,token,forget_hash,expires_at)
+ values('${browser}','${owner}','${login}','fixture','hash','target','token','opaque',now()+interval '1 day');`);
+for(const role of ["anon","authenticated"]){
+  await db.exec("set role "+role);
+  await assert.rejects(db.query("select token from public.arev_web_call_subscriptions"),/permission denied/);
+  await assert.rejects(db.query("select * from public.arev_web_call_targets('target','fam','hash')"),/permission denied/);
+  await assert.rejects(db.query("select public.arev_web_call_transition('peer','target','id','call')"),/permission denied/);
+  await db.exec("reset role");
+}
+await db.exec("set role service_role");
+const session=async(id,l)=>(await db.query("select public.arev_web_call_session($1,$2) as ok",[id,l])).rows[0].ok;
+const targets=async(fam,hash="hash")=>(await db.query("select * from public.arev_web_call_targets('target',$1,$2)",[fam,hash])).rows;
+const transition=async(type,id="id")=>(await db.query("select public.arev_web_call_transition('peer','target',$1,$2) as ok",[id,type])).rows[0].ok;
+assert.equal(await session(owner,login),true);
+assert.equal(await session(peer,login),false);
+assert.equal((await targets("fam")).length,1);
+assert.deepEqual(await targets("another family"),[]);
+assert.deepEqual(await targets("fam","different hash"),[]);
+assert.equal(await transition("call"),true);
+assert.equal(await transition("call"),false);
+assert.equal(await transition("missed"),true);
+assert.equal(await transition("missed"),false);
+assert.equal(await transition("call","answered"),true);
+assert.equal(await transition("answered","answered"),true);
+assert.equal(await transition("missed","answered"),false);
+assert.equal(await transition("missed","unknown"),false);
+await db.exec("reset role");
+await db.exec("update public.profiles set is_banned=true");
+assert.deepEqual(await targets("fam"),[]);
+await db.exec("update public.profiles set is_banned=false");
+await db.query("update auth.sessions set not_after=now()-interval '1 second' where id=$1",[login]);
+assert.equal(await session(owner,login),false);
+assert.deepEqual(await targets("fam"),[]);
+await db.query("delete from auth.sessions where id=$1",[login]);
+assert.equal((await db.query("select count(*) from public.arev_web_call_subscriptions")).rows[0].count,0);
+await db.close();
+console.log("PASS RLS, privileged RPC, login ownership, family, replay, missed vs answered, ban, expiry and cascading revocation");
