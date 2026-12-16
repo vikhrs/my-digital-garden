@@ -1,0 +1,112 @@
+/* ArevChat web: use the same Emerald Noir palette on both sides of sign-in. */
+html body #auth {
+  --auth-panel:#0e1311;
+  --auth-field:#171e1b;
+  --auth-edge:#34423b;
+  --auth-fg:var(--text,#eef3f0);
+  --auth-muted:#a5b3ac;
+  --auth-accent:var(--a,#2ee6a6);
+  --auth-on-accent:#03140d;
+  min-height:0;
+  place-items:center;
+  align-items:safe center;
+  overflow:auto;
+  padding:max(18px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(18px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));
+  scrollbar-color:var(--auth-edge) transparent;
+}
+html body #auth > .card {
+  width:100%;
+  max-width:440px;
+  margin:0;
+  padding:clamp(18px,5vw,32px);
+  background:var(--auth-panel)!important;
+  border:1px solid var(--auth-edge)!important;
+  border-radius:24px!important;
+  box-shadow:0 20px 52px #0006!important;
+  -webkit-backdrop-filter:none!important;
+  backdrop-filter:none!important;
+  color:var(--auth-fg);
+  font-family:var(--font);
+}
+html body #auth > .card .logo {
+  display:flex;
+  align-items:center;
+  gap:12px;
+  min-height:46px;
+  color:var(--auth-fg)!important;
+  -webkit-text-fill-color:var(--auth-fg)!important;
+  background:none!important;
+  text-shadow:none!important;
+  font-size:clamp(23px,6vw,29px);
+  font-weight:750;
+  letter-spacing:-.025em;
+}
+html body #auth > .card .logo::before {
+  content:"";
+  display:block;
+  width:44px;
+  height:44px;
+  flex:0 0 44px;
+  border-radius:50%;
+  background:#080d0a url("../assets/icons/arevchat-icon.jpg") center/cover no-repeat;
+}
+html body #auth > .card > .logo + .sub {margin-top:7px}
+html body #auth .sub,html body #auth #rConsent {color:var(--auth-muted);line-height:1.55}
+html body #auth input:not([type="checkbox"]) {
+  min-height:48px;
+  padding:12px 14px;
+  border:1px solid var(--auth-edge)!important;
+  background:var(--auth-field)!important;
+  color:var(--auth-fg)!important;
+  font-size:16px;
+  box-shadow:none!important;
+}
+html body #auth input::placeholder {color:var(--auth-muted);opacity:1}
+html body #auth input:not([type="checkbox"]):focus {
+  border-color:var(--auth-accent)!important;
+  box-shadow:0 0 0 3px #2ee6a62b!important;
+}
+html body #auth .btn {
+  min-height:46px;
+  border:1px solid transparent!important;
+  background:var(--auth-accent)!important;
+  color:var(--auth-on-accent)!important;
+  font-weight:700;
+  box-shadow:none!important;
+}
+html body #auth .btn.ghost {
+  border-color:var(--auth-edge)!important;
+  background:var(--auth-field)!important;
+  color:var(--auth-fg)!important;
+}
+html body #auth .btn:disabled {
+  background:#26352e!important;
+  border-color:var(--auth-edge)!important;
+  color:#b3beb8!important;
+  cursor:not-allowed;
+  transform:none;
+  filter:none;
+}
+html body #auth :is(.btn,.auth-saved-item,a,input[type="checkbox"]):focus-visible {
+  outline:2px solid var(--auth-accent)!important;
+  outline-offset:3px;
+}
+html body #auth #rConsent a {color:var(--auth-accent)}
+html body #auth #rConsent input[type="checkbox"] {
+  accent-color:var(--auth-accent);
+  color-scheme:dark;
+}
+html body #auth .auth-saved-item {
+  border-color:var(--auth-edge);
+  background:var(--auth-field);
+  color:var(--auth-fg);
+  min-height:48px;
+}
+html:not(.hasme) body #sheet .box:has([data-act="liPass"]) {
+  background:#0e1311!important;
+  border-color:#34423b!important;
+  color:#eef3f0!important;
+}
+@media (max-height:620px) {
+  html body #auth {align-items:start}
+}
