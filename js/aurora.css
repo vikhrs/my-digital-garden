@@ -423,11 +423,16 @@ html body #rec.gfFl:not(.voice) {background:#fff!important}
 
 /* Fast press feedback without synthesizing clicks or breaking swipe/hold. */
 html body :is(.pi[data-act],.atile[data-act],.tQuick[data-act],[data-person],[data-find],a.arev-about-link) {touch-action:manipulation}
-html:not(.lg-off) body nav #lgPill:not(.drag) {transition:left .15s ease-out,width .12s ease-out,top .12s ease-out,transform .15s ease-out,opacity .10s}
+html:not(.lg-off) body nav .nb {touch-action:none}
+html:not(.lg-off) body nav.lg-sliding .nb.on:not(.hot) {color:var(--ar-muted,#aab1c9)!important}
+html:not(.lg-off) body nav #lgPill:not(.drag) {
+  transition:transform .31s cubic-bezier(.23,.88,.32,1.13),opacity .15s;
+}
 html:not(.lg-off) body nav .nb {transition:color .08s linear}
 html body :is(.agov,#rec:not(.voice),#rec.voice) {animation-duration:.10s}
 @media (prefers-reduced-motion:reduce) {
   html:not(.lg-off) body nav :is(#lgPill,.nb) {transition:none!important}
+  html:not(.lg-off) body nav #lgPill.drag {transform:translate3d(var(--lg-x,0px),0,0)}
   html body :is(.agov,#rec) {animation:none!important}
 }
 
