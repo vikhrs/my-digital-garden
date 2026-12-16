@@ -707,3 +707,24 @@ html body #ml .rxc.on {
   html body #pop.msg .prx button {transition:none!important}
   html body #pop.msg .prx button:active {transform:none}
 }
+
+/* The logout confirmation lives outside #sheet, so style its actions separately. */
+html body .arev-logout-confirm > div {
+  background:var(--ar-card,var(--card))!important;
+  color:var(--ar-text,var(--text))!important;
+  border:1px solid var(--ar-line,var(--line));
+}
+html body .arev-logout-confirm > div > button.btn[data-y] {
+  background:var(--ar-accent,#acb2ff)!important;
+  border:1px solid transparent!important;
+  color:var(--ar-on-accent,#111329)!important;
+  box-shadow:none!important;
+  text-shadow:none!important;
+}
+html body .arev-logout-confirm > div > button.btn[data-n] {
+  background:var(--ar-raised,var(--card))!important;
+  border:1px solid var(--ar-line,var(--line))!important;
+  color:var(--ar-text,var(--text))!important;
+  box-shadow:none!important;
+  text-shadow:none!important;
+}
