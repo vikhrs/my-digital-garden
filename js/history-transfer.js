@@ -1,6 +1,13 @@
 'use strict';
 (()=>{
  const username=/^[a-z0-9_]{3,20}$/,messageId=/^[A-Za-z0-9_.:-]{1,150}$/;
+ const registration=/^[-A-Za-z0-9_]{1,72}$/;
+ const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+ const identity=(p,u)=>({
+  ...(typeof p?.ruid==='string'&&registration.test(p.ruid)?{ruid:p.ruid}:{}),
+  ...(Number.isSafeInteger(p?.rt)&&p.rt>0&&p.rt<=Date.now()+300000?{rt:p.rt}:{}),
+  ...(typeof p?.publicId==='string'&&uuid.test(p.publicId)?{publicId:p.publicId.toLowerCase(),publicName:username.test(p.publicName||'')?p.publicName:u}:{})
+ });
  const hex=(n)=>Array.from(crypto.getRandomValues(new Uint8Array(n)),x=>x.toString(16).padStart(2,'0')).join('');
  const chunk=18000,cap=8*1024*1024,expanded=32*1024*1024;
  const enc=new TextEncoder(),dec=new TextDecoder('utf-8',{fatal:true});
@@ -29,7 +36,7 @@
    if(!own(owner,k))continue;
    const a=items(owner,k,msgs(k));if(!a.length)continue;
    const peer=k.split('::').find(u=>u!==owner)||owner;
-   rooms.push([k,String(accounts[peer]?.nick||peer).slice(0,40),a])
+   rooms.push([k,String(accounts[peer]?.nick||peer).slice(0,40),a,identity(accounts[peer],peer)])
   }
   const cutoffs=Object.fromEntries(Object.entries(arevHistoryMarks(owner)).filter(([k,t])=>own(owner,k)&&Number.isSafeInteger(t)&&t>0));
   if(!rooms.length&&!Object.keys(cutoffs).length)return null;
@@ -52,7 +59,7 @@
    await hedgedPost(JSON.stringify({action:'post',rows}),12000,[0]);
    if(me!==owner||users()[owner]?.lc!==code)throw Error('Account changed');
   }
-  const descriptor={v:1,topic,key:b64u(secret),count,zip};
+  const descriptor={v:1,topic,key:b64u(secret),count,zip,rooms:rooms.length};
   previous={owner,code,sum,descriptor};return descriptor
  }
  async function fetchHistory(owner,uid,d){
@@ -78,15 +85,27 @@
   if(s?.v!==1||s.owner!==owner||s.uid!==String(uid||'')||!Array.isArray(s.rooms))throw Error('Wrong history owner');
   return s
  }
- async function apply(owner,s){
+ async function apply(owner,s,report){
   if(me!==owner||s?.owner!==owner||String(users()[owner]?.ruid||'')!==s.uid)return;
   if(s.cutoffs&&typeof s.cutoffs==='object')for(const [k,t] of Object.entries(s.cutoffs))if(arevHistoryOwner(k,owner))wipeChat(k,t);
   const idx=new Set(chatIdx()),accounts=users(),touched=[];
   for(const r of s.rooms){
    if(!Array.isArray(r)||!own(owner,r[0]))continue;
-   const [k,n,incoming]=r,history=arevHistoryFilter(k,items(owner,k,incoming));if(!history.length)continue;
+   const [k,n,incoming,metadata]=r,history=arevHistoryFilter(k,items(owner,k,incoming));if(!history.length)continue;
    const peer=k.split('::').find(u=>u!==owner)||owner;
-   if(peer!==owner&&peer!==SYSU&&!Object.hasOwn(accounts,peer))Object.defineProperty(accounts,peer,{value:{nick:String(n||peer).slice(0,40),peer:true,hash:'peer:',t:Date.now()},enumerable:true,writable:true,configurable:true});
+   if(peer!==owner&&peer!==SYSU){
+    const incomingIdentity=identity(metadata,peer),cached=Object.hasOwn(accounts,peer)?accounts[peer]:null;
+    // Preserve the account generation needed to distinguish a removed
+    // registration from a later, valid user with the same handle.
+    if(cached&&((cached.ruid&&incomingIdentity.ruid&&cached.ruid!==incomingIdentity.ruid)||
+       (cached.publicId&&incomingIdentity.publicId&&String(cached.publicId).toLowerCase()!==incomingIdentity.publicId)))continue;
+    if(!cached)Object.defineProperty(accounts,peer,{value:{...incomingIdentity,nick:String(n||peer).slice(0,40),peer:true,hash:'peer:',t:Date.now()},enumerable:true,writable:true,configurable:true});
+    else if(cached.peer){
+     if(!cached.ruid&&incomingIdentity.ruid)cached.ruid=incomingIdentity.ruid;
+     if(!cached.rt&&incomingIdentity.rt)cached.rt=incomingIdentity.rt;
+     if(!cached.publicId&&incomingIdentity.publicId){cached.publicId=incomingIdentity.publicId;cached.publicName=incomingIdentity.publicName}
+    }
+   }
    const byId=new Map(msgs(k).map(m=>[m.id,m]));
    for(const m of history){
     const old=byId.get(m.id);if(!old){byId.set(m.id,m);continue}
@@ -99,7 +118,9 @@
   saveUsers(accounts);saveIdx([...idx]);
   // Use the device's encrypted message store. No write to the legacy backup here.
   const stored=await Promise.allSettled(touched.map(k=>persistMsgs(k)));
-  return stored.every(r=>r.status==='fulfilled')
+  const saved=stored.filter(r=>r.status==='fulfilled'&&r.value!==false).length;
+  if(typeof report==='function')report({rooms:touched.length,stored:saved});
+  return saved===touched.length
  }
  window.arevHistoryTransfer=Object.freeze({pack,fetch:fetchHistory,apply});
 })();

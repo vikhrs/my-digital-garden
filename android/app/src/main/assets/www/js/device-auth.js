@@ -12,8 +12,8 @@ function codeSheetPrepare(owner,a,key){
  const run=(async()=>{
   const ok=await codePush(true,()=>window.arevHistoryTransfer.pack(owner,a.lc));
   if(!codeSheetCurrent(owner,key))return 'changed';
-  if(ok!==true)return typeof ok==='string'?ok:'unavailable';
-  codeSheetReady={key,until:Date.now()+10000};
+  if(!ok?.ready)return typeof ok==='string'?ok:'unavailable';
+  codeSheetReady={key,until:Date.now()+10000,rooms:ok.rooms};
   return 'ready';
  })();
  codeSheetFlight={key,run};
@@ -46,7 +46,7 @@ async function codePush(strict,prepareHistory){
    const still=()=>codeSheetCurrent(owner,codeSheetKey(owner,a));
    if(!still()||last?.rev)return false;
    if(last&&(last.u!==owner||last.t!==a.lcT||last.r!==a.ruid))return false;
-   if(last?.history||last?.historyReady===1)return true;
+   if(last?.history||last?.historyReady===1)return {ready:true,rooms:last.history?last.history.rooms:0};
    const history=await prepareHistory();
    if(!still())return false;
    const current=users()[owner];
@@ -56,7 +56,8 @@ async function codePush(strict,prepareHistory){
    if(beforeWrite&&(beforeWrite.u!==owner||beforeWrite.r!==a.ruid||beforeWrite.t!==a.lcT))return false;
    await codeWrite(c,rec,topic);
    const confirmed=await codeLast(c,topic);
-   return still()&&confirmed?.u===owner&&confirmed.r===a.ruid&&confirmed.t===a.lcT&&!confirmed.rev&&confirmed.historyReady===1&&confirmed.history?.topic===rec.history?.topic&&confirmed.history?.key===rec.history?.key;
+   const ready=still()&&confirmed?.u===owner&&confirmed.r===a.ruid&&confirmed.t===a.lcT&&!confirmed.rev&&confirmed.historyReady===1&&confirmed.history?.topic===rec.history?.topic&&confirmed.history?.key===rec.history?.key;
+   return ready?{ready:true,rooms:history?.rooms??0}:false;
   })();
   codeFlights.set(c,run);void run.finally(()=>{if(codeFlights.get(c)===run)codeFlights.delete(c)}).catch(()=>{});
  }
@@ -81,7 +82,8 @@ async function codeSheet(){
  const current=()=>box.isConnected&&codeSheetCurrent(owner,key);
  const show=()=>{
   big.textContent=fmtCode(c);big.hidden=false;box.__ready=c;copy.hidden=false;copy.style.display='';copy.disabled=false;
-  state.textContent=codeWord('Действует до ','Valid until ')+limit;
+  const rooms=codeSheetReady?.key===key?codeSheetReady.rooms:null;
+  state.textContent=(Number.isSafeInteger(rooms)?(rooms===0?codeWord('В коде нет сохранённых переписок. ','This code has no saved chats. '):codeWord('Переписок в копии: ','Chats in this copy: ')+rooms+'. '):'')+codeWord('Действует до ','Valid until ')+limit;
  };
  const fail=(message)=>{
   if(codeSheetReady?.key===key)codeSheetReady=null;
@@ -184,7 +186,7 @@ async function login(cArg){
   const db=users(),old=db[rec.u]||{};
   const gen=Number(rec.gs)||0;
   const generationSince=Number.isSafeInteger(gen)&&gen>0&&gen<=Date.now()+120000&&claim.publicId?gen:(old.ruid===rec.r?old.generationSince||0:0);
-  db[rec.u]=Object.assign(old.ruid===rec.r?old:{},{publicId:claim.publicId,publicName:claim.publicName,nick:rec.n,salt:'',hash:'code:'+rec.u,fam:rec.f||'',bio:rec.b||'',ruid:rec.r,rt:claim.rt,generationSince,lc:'',lcT:0,t:Date.now()});
+  db[rec.u]=Object.assign(old.ruid===rec.r&&!old.peer&&!old.bot&&!old.sys?old:{},{publicId:claim.publicId,publicName:claim.publicName,nick:rec.n,salt:'',hash:'code:'+rec.u,fam:rec.f||'',bio:rec.b||'',ruid:rec.r,rt:claim.rt,generationSince,lc:'',lcT:0,t:Date.now()});
   saveUsers(db);E.textContent='';localStorage.gLoginPend='1';await start(rec.u,history);
  }catch(e){E.textContent=e?.message||w('Не удалось войти.','Sign-in failed.')}finally{arevAuthBusy=false}
 }
