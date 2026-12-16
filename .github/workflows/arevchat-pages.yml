@@ -1,0 +1,66 @@
+name: Publish ArevChat to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: arevchat-pages
+  cancel-in-progress: false
+
+jobs:
+  package:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out main
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - name: Run sign-in regression tests
+        run: node tests/one-code-login.test.cjs
+      - name: Stage public web files
+        shell: bash
+        run: |
+          set -euo pipefail
+          site="${RUNNER_TEMP}/arevchat-pages"
+          mkdir -p "$site"
+          git archive HEAD -- \
+            index.html admin.html db.js manifest.webmanifest assets css js \
+            web-call-push/binding-store.js web-call-push/call-events.js \
+            web-call-push/client.mjs web-call-push/firebase-config.js \
+            web-call-push/messenger.mjs web-call-push/sw.js |
+            tar -x -C "$site"
+          test -s "$site/index.html"
+          test -s "$site/js/device-auth.js"
+          test -s "$site/js/directory.js"
+          test -s "$site/js/history-transfer.js"
+          test ! -d "$site/supabase"
+          test ! -d "$site/android"
+          if find "$site" -type l -print -quit | grep -q .; then
+            echo 'Symlinks must not be included in the Pages artifact.'
+            exit 1
+          fi
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@7b1f4a764d45c48632c6b24a0339c27f5614fb0b # v4
+        with:
+          path: ${{ runner.temp }}/arevchat-pages
+
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    needs: package
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
+    steps:
+      - name: Deploy to the existing Pages site
+        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4
+        id: pages
