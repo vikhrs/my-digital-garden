@@ -4,7 +4,7 @@ plugins {
     id 'com.google.gms.google-services'
 }
 // Keep versionCode incrementing by one. After 1.1.9, carry after nine.
-def arevReleaseSerial = 137
+def arevReleaseSerial = 138
 def arevVersionName = { int release ->
     if (release < 100) return "1.0."+release
     int nextMinor = 1 + (release - 100).intdiv(10)

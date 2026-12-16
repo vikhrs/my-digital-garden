@@ -67,7 +67,7 @@ function codeEnsure(){
  if(!window.__codeT)window.__codeT=setInterval(()=>{void codePush()},600000);
  if(!window.__codeW)window.__codeW=setInterval(()=>{void codeWatch()},5000);
 }
-function codeRow(){const a=users()[me]||{};return `<div class="r2" data-act="codeSheet"><div class="ico" style="background:#34c759;font-size:20px;line-height:1">🔒</div><div class="grow"><b>${X('Sign-in code')}</b><small>${a.lc&&codeLeft(a)?X('Valid for another')+' '+codeMin(codeLeft(a))+' '+X('min'):X('Tap to create')}</small></div></div>`}
+function codeRow(){const a=users()[me]||{};return `<div class="r2" data-act="codeSheet"><div class="ico" style="background:#34c759;font-size:20px;line-height:1">🔒</div><div class="grow"><b>${X('Sign-in code')}</b><small>${a.lc&&codeLeft(a)?X('Valid for another')+' '+codeMin(codeLeft(a))+' '+X('min'):X('Tap to create')}</small></div></div>${row('chat','#6978d7',esc(codeWord('Перенести переписки','Import chats')),esc(codeWord('По коду с другого устройства','Use a code from your other device')),'historyImport')}`}
 const codeWord=(ru,en)=>arevCaptchaWord(ru,en);
 async function codeSheet(){
  const owner=me,db=users(),a=db[owner];if(!a)return;
@@ -175,3 +175,66 @@ async function login(cArg){
   saveUsers(db);E.textContent='';localStorage.gLoginPend='1';await start(rec.u,history);
  }catch(e){E.textContent=e?.message||w('Не удалось войти.','Sign-in failed.')}finally{arevAuthBusy=false}
 }
+
+/* Copy an existing encrypted history snapshot without replacing the active login. */
+function historyImportSheet(){
+ const owner=me,a=users()[owner];
+ if(!owner||!a?.ruid||a.peer||regGate)return;
+ openSheet(`<div class="bar" style="justify-content:space-between"><b>${esc(codeWord('Перенести переписки','Import chats'))}</b><button class="ibtn" type="button" data-act="close">${ic('close')}</button></div><form data-history-import><label for="historyImportCode" class="sub">${esc(codeWord('Введи свежий код входа с устройства, где видны переписки. Ты останешься в своём аккаунте.','Enter a fresh sign-in code from the device that has your chats. You will stay signed in.'))}</label><input id="historyImportCode" required maxlength="32" autocapitalize="characters" autocomplete="off" spellcheck="false"><div class="err" role="status" aria-live="polite"></div><button type="submit" class="btn">${esc(codeWord('Перенести','Import'))}</button></form>`);
+}
+async function historyImport(form){
+ if(form.__busy)return;
+ const owner=me,start=users()[owner],input=form.querySelector('input'),status=form.querySelector('[role=status]'),button=form.querySelector('button[type=submit]'),c=normCode(input.value);
+ const current=()=>{
+  const a=users()[owner];
+  return form.isConnected&&me===owner&&!regGate&&a?.ruid===start?.ruid&&a?.publicId===start?.publicId;
+ };
+ const say=(ru,en)=>{if(current())status.textContent=codeWord(ru,en)};
+ const restore=()=>say('На другом устройстве открой «Безопасность → Код входа» и выпусти новый код.','On your other device, open Security → Sign-in code and generate a new code.');
+ if(!owner||!start?.ruid||start.peer||!current())return;
+ if(c.length!==12){say('Введи 12 символов кода входа.','Enter the 12-character sign-in code.');return}
+ if(c===start.lc){say('Нужен код с другого устройства, не с этого.','Use the code from the other device, not this one.');return}
+ form.__busy=true;button.disabled=true;
+ try{
+  const proof=await arevCaptchaSolve('login');
+  if(!proof||!current())return;
+  say('Проверяем код…','Checking code…');
+  const topic=await codeTopic(c);
+  const checked=await arevCaptchaPost('login',proof,{topic});
+  const rec=await codeFetch(c,checked.row);
+  if(!current())return;
+  if(!rec||rec.rev||!Number.isFinite(rec.t)||rec.t+CODE_TTL<=Date.now()){restore();return}
+  if(rec.u!==owner||rec.r!==start.ruid||(start.publicId&&rec.pid!==start.publicId)){
+   say('Код не от этого аккаунта.','This code belongs to a different account.');return
+  }
+  if(!rec.history){
+   say('В этом коде нет переписок. Создай свежий код на устройстве, где они видны.','This code has no chat history. Create a fresh code on the device that has your chats.');return
+  }
+  const account=await window.arevAccount.state(owner,start,{fresh:true});
+  if(!current())return;
+  if(account!=='ok'){status.textContent=window.arevAccount.word(account);return}
+  if(!DEVK){say('Хранилище недоступно. Открой ArevChat заново.','Local storage is unavailable. Reopen ArevChat.');return}
+  say('Загружаем переписки…','Loading your chats…');
+  const snapshot=await window.arevHistoryTransfer.fetch(owner,start.ruid,rec.history);
+  if(!current())return;
+  const latest=await codeLast(c,topic);
+  if(!current())return;
+  if(!latest||latest.rev||latest.u!==owner||latest.r!==start.ruid||latest.t!==rec.t||latest.t+CODE_TTL<=Date.now()||latest.history?.topic!==rec.history.topic){restore();return}
+  await codeConsume(c,owner);
+  if(!current())return;
+  const saved=await window.arevHistoryTransfer.apply(owner,snapshot);
+  if(!current())return;
+  input.value='';
+  if(saved){closeSheet();toast(codeWord('Переписки перенесены','Chats imported'));render()}
+  else say('Не все переписки сохранились. Проверь свободное место и попробуй с новым кодом.','Not all chats were saved. Check available storage and retry with a fresh code.');
+ }catch(_){say('Не удалось перенести переписки. Проверь интернет и попробуй с новым кодом.','Could not import chats. Check your connection and try a fresh code.')}
+ finally{form.__busy=false;button.disabled=false}
+}
+document.addEventListener('click',e=>{
+ const row=e.target.closest?.('[data-act="historyImport"]');if(!row)return;
+ e.preventDefault();e.stopImmediatePropagation();historyImportSheet();
+},true);
+document.addEventListener('submit',e=>{
+ if(!e.target.matches?.('[data-history-import]'))return;
+ e.preventDefault();void historyImport(e.target);
+},true);
