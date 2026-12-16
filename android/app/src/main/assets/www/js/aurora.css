@@ -1,0 +1,709 @@
+/* ArevChat Aurora. Presentation only: keeps IDs, controls, media and the Liquid Glass nav intact. */
+html[data-theme="dark"] {
+  --ar-bg:#0d0e17;--ar-card:#171a29;--ar-raised:#202539;--ar-line:#2b3045;
+  --ar-text:#f2f3ff;--ar-muted:#aab1c9;--ar-accent:#acb2ff;--ar-on-accent:#111329;
+  --ar-wash:#1c2140;--ar-bubble:#1c2031;--ar-send:#323c74;--ar-send-edge:#48558c;
+  --ar-header:#141626;--ar-alert:#ff9daa;--ar-nav-safe:#b9bfff;
+}
+html[data-theme="light"] {
+  --ar-bg:#f5f6fc;--ar-card:#fff;--ar-raised:#ebedf9;--ar-line:#dfe3f2;
+  --ar-text:#1e2542;--ar-muted:#515c7d;--ar-accent:#3f4db3;--ar-on-accent:#fff;
+  --ar-wash:#e8eaff;--ar-bubble:#fff;--ar-send:#dce1ff;--ar-send-edge:#c6cef8;
+  --ar-header:#fafaff;--ar-alert:#a8243d;--ar-nav-safe:#3e49a4;
+}
+html:is([data-theme="dark"],[data-theme="light"]):not(.arev-boot) {
+  background:var(--ar-bg)!important;
+}
+html:is([data-theme="dark"],[data-theme="light"]) body {
+  --bg:var(--ar-bg);--card:var(--ar-card);--line:var(--ar-line);--text:var(--ar-text);
+  --dim:var(--ar-muted);--a:var(--ar-accent);--a2:var(--ar-accent);--red:var(--ar-alert);
+  background:radial-gradient(ellipse at 86% 0%,var(--ar-wash),transparent 55%),var(--ar-bg)!important;
+  color:var(--ar-text)!important;
+}
+html:is([data-theme="dark"],[data-theme="light"]) body::before {background-image:none!important;}
+html:is([data-theme="dark"],[data-theme="light"]) body #app>header {
+  background:var(--ar-header)!important;border-bottom:1px solid var(--ar-line)!important;
+  padding:12px 17px!important;
+  -webkit-backdrop-filter:none!important;backdrop-filter:none!important;
+}
+html:is([data-theme="dark"],[data-theme="light"]) body #app>header .logo {
+  display:flex;align-items:center;gap:10px;font-size:23px!important;letter-spacing:-.7px!important;
+  color:var(--ar-text)!important;-webkit-text-fill-color:var(--ar-text)!important;
+}
+html:is([data-theme="dark"],[data-theme="light"]) body #app>header .logo::before {
+  content:"";width:31px;height:31px;flex:none;border-radius:50%;
+  background:url("../assets/icons/arevchat-launch-round.png") center/contain no-repeat;
+}
+html:is([data-theme="dark"],[data-theme="light"]) body #app>header .logo::after {display:none!important;}
+html:is([data-theme="dark"],[data-theme="light"]) body :is(.sbar,#screen .grp,#screen .card,#auth .card) {
+  background:var(--ar-card)!important;border:1px solid var(--ar-line)!important;
+  border-radius:17px!important;box-shadow:none!important;
+  -webkit-backdrop-filter:none!important;backdrop-filter:none!important;
+}
+html:is([data-theme="dark"],[data-theme="light"]) body .sbar {
+  min-height:44px;color:var(--ar-muted)!important;
+}
+html:is([data-theme="dark"],[data-theme="light"]) body #clist .chat {
+  min-height:65px;box-sizing:border-box;border-radius:15px!important;
+  color:var(--ar-text)!important;padding:9px 10px!important;
+}
+html:is([data-theme="dark"],[data-theme="light"]) body #clist .chat:not(.archrow) {
+  background:linear-gradient(var(--ar-line),var(--ar-line)) right bottom / calc(100% - 68px) 1px no-repeat!important;
+}
+html:is([data-theme="dark"],[data-theme="light"]) body #clist .chat:is(.unr,.arev-pressed,:active) {
+  background:var(--ar-card)!important;
+}
+html:is([data-theme="dark"],[data-theme="light"]) body #clist .chat b {
+  font-size:15px!important;font-weight:720!important;letter-spacing:-.17px;
+}
+html:is([data-theme="dark"],[data-theme="light"]) body #clist .chat :is(.sub,small,time) {
+  color:var(--ar-muted)!important;
+}
+html:is([data-theme="dark"],[data-theme="light"]) body #clist .chat>.bdg {
+  background:var(--ar-accent)!important;color:var(--ar-on-accent)!important;
+  box-shadow:none!important;font-variant-numeric:tabular-nums;
+}
+html:is([data-theme="dark"],[data-theme="light"]) body #ml .bubble.arev-text-bubble:not(.sysm) {
+  background:var(--ar-bubble)!important;color:var(--ar-text)!important;
+  border:1px solid var(--ar-line)!important;box-shadow:none!important;
+}
+html:is([data-theme="dark"],[data-theme="light"]) body #ml .bubble.arev-text-bubble.me:not(.sysm) {
+  background:var(--ar-send)!important;border-color:var(--ar-send-edge)!important;
+}
+html:is([data-theme="dark"],[data-theme="light"]) body #ml .arev-text-bubble .mlink {
+  color:var(--ar-accent)!important;text-underline-offset:2px;
+}
+html:is([data-theme="dark"],[data-theme="light"]) body :is(#screen .r2,#sheet .r2) :is(.grow small,.sub) {
+  color:var(--ar-muted)!important;
+}
+html:is([data-theme="dark"],[data-theme="light"]) body :is(#screen .r2,#sheet .r2) + .r2 {
+  border-top:1px solid var(--ar-line);
+}
+html:is([data-theme="dark"],[data-theme="light"]) body #screen .agPB {
+  border-radius:23px;border:1px solid var(--ar-line);
+}
+html:is([data-theme="dark"],[data-theme="light"]) body #screen .agPB:not([style*="background"]) {
+  background:linear-gradient(155deg,#252847,#14172b 72%);
+}
+html[data-theme="light"] body #screen .agPB:not([style*="background"]) {
+  background:linear-gradient(155deg,#e1e4ff,#f7f8ff 72%);
+}
+html:is([data-theme="dark"],[data-theme="light"]) body :is(#sheet .box,.gfL.sh .gfB) {
+  background:var(--ar-card)!important;border-color:var(--ar-line)!important;
+}
+html:is([data-theme="dark"],[data-theme="light"]) body :is(#app,#auth,#sheet,.gfL,.agov) :is(input:not([type="checkbox"]):not([type="range"]):not([type="color"]),textarea) {
+  color:var(--ar-text)!important;caret-color:var(--ar-accent);
+}
+html:is([data-theme="dark"],[data-theme="light"]) body :is(#auth,#sheet) :is(input:not([type="checkbox"]):not([type="range"]):not([type="color"]),textarea),
+html:is([data-theme="dark"],[data-theme="light"]) body #composer textarea {
+  background:var(--ar-raised)!important;border-color:var(--ar-line)!important;
+}
+html:is([data-theme="dark"],[data-theme="light"]) body :is(#app,#auth,#sheet,.gfL,.agov) :is(input,textarea):focus {
+  outline:0!important;border-color:var(--ar-accent)!important;box-shadow:0 0 0 2px var(--ar-wash)!important;
+}
+html:is([data-theme="dark"],[data-theme="light"]) body :is(#auth,#sheet,#screen) .btn:not(.ghost):not(.danger) {
+  background:var(--ar-accent)!important;color:var(--ar-on-accent)!important;
+  box-shadow:none!important;border-radius:14px!important;
+}
+html:is([data-theme="dark"],[data-theme="light"]) body :is(#auth,#sheet,#screen) .btn.ghost {
+  background:var(--ar-raised)!important;color:var(--ar-text)!important;box-shadow:none!important;
+}
+html:is([data-theme="dark"],[data-theme="light"]) body :is(.about-hero,.ray-hero) {
+  border:1px solid var(--ar-line);border-radius:22px;
+}
+html:is([data-theme="dark"],[data-theme="light"]) body #call .ctl .ibtn:not(.end) {
+  border-color:rgba(185,191,255,.26)!important;
+}
+html:is([data-theme="dark"],[data-theme="light"]) body :is(button,[role=button],a):focus-visible {
+  outline:2px solid var(--ar-accent)!important;outline-offset:2px;
+}
+html:is([data-theme="dark"],[data-theme="light"]).arev-boot body {
+  background:#0b0c0f!important;
+}
+
+/* Unbroken list header; the launch artwork and application label are separate. */
+html body #app>header {
+  background:transparent!important;border:0!important;box-shadow:none!important;
+  -webkit-backdrop-filter:none!important;backdrop-filter:none!important;
+}
+html body #app>header .logo {gap:0;letter-spacing:-.7px!important}
+html body #app>header .logo::before,
+html body #app>header .logo::after {display:none!important;content:none!important}
+html:is([data-theme="dark"],[data-theme="light"]) body #app>header {
+  background:transparent!important;border:0!important;
+}
+
+/* Compact contact header. Keep the existing hit areas, actions and pin bar. */
+html body #screen.chatv .chead {
+  background:var(--ar-header,var(--bg))!important;
+  border:0!important;border-radius:0!important;box-shadow:none!important;
+  -webkit-backdrop-filter:none!important;backdrop-filter:none!important;
+  padding:4px 8px!important;
+}
+html body #screen.chatv .chead>.bar {gap:2px;min-height:44px;margin:0!important}
+html body #screen.chatv .chead>.bar>div:first-of-type {
+  min-width:0;min-height:44px;gap:8px!important;box-sizing:border-box;
+  background:transparent!important;border-radius:9px;
+}
+html body #screen.chatv .chead>.bar>div:first-of-type>.av {
+  flex:none;width:34px!important;height:34px!important;font-size:15px!important;
+}
+html body #screen.chatv .chead>.bar .odot {display:none!important}
+html body #screen.chatv .chead>.bar .vb,
+html body #screen.chatv .chead>.bar .vb svg {filter:none!important;box-shadow:none!important}
+html body #screen.chatv .chead>.bar>div:first-of-type>div:last-child {
+  min-width:0;max-width:100%;
+}
+html body #screen.chatv .chead>.bar>div:first-of-type>div:last-child>b {
+  display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.26;
+  color:var(--ar-text,var(--text));font-size:15px;letter-spacing:-.2px;font-weight:720;
+}
+html body #screen.chatv .chead #onl {
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.28;
+  color:var(--ar-muted,var(--dim));
+}
+html body #screen.chatv .chead>.bar>button.ibtn {
+  color:var(--ar-text,var(--text))!important;background:transparent!important;
+  border:0!important;border-radius:10px!important;box-shadow:none!important;
+  width:40px;height:44px!important;min-height:44px!important;min-width:40px;flex:0 0 40px;
+  padding:0;display:grid;place-items:center;
+}
+html body #screen.chatv .chead>.bar>button.ibtn:is([data-act="backChats"],[data-act="chatMenu"]) {
+  width:34px;min-width:34px;flex-basis:34px;
+}
+html body #screen.chatv .chead>.bar>button.ibtn:is([data-act="callA"],[data-act="callV"]) {
+  color:var(--ar-accent,var(--a))!important;
+}
+html body #screen.chatv .chead>.bar>button.ibtn .i {width:19px;height:19px}
+html body #screen.chatv .chead>.bar>button.ibtn:is(:active,.arev-pressed),
+html body #screen.chatv .chead>.bar>[data-act="contact"]:active {
+  background:var(--ar-raised,var(--card))!important;
+}
+@media (max-width:342px) {
+  html body #screen.chatv .chead{padding-inline:5px!important}
+  html body #screen.chatv .chead>.bar>div:first-of-type{gap:6px!important}
+}
+
+/* Reaction tray and active chips, without changes to long press or toggling. */
+html:is([data-theme="dark"],[data-theme="light"]) body #pop.msg {
+  padding:6px;border-radius:20px;
+  background:var(--ar-card)!important;color:var(--ar-text)!important;
+  border:1px solid var(--ar-line)!important;box-shadow:0 14px 36px rgba(0,0,0,.30)!important;
+  -webkit-backdrop-filter:none!important;backdrop-filter:none!important;
+}
+html:is([data-theme="dark"],[data-theme="light"]) body #popBk.big {
+  background:rgba(6,7,18,.38)!important;
+  -webkit-backdrop-filter:none!important;backdrop-filter:none!important;
+}
+html body #pop.msg .prx {
+  display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:2px;
+  min-width:min(277px,calc(100vw - 32px));margin:0 0 4px;padding:2px 0 7px;
+  border-bottom:1px solid var(--ar-line,var(--line));
+}
+html body #pop.msg.arev-call-reactions .prx {margin:0;padding:2px 0;border-bottom:0}
+html body #pop.msg .prx button {
+  min-width:0;min-height:37px;padding:3px 1px;border-radius:10px;font-size:21px;line-height:1;
+}
+html body #pop.msg .prx button:is(.on,:active,.arev-pressed),
+html body #ml .rxc.on {
+  background:var(--ar-wash,var(--card))!important;
+  border-color:var(--ar-accent,var(--a))!important;
+}
+html body #ml .rxc {color:var(--ar-text,var(--text))!important;font-variant-numeric:tabular-nums;}
+html:is([data-theme="dark"],[data-theme="light"]) body #pop.msg .pi.red {color:var(--ar-alert)!important}
+
+/* Conversation canvas, visually separate from the chat list. */
+html:is([data-theme="dark"],[data-theme="light"]):not([data-wall]) body #screen.chatv #ml {
+  background:radial-gradient(ellipse at 86% 0%,var(--ar-wash),transparent 55%),var(--ar-bg)!important;
+}
+html body #screen.chatv #ml {padding:10px 12px 14px!important}
+#ml>.arev-thread-day {
+  display:flex;align-items:center;justify-content:center;clear:both;
+  margin:12px auto 10px;pointer-events:none;color:var(--ar-muted,var(--dim));
+  font:650 11px/1.3 system-ui,sans-serif;
+}
+#ml>.arev-thread-day span {
+  padding:4px 11px;border:1px solid var(--ar-line,var(--line));
+  border-radius:999px;background:var(--ar-header,var(--card));
+}
+html:is([data-theme="dark"],[data-theme="light"]) body #ml .arev-text-bubble:not(.sysm) {
+  border-radius:16px 16px 16px 6px!important;padding:9px 11px!important;
+  font-size:15px;line-height:1.35;
+}
+html:is([data-theme="dark"],[data-theme="light"]) body #ml .arev-text-bubble.me:not(.sysm) {
+  border-radius:16px 16px 6px 16px!important;
+  background:linear-gradient(145deg,var(--ar-wash),var(--ar-send))!important;
+}
+html body #ml .arev-text-meta {font-size:10px;opacity:.81;white-space:nowrap;font-variant-numeric:tabular-nums}
+html body #ml .callmsg {
+  border-radius:17px!important;color:var(--ar-text,var(--text))!important;
+  background:var(--ar-card,var(--card))!important;border:1px solid var(--ar-line,var(--line))!important;
+}
+html body #ml .callmsg .cic {color:var(--ar-accent,var(--a));background:var(--ar-wash,var(--card))}
+html body #ml .callmsg.miss .cic {color:var(--ar-alert,var(--red))}
+/* Flat chat actions: keep large hit targets, put emphasis on the input. */
+html[data-theme][data-theme] body #composer {
+  margin:0!important;border-radius:0!important;padding:5px 8px max(6px,env(safe-area-inset-bottom))!important;
+  gap:2px!important;align-items:flex-end!important;box-shadow:none!important;
+  background:var(--ar-header,var(--bg))!important;border:0!important;
+  -webkit-backdrop-filter:none!important;backdrop-filter:none!important;
+}
+html[data-theme][data-theme] body #composer textarea#cIn {
+  min-width:0!important;min-height:44px!important;border-radius:15px!important;
+  padding:11px 12px!important;font-size:15px;line-height:20px;
+  background:var(--ar-card,var(--card))!important;border:1px solid var(--ar-line,var(--line))!important;
+  color:var(--ar-text,var(--text))!important;
+}
+html[data-theme][data-theme] body #composer textarea#cIn::placeholder {color:var(--ar-muted,var(--dim));opacity:1}
+html[data-theme][data-theme] body #composer .ibtn {
+  color:var(--ar-text,var(--text))!important;background:transparent!important;
+  border:0!important;box-shadow:none!important;
+  border-radius:10px!important;width:40px!important;min-width:40px!important;
+  height:44px!important;min-height:44px!important;flex:0 0 40px!important;
+  padding:0;display:grid;place-items:center;
+}
+html[data-theme][data-theme] body #composer .ibtn .i {width:19px;height:19px}
+html[data-theme][data-theme] body #composer .ibtn:is(:active,.arev-pressed) {
+  background:var(--ar-raised,var(--card))!important;
+}
+html[data-theme][data-theme] body #composer #sendB {
+  color:var(--ar-accent,var(--a))!important;
+}
+@media (min-width:360px) {
+  html body #screen.chatv .chead>.bar>button.ibtn:is([data-act="callA"],[data-act="callV"]) {
+    width:44px;min-width:44px;flex-basis:44px;
+  }
+  html[data-theme][data-theme] body #composer .ibtn {width:44px!important;min-width:44px!important;flex-basis:44px!important}
+}
+
+/* Conversation density is independent from the larger contact controls. */
+html body #screen.chatv .chead {padding:7px 8px!important}
+html body #screen.chatv .chead>.bar {gap:3px;min-height:52px}
+html body #screen.chatv .chead>.bar>div:first-of-type {min-height:52px}
+html body #screen.chatv .chead>.bar>div:first-of-type>.av {width:39px!important;height:39px!important;font-size:17px!important}
+html body #screen.chatv .chead>.bar>div:first-of-type>div:last-child>b {font-size:16px}
+html body #screen.chatv .chead>.bar>button.ibtn {height:50px!important;min-height:50px!important}
+html body #screen.chatv .chead>.bar>button.ibtn[data-act="chatMenu"] {width:40px;min-width:40px;flex-basis:40px}
+html body #screen.chatv .chead>.bar>button.ibtn .i {width:22px;height:22px}
+@media(min-width:360px) {
+  html body #screen.chatv .chead>.bar>button.ibtn:is([data-act="callA"],[data-act="callV"],[data-act="chatMenu"]) {width:46px;min-width:46px;flex-basis:46px}
+}
+html:is([data-theme="dark"],[data-theme="light"]) body #ml .arev-text-bubble:not(.sysm) {
+  line-height:1.32;padding:7px 10px!important;
+}
+html body #ml .bubble .mmedia,
+html body #ml .bubble .mdefer:not(.mcircle) {max-width:min(64vw,300px)}
+html body #ml .bubble .mmedia {max-height:360px}
+html body #ml .bubble :is(.mcircle,.mcircle.playing) {
+  width:min(210px,58vw);height:min(210px,58vw);
+}
+html body #ml .callmsg {font-size:13px}
+html body #ml .callmsg .cic {width:32px;height:32px}
+html body :is(#screen.chatv .chead,#composer,#rpBar,#pop) button {
+  touch-action:manipulation;
+}
+
+/* Liquid Glass stays draggable; all active states share the theme accent. */
+html:not(.lg-off) body nav {
+  background:color-mix(in srgb,var(--ar-header,#141626) 76%,transparent)!important;
+  border-color:color-mix(in srgb,var(--ar-nav-safe,#b9bfff) 22%,transparent)!important;
+}
+html:not(.lg-off) body nav .nb:not(.on):not(.hot) {color:var(--ar-muted,#aab1c9)!important}
+html:not(.lg-off) body nav .nb:is(.on,.hot) {color:var(--ar-nav-safe,#b9bfff)!important}
+html:not(.lg-off) body nav #lgPill {
+  --ar-glass-accent:var(--ar-nav-safe,#b9bfff);
+  background:linear-gradient(180deg,color-mix(in srgb,var(--ar-glass-accent) 24%,transparent),color-mix(in srgb,var(--ar-glass-accent) 12%,transparent))!important;
+  border-color:color-mix(in srgb,var(--ar-glass-accent) 42%,transparent)!important;
+  box-shadow:0 0 14px color-mix(in srgb,var(--ar-glass-accent) 24%,transparent),inset 0 1px 0 rgba(255,255,255,.25)!important;
+}
+html:not(.lg-off) body nav #lgPill.drag {
+  background:linear-gradient(180deg,color-mix(in srgb,var(--ar-glass-accent) 36%,transparent),color-mix(in srgb,var(--ar-glass-accent) 18%,transparent))!important;
+}
+#rec.voice #recCircleHead {display:none!important}
+html body #rec:not(.voice) {
+  background:radial-gradient(ellipse at 50% 24%,var(--ar-wash,#1c2140),transparent 65%),var(--ar-bg,#0d0e17)!important;
+  border:0!important;color:var(--ar-text,#f2f3ff)!important;box-sizing:border-box;
+  -webkit-backdrop-filter:none!important;backdrop-filter:none!important;
+  padding:12px 12px max(16px,env(safe-area-inset-bottom))!important;
+  gap:clamp(8px,2.4vh,24px)!important;
+}
+html body #rec:not(.voice) #recCircleHead {
+  display:flex;align-items:center;gap:12px;min-height:32px;flex:none;
+  font-size:17px;font-weight:720;letter-spacing:-.2px;
+}
+html body #rec:not(.voice) #recPill {
+  position:static;transform:none;padding:5px 10px;gap:6px;min-width:61px;justify-content:center;box-sizing:border-box;
+  background:var(--ar-raised,#202539);color:var(--ar-text,#f2f3ff);
+  -webkit-backdrop-filter:none;backdrop-filter:none;
+}
+html body #rec:not(.voice) #recT {color:inherit;font-size:13px;font-variant-numeric:tabular-nums}
+html body #rec:not(.voice) #recPill .dot {height:7px;width:7px;animation:none}
+html body #rec:not(.voice) #recCirc {
+  width:min(72vw,44vh,280px);height:min(72vw,44vh,280px);
+  width:min(72vw,44dvh,280px);height:min(72vw,44dvh,280px);
+}
+html body #rec:not(.voice) #recCirc #recPrev {
+  width:calc(100% - 16px)!important;height:calc(100% - 16px)!important;
+  margin:8px;box-shadow:none!important;
+}
+html body #rec:not(.voice) #recRing {color:var(--ar-accent,#acb2ff)}
+html body #rec:not(.voice) #recRing circle:first-child {stroke:var(--ar-muted,#aab1c9);stroke-opacity:.35}
+html body #rec:not(.voice) #zoomBar {
+  position:static!important;left:auto!important;bottom:auto!important;transform:none!important;
+  width:min(100%,274px)!important;box-sizing:border-box;z-index:auto!important;
+  background:var(--ar-card,#171a29)!important;color:var(--ar-text,#f2f3ff)!important;
+  -webkit-backdrop-filter:none!important;backdrop-filter:none!important;
+}
+html body #rec:not(.voice) #zoomBar input {accent-color:var(--ar-accent,#acb2ff)!important}
+html body #rec:not(.voice) .rrow {gap:clamp(10px,4vw,16px)!important}
+html body #rec:not(.voice) .rrow :is(#recF,#recFl,#recX,#recS) {
+  width:46px;height:46px;display:grid;place-items:center;padding:0;
+  border-radius:15px!important;background:var(--ar-raised,#202539)!important;
+  color:var(--ar-text,#f2f3ff)!important;border:0!important;box-shadow:none!important;
+  -webkit-backdrop-filter:none!important;backdrop-filter:none!important;touch-action:manipulation;
+}
+html body #rec:not(.voice) .rrow .ibtn .i {width:21px;height:21px}
+html body #rec:not(.voice) .rrow #recX {color:var(--ar-alert,#ff9daa)!important}
+html body #rec:not(.voice) .rrow #recFl.on {background:#ffd60a!important;color:#221c00!important}
+html body #rec:not(.voice) .rrow #recS {
+  width:54px;height:50px;background:var(--ar-accent,#acb2ff)!important;
+  color:var(--ar-on-accent,#111329)!important;
+}
+html body #rec.gfFl:not(.voice) {background:#fff!important;color:#161724!important}
+html body #rec.gfFl:not(.voice) .rrow :is(#recF,#recFl:not(.on)) {
+  background:#e9e9ef!important;color:#252536!important;
+}
+@media (prefers-reduced-motion:reduce) {html body #rec:not(.voice){animation:none!important}}
+
+/* Record over the chat, with a round viewfinder and a single composer-style dock. */
+html body #rec:not(.voice) {
+  background:rgba(7,8,14,.58)!important;
+  padding:0!important;
+}
+html body #rec:not(.voice) #recCircleHead {
+  position:absolute;width:1px;height:1px;min-height:0;overflow:hidden;
+  clip-path:inset(50%);white-space:nowrap;
+}
+html body #rec:not(.voice) #recCirc {
+  position:absolute;left:50%;top:43%;transform:translate(-50%,-50%);
+  width:min(79vw,50vh,320px);height:min(79vw,50vh,320px);
+  width:min(79vw,50dvh,320px);height:min(79vw,50dvh,320px);
+}
+html body #rec:not(.voice) #recCirc #recPrev {
+  width:calc(100% - 14px)!important;height:calc(100% - 14px)!important;
+  margin:7px;box-shadow:0 10px 24px #0005!important;
+}
+html body #rec:not(.voice) #recRing {color:#eef0ff}
+html body #rec:not(.voice) #recRing circle:first-child {stroke:#dbe0ff;stroke-opacity:.33}
+html body #rec:not(.voice) #zoomBar {
+  position:absolute!important;left:50%!important;transform:translateX(-50%)!important;
+  bottom:calc(70px + env(safe-area-inset-bottom))!important;
+  width:min(70vw,250px)!important;
+  background:color-mix(in srgb,var(--ar-header,#141626) 86%,transparent)!important;
+}
+html body #rec:not(.voice) .rrow {
+  position:absolute;left:0;right:0;bottom:0;
+  display:flex;gap:6px!important;justify-content:flex-start!important;
+  padding:7px 10px max(8px,env(safe-area-inset-bottom));
+  background:var(--ar-header,#141626);border-top:1px solid var(--ar-line,#2b3045);
+}
+html body #rec:not(.voice) .rrow #recPill {
+  min-width:50px;justify-content:flex-start;order:1;margin-inline-end:auto;
+  padding:0 4px;background:none;color:var(--ar-text,#f2f3ff);
+}
+html body #rec:not(.voice) .rrow #recT {font-size:15px}
+html body #rec:not(.voice) .rrow :is(#recF,#recFl,#recX,#recS) {
+  border-radius:50%!important;width:42px;height:44px;
+}
+html body #rec:not(.voice) .rrow #recX {order:0;background:transparent!important}
+html body #rec:not(.voice) .rrow #recF {order:2}
+html body #rec:not(.voice) .rrow #recFl {order:3}
+html body #rec:not(.voice) .rrow #recS {order:4;width:48px;height:48px}
+html body #rec.gfFl:not(.voice) {background:#fff!important}
+
+/* Fast press feedback without synthesizing clicks or breaking swipe/hold. */
+html body :is(.pi[data-act],.atile[data-act],.tQuick[data-act],[data-person],[data-find],a.arev-about-link) {touch-action:manipulation}
+html:not(.lg-off) body nav #lgPill:not(.drag) {transition:left .15s ease-out,width .12s ease-out,top .12s ease-out,transform .15s ease-out,opacity .10s}
+html:not(.lg-off) body nav .nb {transition:color .08s linear}
+html body :is(.agov,#rec:not(.voice),#rec.voice) {animation-duration:.10s}
+@media (prefers-reduced-motion:reduce) {
+  html:not(.lg-off) body nav :is(#lgPill,.nb) {transition:none!important}
+  html body :is(.agov,#rec) {animation:none!important}
+}
+
+/* Section heading shares the Rays screen background. */
+html body .ray-dashboard .ray-header {
+  min-height:46px;gap:8px;margin:0 0 11px;padding:0;
+  background:transparent!important;border:0!important;box-shadow:none!important;
+}
+html body .ray-dashboard .ray-header h2 {font-size:21px;font-weight:730;letter-spacing:-.24px;color:var(--ar-text,var(--text))}
+html body .ray-dashboard .ray-back {
+  display:grid;place-items:center;flex:none;width:42px;height:44px;padding:0;
+  background:transparent;border:0;border-radius:12px;color:var(--ar-text,var(--text));touch-action:manipulation;
+}
+html body .ray-dashboard .ray-back .i {width:20px;height:20px}
+html body .ray-dashboard .ray-back:is(:active,.arev-pressed) {background:var(--ar-raised,var(--card))}
+
+/* Keep the real composer on screen while the user-triggered camera opens. */
+html[data-theme][data-theme] body #composer #recCB.rec-requested {
+  color:var(--ar-accent,var(--a))!important;background:var(--ar-wash,var(--card))!important;
+}
+
+/* A large circular viewfinder with a small two-position zoom switch. */
+html body #rec:not(.voice) {
+  --ar-rec-size:min(96vw,49vh,420px);--ar-rec-top:43%;
+  background:rgba(7,8,14,.67)!important;
+}
+@supports(height:1dvh) {
+  html body #rec:not(.voice) {--ar-rec-size:min(96vw,49dvh,420px)}
+}
+html body #rec:not(.voice) #recCirc {
+  top:var(--ar-rec-top,43%);
+  width:var(--ar-rec-size);height:var(--ar-rec-size);
+}
+html body #rec:not(.voice) #recRing circle {stroke-width:1.05}
+html body #rec:not(.voice) #recRing circle#recRingP {stroke-width:1.45}
+html body #rec:not(.voice) #zoomBar {
+  top:calc(var(--ar-rec-top,43%) + var(--ar-rec-size,240px)/2 + 5px)!important;
+  bottom:auto!important;width:max-content!important;padding:2px!important;
+  background:var(--ar-raised,#202539)!important;
+  border:1px solid var(--ar-line,#2b3045);
+}
+html body #rec:not(.voice) #zoomBar>*:not(.recZoomOptions) {display:none!important}
+#rec .recZoomOptions {display:flex;gap:2px}
+html body #rec .recZoomOptions button {
+  min-width:38px;min-height:36px;border:0;border-radius:20px;padding:0 6px;
+  background:transparent;color:var(--ar-text,#f2f3ff);font:700 13px system-ui,sans-serif;
+  touch-action:manipulation;
+}
+html body #rec .recZoomOptions button[aria-pressed=true] {
+  background:var(--ar-accent,#acb2ff);color:var(--ar-on-accent,#111329);
+}
+html body #rec:not(.voice) .rrow {
+  left:9px;right:9px;bottom:max(7px,env(safe-area-inset-bottom));min-height:49px;box-sizing:border-box;
+  border-radius:28px;border:1px solid var(--ar-line,#2b3045);padding:3px 4px 3px 12px;
+}
+html body #rec:not(.voice) .rrow #recPill {order:0}
+html body #rec:not(.voice) .rrow #recX {
+  order:1;flex:1;min-width:50px;width:auto;height:44px;
+  color:var(--ar-accent,#acb2ff)!important;font:700 12px system-ui,sans-serif;letter-spacing:.5px;
+  text-transform:uppercase;
+}
+html body #rec:not(.voice) .rrow :is(#recF,#recFl) {
+  position:absolute;bottom:calc(100% + 8px);width:40px;height:40px;
+  border:1px solid var(--ar-line,#2b3045)!important;
+}
+html body #rec:not(.voice) .rrow #recF {left:0}
+html body #rec:not(.voice) .rrow #recFl {left:46px}
+html body #rec:not(.voice) .rrow #recS {
+  width:55px;height:55px;margin-top:-3px;margin-bottom:-3px;
+  background:var(--ar-accent,#acb2ff)!important;color:var(--ar-on-accent,#111329)!important;
+}
+@media (max-height:520px) {
+  html body #rec:not(.voice) {--ar-rec-size:min(84vw,44vh,280px);--ar-rec-top:36%}
+}
+
+/* A readable waveform before and during playback, never translucent over the bubble. */
+html[data-theme] body .vmsg {
+  --ar-vwave:#a2abcc;
+  --ar-vwave-played:#fafaff;
+  color:#f2f3ff;background:#20253a;border:1px solid #383f5e;
+}
+html[data-theme] body .vmsg.own {background:#323c74;border-color:#48558c}
+html[data-theme="light"] body .vmsg {
+  --ar-vwave:#53618e;
+  --ar-vwave-played:#152a74;
+  color:#1e2542;background:#f1f3fc;border-color:#d7ddf1;
+}
+html[data-theme="light"] body .vmsg.own {background:#dce1ff;border-color:#c6cef8}
+html[data-theme] body .vmsg .vwave i {opacity:1;background:var(--ar-vwave)}
+html[data-theme] body .vmsg .vwave i.on {background:var(--ar-vwave-played)}
+html[data-theme] body .vmsg .vtime {color:inherit;font-variant-numeric:tabular-nums}
+html[data-theme] body .vmsg .vbtn {background:#dce0ff}
+html[data-theme="light"] body .vmsg .vbtn {background:#aeb9f8}
+html[data-theme] body .vmsg .vspd {
+  background:#202851!important;border-color:#6e7cbd!important;color:#fff!important;box-shadow:none;
+}
+
+/* Voice recording only. The video-circle overlay and recording handlers are unchanged. */
+html body #rec.voice {
+  left:8px!important;right:8px!important;bottom:calc(7px + env(safe-area-inset-bottom))!important;
+  padding:7px 8px!important;border-radius:22px!important;
+  background:var(--ar-header,#141626)!important;border:1px solid var(--ar-line,#2b3045)!important;
+  backdrop-filter:none!important;-webkit-backdrop-filter:none!important;box-shadow:0 6px 24px #08091544!important;
+}
+html body #rec.voice .rrow {
+  display:grid;grid-template-columns:44px 7px minmax(34px,auto) minmax(36px,1fr) 44px;
+  align-items:center;gap:clamp(4px,2vw,9px);
+}
+html body #rec.voice :is(#recX,#recS) {
+  width:44px;height:44px;border:0!important;border-radius:14px!important;box-shadow:none!important;
+}
+html body #rec.voice #recX {background:var(--ar-raised,#202539)!important;color:var(--ar-alert,#ff9daa)!important}
+html body #rec.voice #recS {background:var(--ar-accent,#acb2ff)!important;color:var(--ar-on-accent,#111329)!important}
+html body #rec.voice .dot {width:7px;height:7px;box-shadow:none}
+html body #rec.voice #recT {min-width:0;font-size:13px;font-weight:700;color:var(--ar-text,#f2f3ff)}
+html body #rec.voice #recW {padding:2px 6px;background:var(--ar-raised,#202539);border-radius:8px;box-sizing:content-box}
+html body #rec.voice #recW i {background:var(--ar-accent,#acb2ff)}
+@media(prefers-reduced-motion:reduce) {html body #rec.voice .dot {animation:none}}
+
+/* Camera: viewfinder, mode selector and one fixed shutter position in either mode. */
+html body #camOv {
+  --cam-bottom:calc(12px + env(safe-area-inset-bottom));
+  --cam-pad:max(16px,env(safe-area-inset-left),env(safe-area-inset-right));
+  --cam-top:calc(12px + env(safe-area-inset-top));
+  background:#10121b;color:#f6f7ff;
+}
+html body #camOv .cox {
+  top:var(--cam-top);left:var(--cam-pad);width:44px;height:44px;
+}
+html body #camOv :is(.cox,.cflip,.gfFb) {
+  border-radius:50%!important;color:#f6f7ff!important;background:#222633f2!important;
+  border:1px solid #757b99!important;box-shadow:none!important;
+}
+html body #camOv :is(.cox,.cflip,.gfFb) .i {width:21px;height:21px}
+html body #camOv .gfFb.on {color:#261f11!important;background:#f4cd74!important;border-color:#f4cd74!important}
+html body #camOv .ctop {
+  top:var(--cam-top);left:calc(var(--cam-pad) + 52px);right:var(--cam-pad);
+  width:max-content;max-width:calc(100% - var(--cam-pad) * 2 - 52px);
+  box-sizing:border-box;margin-inline:auto;min-height:44px;
+  display:grid;place-items:center;padding:8px 13px;border-radius:15px;
+  color:#f6f7ff;background:#171b28f2;font-size:13px;pointer-events:none;
+}
+html body #camOv .ctop:empty {display:none}
+html body #camOv:has(#camS.rec) .ctop {color:#fff;background:#821e34;font-variant-numeric:tabular-nums}
+html body #camOv .cbar {
+  left:var(--cam-pad);right:var(--cam-pad);bottom:var(--cam-bottom);
+  width:auto;max-width:540px;margin-inline:auto;box-sizing:border-box;
+  padding:10px 12px 12px;background:#171b28f2;border:1px solid #535a77;border-radius:26px;
+  display:grid;grid-template-columns:minmax(44px,1fr) 66px minmax(44px,1fr);
+  grid-template-areas:"modes modes modes" "flash shutter flip";justify-items:center;gap:8px;
+}
+html body #camOv .cmode {
+  grid-area:modes;display:flex;align-items:center;gap:2px;padding:3px;
+  border-radius:25px;background:#272b41;max-width:100%;
+}
+html body #camOv .cmode button {
+  min-width:64px;min-height:44px;padding:4px 12px;border:0;border-radius:22px;
+  color:#e4e6f4;font-size:13px;
+}
+html body #camOv .cmode button.on {background:#d9ddff;color:#1b2147}
+html body #camOv .cflip {grid-area:flip;width:46px;height:46px}
+html body #camOv .gfFb {grid-area:flash;width:46px;height:46px}
+html body #camOv #camS {
+  grid-area:shutter;display:grid;place-items:center;box-sizing:border-box;
+  width:66px;height:66px;padding:5px;border:2px solid #f6f7ff;background:transparent;
+}
+html body #camOv #camS::after {content:"";width:100%;height:100%;border-radius:50%;background:#f6f7ff}
+html body #camOv:has(#cmV.on) #camS:not(.rec)::after {background:#ff617b;width:46px;height:46px}
+html body #camOv #camS.rec::after {background:#ff617b;width:25px;height:25px;border-radius:7px}
+html body #camOv #camS:enabled:active::after {transform:scale(.88)}
+html body #camOv:has(#camS.rec) :is(.cmode,.cflip) {opacity:.55}
+html body #camOv~#zoomBar {bottom:calc(166px + env(safe-area-inset-bottom))!important}
+@media (max-height:430px) {
+  html body #camOv .cbar {max-width:360px;gap:4px;padding-block:5px}
+  html body #camOv~#zoomBar {bottom:calc(146px + env(safe-area-inset-bottom))!important}
+}
+
+/* WebView's native placeholder is never used as a video thumbnail. */
+#ml .arev-video-tile {position:relative}
+#ml .vwrap.arev-video-tile {
+  width:min(72vw,320px);aspect-ratio:4/3;max-height:420px;overflow:hidden;
+  background:var(--ar-raised,#202539);
+}
+#ml .vwrap.arev-video-tile > video {width:100%;height:100%;position:absolute;inset:0;object-fit:cover}
+#ml .arev-video-tile:not(.arev-video-frame) > video,
+#ml .arev-video-tile.arev-has-still:not(.arev-video-playing) > video {visibility:hidden}
+#ml .arev-video-still {
+  position:absolute;inset:0;width:100%;height:100%;object-fit:cover;
+  border-radius:inherit;pointer-events:none;visibility:hidden;
+}
+#ml .arev-has-still > .arev-video-still {visibility:visible}
+#ml .arev-video-playing > .arev-video-still {visibility:hidden}
+#ml .arev-video-tile.cwrap > .arev-video-still {
+  width:min(240px,66vw);height:min(240px,66vw);border-radius:50%;
+}
+#ml .mdefer .mplay,#ml .vwrap .vdur {z-index:1}
+html body.arev-recording-circle #rec:not(.voice) {
+  backdrop-filter:none!important;-webkit-backdrop-filter:none!important;
+}
+
+/* Conversation density without scaling text controls, gestures or the full-screen viewer. */
+html body #ml {
+  --ar-chat-media:max(132px,min(60vw,270px));
+  --ar-chat-circle:min(54vw,194px);
+}
+html body #ml .bubble {
+  margin-block:3px;
+}
+html:is([data-theme="dark"],[data-theme="light"]) body #ml .arev-text-bubble:not(.sysm) {
+  padding:5px 9px!important;line-height:1.28;
+}
+#ml>.arev-thread-day {margin:8px auto 6px}
+#ml>.arev-thread-day span {padding:3px 9px}
+html body #ml .callmsg {margin:5px auto;padding:6px 10px;gap:7px}
+html body #ml .callmsg .cic {width:29px;height:29px}
+html body #ml .bubble:is([data-kind="image"],[data-kind="photo"]) img.mmedia {
+  max-width:var(--ar-chat-media);max-height:300px;object-fit:contain;
+}
+html body #ml .vwrap.arev-video-tile {
+  width:min(var(--ar-chat-media),calc(300px * var(--ar-video-ratio,1.3333)));
+  aspect-ratio:var(--ar-video-ratio,1.3333);max-height:300px;
+}
+html body #ml .vwrap.arev-video-tile > :is(video,.arev-video-still) {object-fit:contain}
+html body #ml .bubble .mdefer:not(.mcircle) {width:var(--ar-chat-media);max-width:var(--ar-chat-media)}
+html body #ml .bubble[data-kind="circle"] :is(.mph,.mcircle,.arev-video-still) {
+  width:var(--ar-chat-circle)!important;height:var(--ar-chat-circle)!important;
+}
+html body #ml .bubble[data-kind="circle"] .mtimes.mk {right:7px}
+html body #pop.arev-attachments {
+  min-width:168px;background:var(--ar-card,var(--card))!important;
+  color:var(--ar-text,var(--text))!important;border:1px solid var(--ar-line,var(--line));
+  backdrop-filter:none;-webkit-backdrop-filter:none;
+}
+html body #pop.arev-attachments .pi {
+  width:100%;min-height:44px;background:transparent;color:inherit;border:0;text-align:start;
+  font:inherit;font-weight:650;cursor:pointer;gap:11px;
+}
+html body #pop.arev-attachments .pi:active {background:var(--ar-raised,var(--card))}
+html body #pop.arev-attachments .pi .i {width:20px;height:20px;flex:none;color:var(--ar-accent,var(--a))}
+
+/* Schedule chooser mirrors the attachment popup; picker results retain their media type. */
+html body #pop.arev-sched-pop .ph {padding:8px 11px 6px;color:var(--ar-muted,var(--dim))}
+.arev-sched-files {list-style:none;margin:6px 0;padding:0;max-height:160px;overflow:auto}
+.arev-sched-files li {
+  padding:7px 10px;margin-bottom:3px;border-radius:8px;background:var(--ar-raised,var(--card));
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+}
+
+/* Phone-friendly native emoji picker and consistently legible applied reactions. */
+html body #pop.msg .prx {
+  grid-template-columns:repeat(8,minmax(0,1fr));gap:2px;min-width:0;
+  width:min(374px,calc(100vw - 32px));padding:2px 0 8px;
+}
+html body #pop.msg.arev-call-reactions .prx {padding:2px 0;margin:0;border-bottom:0}
+html body #pop.msg .prx button {
+  display:grid;place-items:center;min-height:44px;padding:0;border:1px solid transparent;
+  border-radius:14px;font:normal 23px/1 'Apple Color Emoji','Noto Color Emoji','Segoe UI Emoji',sans-serif;
+  touch-action:manipulation;transition:background-color .12s,border-color .12s,transform .12s;
+}
+html body #pop.msg .prx button:is(.on,[aria-pressed=true]) {
+  background:var(--ar-wash,var(--card))!important;border-color:var(--ar-accent,var(--a))!important;
+}
+html body #pop.msg .prx button:active {transform:scale(.92)}
+html body :is(#pop.msg .prx button,#ml .rxc):focus-visible {
+  outline:2px solid var(--ar-accent,var(--a));outline-offset:1px;
+}
+html body #ml .rxc {
+  display:inline-flex;align-items:center;justify-content:center;gap:3px;min-width:33px;min-height:27px;
+  padding:2px 7px;background:var(--ar-card,var(--bg));border:1px solid var(--ar-line,var(--line));
+  line-height:1;font-size:13px;font-weight:650;cursor:pointer;touch-action:manipulation;
+}
+html body #ml .rxc.on {
+  background:var(--ar-wash,var(--card))!important;border-color:var(--ar-accent,var(--a))!important;
+}
+@media(max-width:402px) {html body #pop.msg .prx {grid-template-columns:repeat(4,minmax(0,1fr));gap:3px}}
+@media(prefers-reduced-motion:reduce) {
+  html body #pop.msg .prx button {transition:none!important}
+  html body #pop.msg .prx button:active {transform:none}
+}

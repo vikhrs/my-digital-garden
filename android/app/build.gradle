@@ -1,0 +1,49 @@
+plugins {
+    id 'com.android.application'
+    id 'org.jetbrains.kotlin.android'
+    id 'com.google.gms.google-services'
+}
+// Keep versionCode incrementing by one. After 1.1.9, carry after nine.
+def arevReleaseSerial = 134
+def arevVersionName = { int release ->
+    if (release < 100) return "1.0."+release
+    int nextMinor = 1 + (release - 100).intdiv(10)
+    (1 + nextMinor.intdiv(10)).toString()+"."+(nextMinor % 10)+"."+(release % 10)
+}
+// The corrected 1.0.76 must install over the earlier APK with code 1076.
+def arevVersionCodeBase = 1001
+assert arevVersionName(76) == '1.0.76'
+assert arevVersionName(99) == '1.0.99'
+assert arevVersionName(100) == '1.1.0'
+assert arevVersionName(101) == '1.1.1'
+assert arevVersionName(109) == '1.1.9'
+assert arevVersionName(110) == '1.2.0'
+assert arevVersionName(111) == '1.2.1'
+assert arevVersionName(119) == '1.2.9'
+assert arevVersionName(120) == '1.3.0'
+assert arevVersionName(189) == '1.9.9'
+assert arevVersionName(190) == '2.0.0'
+assert arevVersionCodeBase + 109 == 1110
+assert arevVersionCodeBase + 110 == 1111
+
+android {
+    buildFeatures { buildConfig = true }
+    namespace 'com.arevchat.app'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'com.arevchat.app'
+        minSdk 23
+        targetSdk 34
+        versionCode (arevVersionCodeBase + arevReleaseSerial)
+        versionName arevVersionName(arevReleaseSerial)
+    }
+    signingConfigs { debug { storeFile file(System.getenv("AREV_SIGNING_FILE") ?: new File(System.getProperty("user.home"), ".android/debug.keystore")); storePassword "android"; keyAlias "androiddebugkey"; keyPassword "android" } }
+    // Keep the installed signer for upgrades; the release itself is not debuggable.
+    buildTypes { release { debuggable false; minifyEnabled false; signingConfig signingConfigs.debug } }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+    kotlinOptions { jvmTarget = '17' }
+}
+
+dependencies {
+    implementation 'com.google.firebase:firebase-messaging:24.1.2'
+}

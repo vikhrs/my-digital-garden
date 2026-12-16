@@ -1,0 +1,8 @@
+#clist .arev-directory-result{width:100%;text-align:start;font:inherit;color:inherit;background:transparent;border:0;border-bottom:1px solid var(--line);cursor:pointer}
+#clist .arev-directory-result:active{background:#7772}
+#clist .arev-directory-result:focus-visible,#ml button.arev-mention:focus-visible{outline:2px solid currentColor;outline-offset:-2px}
+.arev-directory-label{min-width:0;display:grid;gap:3px}
+.arev-directory-label small{opacity:.68}
+.arev-directory-note{margin:12px 0;padding:16px;text-align:center;opacity:.76;font-size:.88rem}
+.arev-directory-note button{font:inherit;color:inherit;border:0;background:transparent;text-decoration:underline;cursor:pointer}
+#ml button.arev-mention{display:inline;padding:0;border:0;background:transparent;color:inherit;font:inherit;font-weight:650;text-decoration:underline;text-underline-offset:2px;white-space:nowrap;cursor:pointer}

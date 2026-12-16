@@ -1,0 +1,184 @@
+AREVCHAT SOVEREIGN PROTECTION LICENSE (ASPL-1.0)
+
+Copyright (c) 2026 ArevChat.
+All rights reserved.
+
+1. SUBJECT OF THIS LICENSE
+
+This License governs the use of the ArevChat software, source code, interface, design, algorithms, architecture, database, documentation, logos, name, graphics, and all other materials belonging to the ArevChat project.
+
+This is a proprietary, closed-source, and restrictive license.
+
+This is not an open-source license.
+
+This License does not grant any right to copy, modify, distribute, publish, sell, transfer, sublicense, or create derivative works.
+
+2. COPYRIGHT AND INTELLECTUAL PROPERTY
+
+All rights in ArevChat, including source code, files, structure, architecture, algorithms, interface, design, database, documentation, name, logos, graphics, and all related materials, belong to the project owner.
+
+The project owner reserves all rights not expressly granted in this License.
+
+The software, source code, database, documentation, design, interface, algorithms, and all related materials are protected by copyright, database rights, trade secret law, trademark law, and other applicable intellectual property laws.
+
+3. APPLICABLE LAW
+
+This License is governed by the laws of the country of the project owner.
+
+Where applicable, the following legal frameworks also apply:
+
+- Directive 2009/24/EC on the legal protection of computer programs;
+- Directive 2001/29/EC on copyright and related rights in the information society;
+- Directive 96/9/EC on the legal protection of databases;
+- Regulation (EU) 2016/679 (General Data Protection Regulation, GDPR);
+- Regulation (EU) 2022/2065 (Digital Services Act, DSA), where applicable;
+- Regulation (EU) 2023/1114 (Markets in Crypto-Assets Regulation, MiCA), only if applicable;
+- Regulation (EU) 2022/2554 (Digital Operational Resilience Act, DORA), only if applicable;
+- Directive 2013/11/EU on alternative dispute resolution for consumer disputes, where applicable;
+- Regulation (EU) No 524/2013 on online dispute resolution for consumer disputes, where applicable;
+- applicable national copyright, database, data protection, consumer protection, cybersecurity, and unfair competition laws.
+
+Nothing in this License shall be interpreted as granting rights beyond those explicitly stated in this License.
+
+4. PERMITTED USE
+
+The user is permitted only to:
+
+- use the official ArevChat website;
+- use the official ArevChat application, if provided;
+- send and receive messages through the official service;
+- use the features of the service within the limits permitted by the project owner.
+
+This License grants only the right to use the service.
+
+It does not grant ownership, control, modification, copying, distribution, or redistribution rights.
+
+5. PROHIBITED ACTIONS
+
+Without prior written permission from the project owner, the user must not:
+
+- copy, download, save, reproduce, or distribute the source code;
+- copy, modify, adapt, or create derivative works based on the source code;
+- use the source code, parts of it, algorithms, structure, architecture, interface, or design in other projects;
+- publish, transfer, sell, rent, sublicense, or otherwise distribute the source code;
+- create clones, forks, analogues, modified versions, or derivative products;
+- use the name, logo, brand, design, interface, graphics, or other intellectual property of the project;
+- remove, alter, or conceal copyright notices;
+- use the source code for commercial or non-commercial purposes without permission from the project owner;
+- perform reverse engineering, decompilation, disassembly, or any other analysis of the code for the purpose of copying, modifying, or creating an analogue;
+- use automated tools for mass downloading, parsing, copying, or extracting code, data, or materials from the project;
+- bypass technical protection measures, access restrictions, encryption, authentication, or other security measures;
+- exploit vulnerabilities to gain unauthorized access to data, code, or infrastructure.
+
+6. SOURCE CODE
+
+The source code, files, database, design, interface, encryption algorithms, architecture, and all related materials are the intellectual property of the project owner.
+
+Public access to a repository does not constitute permission to copy, modify, distribute, or use the code.
+
+Viewing code on GitHub does not constitute permission to use it.
+
+Forking a repository does not constitute permission to use, modify, or distribute the code.
+
+Any use of the code outside the official service is prohibited.
+
+7. TECHNICAL PROTECTION MEASURES
+
+The user agrees not to bypass, disable, modify, or attempt to bypass any technical protection measures, including:
+
+- encryption;
+- authentication;
+- authorization;
+- Row Level Security;
+- access restrictions;
+- API protection;
+- protection against automated access;
+- protection against copying;
+- protection against reverse engineering;
+- protection against unauthorized use.
+
+Circumvention of technical protection measures is prohibited and may result in legal liability.
+
+8. DATA AND PRIVACY
+
+The user agrees that the service may process only the minimum necessary data required for the operation of the messenger.
+
+Personal data is processed in accordance with applicable data protection law, including the GDPR where applicable.
+
+The user has the right to:
+
+- request access to personal data;
+- request correction of personal data;
+- request deletion of personal data;
+- withdraw consent to processing where applicable;
+- lodge a complaint with a supervisory authority.
+
+9. CONTENT AND ILLEGAL ACTIVITY
+
+The user must not use ArevChat to:
+
+- distribute illegal content;
+- harass, threaten, defame, or intimidate other users;
+- distribute malware, phishing links, scams, or malicious software;
+- violate intellectual property rights;
+- violate privacy rights;
+- violate applicable law;
+- engage in terrorist, violent extremist, or other illegal activity;
+- distribute content involving the sexual exploitation or abuse of children;
+- distribute content that incites violence, hatred, or discrimination.
+
+The project owner may remove illegal or violating content, restrict access, suspend accounts, and cooperate with competent authorities where required by law.
+
+10. ENFORCEMENT
+
+The user is responsible for any violation of this License.
+
+The project owner may:
+
+- restrict access to the service;
+- suspend an account;
+- delete an account;
+- block a user;
+- remove materials violating this License;
+- initiate legal proceedings;
+- claim damages;
+- demand cessation of infringement;
+- demand removal of unlawfully copied materials;
+- refer the matter to law enforcement or other competent authorities.
+
+11. DISCLAIMER OF WARRANTY
+
+The service is provided “as is.”
+
+The project owner does not guarantee:
+
+- uninterrupted operation;
+- absence of errors;
+- data retention;
+- protection against all possible threats;
+- compatibility with all devices;
+- availability of the service at all times.
+
+The project owner is not liable for any loss, data loss, failures, errors, or other problems arising from the use of the service.
+
+12. CHANGES TO THIS LICENSE
+
+The project owner may change the terms of this License.
+
+Changes take effect after publication in the repository or on the official website.
+
+Continued use of the service after publication of changes constitutes acceptance of the new terms.
+
+13. CONTACT
+
+For questions about use, cooperation, permission to use the code, or license violations, contact:
+
+v3493106@gmail.com
+
+14. FINAL PROVISIONS
+
+This License is the sole document governing the use of ArevChat.
+
+If any provision of this License is found invalid, the remaining provisions remain in force.
+
+This License takes effect from the first use of the service or access to the repository.

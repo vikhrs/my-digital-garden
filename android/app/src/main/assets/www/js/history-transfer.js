@@ -1,0 +1,105 @@
+'use strict';
+(()=>{
+ const username=/^[a-z0-9_]{3,20}$/,messageId=/^[A-Za-z0-9_.:-]{1,150}$/;
+ const hex=(n)=>Array.from(crypto.getRandomValues(new Uint8Array(n)),x=>x.toString(16).padStart(2,'0')).join('');
+ const chunk=18000,cap=8*1024*1024,expanded=32*1024*1024;
+ const enc=new TextEncoder(),dec=new TextDecoder('utf-8',{fatal:true});
+ const bound=async(stream,max)=>{
+  const reader=stream.getReader(),pieces=[];let n=0;
+  try{while(true){const {done,value}=await reader.read();if(done)break;n+=value.length;if(n>max)throw Error('History is too large');pieces.push(value)}}catch(e){await reader.cancel();throw e}
+  const out=new Uint8Array(n);let off=0;for(const p of pieces){out.set(p,off);off+=p.length}return out
+ };
+ const own=(owner,k)=>{
+  if(typeof k!=='string')return false;
+  const a=k.split('::');return a.length===2&&a.every(u=>username.test(u)||u===SYSU)&&a.includes(owner)&&ckey(...a)===k;
+ };
+ const items=(owner,k,ms)=>{
+  if(!Array.isArray(ms))return [];
+  const participants=k.split('::');
+  return ms.filter(m=>m&&typeof m.id==='string'&&messageId.test(m.id)&&participants.includes(m.from)&&
+   (m.from!==owner||m.ok||m.del||m.kind==='call'||m.fav)&&!m.sch);
+ };
+ const aad=(topic,i,count)=>enc.encode('arev-history-v1:'+topic+':'+i+':'+count);
+ const loadKey=(raw,op)=>crypto.subtle.importKey('raw',raw,'AES-GCM',false,[op]);
+ let previous=null;
+ async function pack(owner,code){
+  const accounts=users(),uid=String(accounts[owner]?.ruid||'');
+  const rooms=[];
+  for(const k of new Set(chatIdx())){
+   if(!own(owner,k))continue;
+   const a=items(owner,k,msgs(k));if(!a.length)continue;
+   const peer=k.split('::').find(u=>u!==owner)||owner;
+   rooms.push([k,String(accounts[peer]?.nick||peer).slice(0,40),a])
+  }
+  const cutoffs=Object.fromEntries(Object.entries(arevHistoryMarks(owner)).filter(([k,t])=>own(owner,k)&&Number.isSafeInteger(t)&&t>0));
+  if(!rooms.length&&!Object.keys(cutoffs).length)return null;
+  const raw=enc.encode(JSON.stringify({v:1,owner,uid,rooms,cutoffs}));
+  if(raw.length>expanded)throw Error('History is too large');
+  const sum=b64u(new Uint8Array(await crypto.subtle.digest('SHA-256',raw)));
+  if(previous?.owner===owner&&previous.code===code&&previous.sum===sum)return previous.descriptor;
+  const zip=typeof CompressionStream!=='undefined';
+  const body=zip?await bound(new Blob([raw]).stream().pipeThrough(new CompressionStream('gzip')),cap):raw;
+  if(body.length>cap)throw Error('History is too large');
+  const topic='hist_'+hex(20),secret=crypto.getRandomValues(new Uint8Array(32)),key=await loadKey(secret,'encrypt'),count=Math.ceil(body.length/chunk);
+  // A random topic and independent random key; only the encrypted login record carries them.
+  for(let i=0;i<count;){
+   const rows=[];
+   while(rows.length<5&&i<count){
+    const iv=crypto.getRandomValues(new Uint8Array(12));
+    const ct=await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:aad(topic,i,count)},key,body.subarray(i*chunk,(i+1)*chunk));
+    rows.push({topic,msg:i+'.'+b64u(iv)+'.'+b64u(new Uint8Array(ct))});i++
+   }
+   await hedgedPost(JSON.stringify({action:'post',rows}),12000,[0]);
+   if(me!==owner||users()[owner]?.lc!==code)throw Error('Account changed');
+  }
+  const descriptor={v:1,topic,key:b64u(secret),count,zip};
+  previous={owner,code,sum,descriptor};return descriptor
+ }
+ async function fetchHistory(owner,uid,d){
+  if(d?.v!==1||!/^hist_[a-f0-9]{40}$/.test(d.topic)||!Number.isInteger(d.count)||d.count<1||d.count>Math.ceil(cap/chunk)||!/^[-A-Za-z0-9+/]{43}=$/.test(d.key))throw Error('Invalid history record');
+  const key=await loadKey(unb64u(d.key),'decrypt'),parts=new Map();
+  let cursor=0,total=0;
+  for(let pg=0;pg<Math.ceil(d.count/50)+5&&parts.size<d.count;pg++){
+   const rows=await sbGet(d.topic,cursor,false,50,9000);
+   for(const row of rows){
+    if(+row.time<=cursor)continue;cursor=+row.time;
+    const match=/^(\d{1,4})\.([A-Za-z0-9+/]{16})\.([A-Za-z0-9+/=]+)$/.exec(row.message);
+    if(!match||match[3].length>Math.ceil((chunk+16)/3)*4)continue;
+    const i=+match[1];if(i>=d.count||parts.has(i))continue;
+    try{const p=new Uint8Array(await crypto.subtle.decrypt({name:'AES-GCM',iv:unb64u(match[2]),additionalData:aad(d.topic,i,d.count)},key,unb64u(match[3])));parts.set(i,p);total+=p.length}catch(_){}
+   }
+   if(rows.length<50)break
+  }
+  if(parts.size!==d.count||total>cap)throw Error('Incomplete history');
+  const blobs=Array.from({length:d.count},(_,i)=>parts.get(i));
+  const blob=new Blob(blobs);
+  const bytes=d.zip?await bound(blob.stream().pipeThrough(new DecompressionStream('gzip')),expanded):new Uint8Array(await blob.arrayBuffer());
+  const s=JSON.parse(dec.decode(bytes));
+  if(s?.v!==1||s.owner!==owner||s.uid!==String(uid||'')||!Array.isArray(s.rooms))throw Error('Wrong history owner');
+  return s
+ }
+ async function apply(owner,s){
+  if(me!==owner||s?.owner!==owner||String(users()[owner]?.ruid||'')!==s.uid)return;
+  if(s.cutoffs&&typeof s.cutoffs==='object')for(const [k,t] of Object.entries(s.cutoffs))if(arevHistoryOwner(k,owner))wipeChat(k,t);
+  const idx=new Set(chatIdx()),accounts=users(),touched=[];
+  for(const r of s.rooms){
+   if(!Array.isArray(r)||!own(owner,r[0]))continue;
+   const [k,n,incoming]=r,history=arevHistoryFilter(k,items(owner,k,incoming));if(!history.length)continue;
+   const peer=k.split('::').find(u=>u!==owner)||owner;
+   if(peer!==owner&&peer!==SYSU&&!Object.hasOwn(accounts,peer))Object.defineProperty(accounts,peer,{value:{nick:String(n||peer).slice(0,40),peer:true,hash:'peer:',t:Date.now()},enumerable:true,writable:true,configurable:true});
+   const byId=new Map(msgs(k).map(m=>[m.id,m]));
+   for(const m of history){
+    const old=byId.get(m.id);if(!old){byId.set(m.id,m);continue}
+    if(old.from!==m.from)continue;
+    if((+m.del||0)>(+old.del||0))byId.set(m.id,{...old,del:m.del});
+    else if(!old.del&&!m.del&&(+m.ed||0)>(+old.ed||0))byId.set(m.id,{...old,text:m.text,ed:m.ed})
+   }
+   MEM[k]=[...byId.values()].sort((a,b)=>(a.t||0)-(b.t||0));idx.add(k);touched.push(k)
+  }
+  saveUsers(accounts);saveIdx([...idx]);
+  // Use the device's encrypted message store. No write to the legacy backup here.
+  const stored=await Promise.allSettled(touched.map(k=>persistMsgs(k)));
+  return stored.every(r=>r.status==='fulfilled')
+ }
+ window.arevHistoryTransfer=Object.freeze({pack,fetch:fetchHistory,apply});
+})();
