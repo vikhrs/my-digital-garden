@@ -1,6 +1,8 @@
 const {readFileSync}=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
 const s=readFileSync(process.argv[2]||'index.html','utf8');
 for(const m of s.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)){if(!m[1].includes('src=')&&!m[1].includes('json')&&m[2].trim())new vm.Script(m[2]);}
+assert.doesNotMatch(s,/__flOn|brightness\(1\.65\)/);
+assert.match(s,/#rec\.gfFl[^{}]*#recT[^{}]*\{[^{}]*color:\s*#fff/i);
 const code=s.slice(s.indexOf('const flashHosts='),s.indexOf('const FXK=',s.indexOf('const flashHosts=')));
 const c=vm.createContext({console,assert});
 vm.runInContext(`
@@ -19,9 +21,9 @@ let camOvOpen=async()=>{},camOvClose=()=>{},camOvStream=async()=>{},recStart=asy
  flToggle(btn,cam,flCam);assert(cam.querySelector('.gfFlO'));assert.equal(btn.attrs['aria-pressed'],'true');assert.equal(nativeCalls,0);
  assert(!round.classList.contains('gfFl'));flToggle(btn,cam,flCam);assert(!cam.querySelector('.gfFlO'));assert.equal(btn.attrs['aria-pressed'],'false');
  rec={kind:'circle',pipe:{getTrack:()=>stalled,getFacing:()=> 'user'}};
- flToggle(rb,round,flRec);assert(round.classList.contains('gfFl'));assert.equal(window.__flOn,true);
- flToggle(btn,cam,flCam);camOvClose();assert(!cam.querySelector('.gfFlO'));assert.equal(rb.attrs['aria-pressed'],'true');assert.equal(window.__flOn,true);
- recStop(false);assert(!round.classList.contains('gfFl'));assert.equal(window.__flOn,false);assert.equal(rb.attrs['aria-pressed'],'false');
+ flToggle(rb,round,flRec);assert(round.classList.contains('gfFl'));
+ flToggle(btn,cam,flCam);camOvClose();assert(!cam.querySelector('.gfFlO'));assert.equal(rb.attrs['aria-pressed'],'true');
+ recStop(false);assert(!round.classList.contains('gfFl'));assert.equal(rb.attrs['aria-pressed'],'false');
  camOvFacing='environment';let finish;camOvS={getVideoTracks:()=>[{getCapabilities:()=>({torch:true}),applyConstraints:({advanced:[{torch}]})=>torch?new Promise(r=>finish=r):Promise.resolve(),getSettings:()=>({torch:false})}]};
  flToggle(btn,cam,flCam);flToggle(btn,cam,flCam);finish();await Promise.resolve();await Promise.resolve();assert(!cam.querySelector('.gfFlO'));
  camOvS={getVideoTracks:()=>[{getCapabilities:()=>({torch:false})}]};flToggle(btn,cam,flCam);assert(cam.querySelector('.gfFlO'));flReset(cam);assert(!cam.querySelector('.gfFlO'));

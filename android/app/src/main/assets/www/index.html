@@ -682,11 +682,11 @@ html.arev-pip #call.arev-camera-off video#lv{visibility:hidden!important}
 <script src="js/supabase.js"></script>
 <script src="js/peerjs.js"></script>
 <script src="js/chat-history.js"></script>
-<script src="js/media-target.js"></script>
+<script src="js/media-target.js?v=152"></script>
 <script src="js/history-transfer.js?v=148-sync-media"></script>
 <script src="js/account-status.js"></script>
 <script src="js/account-reuse.js"></script>
-<script src="js/app-release.js?build=151"></script>
+<script src="js/app-release.js?build=152"></script>
 <script src="js/sent-sound.js?v=146-send"></script>
 <script src="js/linked-text.js?v=148-sync-media"></script>
 <script src="js/device-auth.js?v=148-sync-media"></script>
@@ -2068,14 +2068,17 @@ async function flushMedia(){
  const owner=me,relay=fam;flushingM=true;mediaAgain=false;clearTimeout(mediaRetryTimer);
  const live=()=>me===owner&&fam===relay;
  let fail=false,moreWork=false;
- const small=m=>((+m.size||0)<=1024*1024?0:1);
+ const weight=m=>m.kind==='circle'?-1:(+m.size||0)<=1024*1024?0:1;
  const pending=m=>m.id&&m.from===owner&&(!m.ok||m.rtq)&&!m.err&&!m.del&&m.kind!=='call'&&m.mid;
- const order=k=>msgs(k).filter(pending).some(m=>!small(m))?0:1;
+ const order=k=>{
+  const queue=msgs(k).filter(pending);
+  return queue.some(m=>weight(m)===-1)?-1:queue.some(m=>weight(m)===1)?0:1
+ };
  const chats=chatIdx().filter(k=>k.split('::').includes(owner)).map(k=>({k,priority:order(k)})).sort((a,b)=>a.priority-b.priority).map(x=>x.k);let next=0;
  const run=async()=>{
   while(live()){
    const k=chats[next++];if(!k)return;const to=peerOf(k);
-   for(const m of msgs(k).filter(pending).sort((a,b)=>small(a)-small(b))){
+   for(const m of msgs(k).filter(pending).sort((a,b)=>weight(a)-weight(b))){
     if(!live())return;
     if(!m||to===owner||!canMessage(to))continue;
     const retryKey=owner+':'+to+':'+m.id;
@@ -2291,7 +2294,7 @@ async function recStart(kind){
  }finally{if(recPending===pending)recPending=null}
 const mimes=kind==='circle'?['video/webm;codecs=vp8,opus','video/webm;codecs=vp9,opus','video/webm','video/mp4']:['audio/webm;codecs=opus','audio/webm','audio/mp4','audio/ogg;codecs=opus'];
 const mime=(window.MediaRecorder&&mimes.find(x=>MediaRecorder.isTypeSupported(x)))||'';let mr;
-try{mr=new MediaRecorder(st,Object.assign(mime?{mimeType:mime}:{},kind==='circle'?{videoBitsPerSecond:4500000,audioBitsPerSecond:96000}:{audioBitsPerSecond:32000}))}catch(e){stopCapture(st);if(pipe)pipe.stop();if(circle)recCircleRequest(false);toast(t('noMedia'));return}
+try{mr=new MediaRecorder(st,Object.assign(mime?{mimeType:mime}:{},kind==='circle'?circleRecorderOptions():{audioBitsPerSecond:32000}))}catch(e){stopCapture(st);if(pipe)pipe.stop();if(circle)recCircleRequest(false);toast(t('noMedia'));return}
 const r={kind,st,mr,pipe,chunks:[],t0:0,send:false,target:d};
 mr.ondataavailable=e=>{if(e.data&&e.data.size)r.chunks.push(e.data)};
 mr.onstop=()=>{const p=r.send&&kind==='circle'?arevVideoStill($('#recPrev')):'';rec=null;if(kind==='circle')document.body.classList.remove('arev-recording-circle');try{window.__recStopViz&&window.__recStopViz()}catch(e){}clearInterval(r.iv);st.getTracks().forEach(x=>x.stop());if(pipe)pipe.stop();$('#recF').style.display='none';$('#rec').style.display='none';$('#recPrev').srcObject=null;if(!r.send)return;
@@ -2901,19 +2904,23 @@ async function circleStart0(prevEl,valid,opt){
   }else await open(false);
  }catch(e){release();vid.remove();throw e}
 let out;try{
-const S=Math.min(720,vid.videoWidth,vid.videoHeight),cv=document.createElement('canvas');cv.width=cv.height=S;const cx=cv.getContext('2d');if(!S||!cx)throw Error('camera canvas unavailable');cx.imageSmoothingEnabled=true;cx.imageSmoothingQuality='medium';
-const draw=()=>{if(!alive)return;const w=vid.videoWidth,h=vid.videoHeight;if(vid.readyState>=2&&w&&h){const m=Math.min(w,h),zz=window.__cz||1,sm=m/zz;if(facing==='user'){cx.setTransform(-1,0,0,1,S,0)}else{cx.setTransform(1,0,0,1,0,0)}const fb=!!window.__flOn&&facing==='user',hf=typeof cx.filter==='string';if(hf)cx.filter=fb?'brightness(1.9) contrast(1.1) saturate(1.1)':'none';cx.drawImage(vid,(w-sm)/2,(h-sm)/2,sm,sm,0,0,S,S);if(fb&&!hf){cx.save();cx.setTransform(1,0,0,1,0,0);cx.globalCompositeOperation='screen';cx.fillStyle='rgb(110,110,110)';cx.fillRect(0,0,S,S);cx.restore()}}};
+const S=Math.min(CIRCLE_PROFILE.side,vid.videoWidth,vid.videoHeight),cv=document.createElement('canvas');cv.width=cv.height=S;const cx=cv.getContext('2d');if(!S||!cx)throw Error('camera canvas unavailable');cx.imageSmoothingEnabled=true;cx.imageSmoothingQuality='medium';
+const draw=()=>{if(!alive)return;const w=vid.videoWidth,h=vid.videoHeight;if(vid.readyState>=2&&w&&h){const m=Math.min(w,h),zz=window.__cz||1,sm=m/zz;if(facing==='user'){cx.setTransform(-1,0,0,1,S,0)}else{cx.setTransform(1,0,0,1,0,0)}cx.drawImage(vid,(w-sm)/2,(h-sm)/2,sm,sm,0,0,S,S)}};
 let frame=0,last=NaN,lastDraw=-Infinity;
+const cadence=1000/CIRCLE_PROFILE.fps;
 const nativeFrame=typeof vid.requestVideoFrameCallback==='function'&&typeof vid.cancelVideoFrameCallback==='function';
 const next=()=>{frame=nativeFrame?vid.requestVideoFrameCallback(onFrame):requestAnimationFrame(onFrame)};
 function onFrame(now,detail){
  if(!alive)return;
  const time=detail?.mediaTime??vid.currentTime;
- if(vid.readyState>=2&&time!==last&&now-lastDraw>=27){last=time;lastDraw=now;draw()}
+ if(vid.readyState>=2&&time!==last&&now-lastDraw+1>=cadence){
+  const elapsed=now-lastDraw;
+  last=time;lastDraw=Number.isFinite(elapsed)&&elapsed<cadence*3?lastDraw+cadence:now;draw()
+ }
  next();
 }
 const cancelFrame=()=>{if(nativeFrame)vid.cancelVideoFrameCallback(frame);else cancelAnimationFrame(frame)};
-out=new MediaStream([...cv.captureStream(30).getVideoTracks(),...mic.getAudioTracks()]);draw();next();
+out=new MediaStream([...cv.captureStream(CIRCLE_PROFILE.fps).getVideoTracks(),...mic.getAudioTracks()]);draw();next();
 const show=()=>{if(prevEl){prevEl.srcObject=new MediaStream(out.getVideoTracks());prevEl.classList.remove('mir');try{const p=prevEl.play();if(p&&p.catch)p.catch(()=>{})}catch(e){}}};show();
 return {out,getTrack(){return cam&&cam.getVideoTracks()[0]},getFacing(){return facing},attach(el){prevEl=el;show()},async flip(){
  if(!alive||flipping)return;flipping=true;const nf=facing==='user'?'environment':'user';
@@ -2983,7 +2990,7 @@ if(!isV){try{src=await navigator.mediaDevices.getUserMedia({audio:voiceAC()});if
 if(!src)return;
 const mimes=isV?['video/webm;codecs=vp8,opus','video/webm;codecs=vp9,opus','video/webm','video/mp4']:['audio/webm;codecs=opus','audio/webm','audio/mp4','audio/ogg;codecs=opus'];
 const mime=(window.MediaRecorder&&mimes.find(x=>MediaRecorder.isTypeSupported(x)))||'';let mr;
-try{mr=new MediaRecorder(src,Object.assign(mime?{mimeType:mime}:{},isV?{videoBitsPerSecond:tb==='circle'?4500000:6500000,audioBitsPerSecond:96000}:{audioBitsPerSecond:32000}))}catch(e){toast(t('noMedia'));return}
+try{mr=new MediaRecorder(src,Object.assign(mime?{mimeType:mime}:{},tb==='circle'?circleRecorderOptions():isV?{videoBitsPerSecond:6500000,audioBitsPerSecond:96000}:{audioBitsPerSecond:32000}))}catch(e){toast(t('noMedia'));return}
 schedRec=mr;const chunks=[];schedChunks=chunks;
 mr.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data)};
 mr.onstop=()=>{if(schedRec!==mr)return;clearInterval(schedTick);const type=mr.mimeType||mime||(isV?'video/webm':'audio/webm');const blob=new Blob(chunks,{type});if(schedPipe){schedPipe.stop();schedPipe=null}if(schedStream){schedStream.getTracks().forEach(x=>x.stop());schedStream=null}schedRec=null;schedCamOn=false;if(!schedCaptureCurrent(d,tb,epoch))return;if(blob.size<500){toast(t('recShort'))}else{if(schedAtt[tb])try{URL.revokeObjectURL(schedAtt[tb].url)}catch(e){}schedAtt[tb]={file:blob,url:URL.createObjectURL(blob)}}drawSchedChips();drawSchedBody()};
@@ -4512,9 +4519,7 @@ html body .bubble.me:not(.sysm){background:linear-gradient(135deg,rgba(0,229,255
 .ring.on{background:conic-gradient(#00e5ff,#8b5cf6,#ff4fd8,#00e5ff)!important}
 .bdg{background:linear-gradient(135deg,#ff4fd8,#8b5cf6)!important;color:#fff!important}
 .av{box-shadow:0 0 0 1.5px rgba(0,229,255,.45)}
-#rec.gfFl{background:#fff!important;box-shadow:inset 0 0 120px 50px rgba(255,255,255,.95)}
-#rec.gfFl .rrow,#rec.gfFl .ibtn,#rec.gfFl b{color:#111!important}
-.gfFlO{position:absolute;inset:0;pointer-events:none;z-index:2;box-shadow:inset 0 0 0 34px rgba(255,255,255,.96),inset 0 0 130px 60px rgba(255,255,255,.8)}
+.gfFlO{position:absolute;inset:0;pointer-events:none;z-index:2;background:radial-gradient(ellipse at 50% 48%,transparent 34%,rgba(255,244,228,.10) 59%,rgba(255,247,233,.55) 91%)}
 #camOv .cbar,#camOv .cox,#camOv .ctop{z-index:3}
 .gfFb{background:#0008;color:#fff;border-radius:50%}
 .gfFb.on{background:#ffd54a;color:#111;box-shadow:0 0 14px #ffd54a}
@@ -4824,7 +4829,6 @@ function flBtns(host){
 async function flSet(track,facing,host){
  const state=flState(host),on=state.on,rev=++state.revision;
  const current=()=>host.isConnected&&state.revision===rev&&state.on===on;
- if(host.id==='rec')window.__flOn=on&&facing==='user';
  if(facing==='user'){
   // Light the screen first. Camera auto-exposure reacts to the actual light;
   // this must not wait on a hardware-specific exposure promise.
@@ -4846,7 +4850,6 @@ async function flRec(){const h=document.getElementById('rec');if(!h||!rec?.pipe)
 function flReset(host){
  if(!host)return;
  const state=flState(host);state.on=false;state.revision++;
- if(host.id==='rec')window.__flOn=false;
  flScreen(host,false);flBtns(host)
 }
 function flTorchOff(track){
@@ -6371,11 +6374,11 @@ html body #rec:not(.voice) #recX,html body #rec:not(.voice) #recF{width:54px;hei
 html body #rec:not(.voice) #recX{background:rgba(255,69,58,.2)!important;border-color:rgba(255,69,58,.6)!important;color:#ff6b61!important}
 html body #rec:not(.voice) #recS{width:68px;height:68px;flex:none;border-radius:50%!important;background:linear-gradient(135deg,#34c8ff,#2f6bff)!important;border:1px solid rgba(255,255,255,.5)!important;color:#fff!important;box-shadow:0 8px 22px rgba(47,107,255,.55),inset 0 1px 0 rgba(255,255,255,.55)!important}
 html body #rec:not(.voice) #recS:active{transform:scale(.94)}
-html body #rec.gfFl #recPill{background:rgba(0,0,0,.65)}
-html body #rec.gfFl:not(.voice){background:#fff!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;box-shadow:none!important}
-html body #rec.gfFl:not(.voice) #recPrev{filter:brightness(1.6) contrast(1.05)}
-html body #rec.gfFl:not(.voice) #recX,html body #rec.gfFl:not(.voice) #recF,html body #rec.gfFl:not(.voice) #recFl{background:rgba(0,0,0,.08)!important;border:1px solid rgba(0,0,0,.28)!important;color:#111!important}
-html body #rec.gfFl:not(.voice) #recX{color:#d70015!important;border-color:rgba(215,0,21,.5)!important}
+html body #rec.gfFl:not(.voice){background:radial-gradient(ellipse at 50% 48%,#261f29 23%,#423946 48%,#b5a893 76%,#e0cdb1 100%)!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;box-shadow:none!important}
+html body #rec.gfFl:not(.voice) #recPill{background:#24212c!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;color:#fff!important}
+html body #rec.gfFl:not(.voice) #recT{color:#fff!important}
+html body #rec.gfFl:not(.voice) :is(#recX,#recF,#recFl){background:#292632!important;border:1px solid rgba(255,255,255,.55)!important;color:#fff!important}
+html body #rec.gfFl:not(.voice) #recX{color:#ff929d!important;border-color:rgba(255,146,157,.75)!important}
 html body #rec:not(.voice) #recFl{width:54px;height:54px;flex:none;border-radius:50%!important;background:rgba(255,255,255,.14)!important;border:1px solid rgba(255,255,255,.3)!important;color:#fff!important;box-shadow:none!important}
 html body #rec:not(.voice) #recFl.on{background:#ffd60a!important;border-color:#ffd60a!important;color:#111!important}
 </style>
