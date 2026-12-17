@@ -13,7 +13,7 @@ function codeSheetPrepare(owner,a,key){
   const ok=await codePush(true,()=>window.arevHistoryTransfer.pack(owner,a.lc));
   if(!codeSheetCurrent(owner,key))return 'changed';
   if(!ok?.ready)return typeof ok==='string'?ok:'unavailable';
-  codeSheetReady={key,until:Date.now()+10000};
+  codeSheetReady={key,until:Date.now()+10000,mediaTopic:ok.mediaTopic};
   return 'ready';
  })();
  codeSheetFlight={key,run};
@@ -46,7 +46,7 @@ async function codePush(strict,prepareHistory){
    const still=()=>codeSheetCurrent(owner,codeSheetKey(owner,a));
    if(!still()||last?.rev)return false;
    if(last&&(last.u!==owner||last.t!==a.lcT||last.r!==a.ruid))return false;
-   if(last?.history||last?.historyReady===1){void window.arevHistoryTransfer.publishMedia(last.history);return {ready:true}}
+   if(last?.history||last?.historyReady===1){void window.arevHistoryTransfer.publishMedia(last.history);return {ready:true,mediaTopic:last.history?.media?.topic}}
    const history=await prepareHistory();
    if(!still())return false;
    const current=users()[owner];
@@ -58,7 +58,7 @@ async function codePush(strict,prepareHistory){
    const confirmed=await codeLast(c,topic);
    const ready=still()&&confirmed?.u===owner&&confirmed.r===a.ruid&&confirmed.t===a.lcT&&!confirmed.rev&&confirmed.historyReady===1&&confirmed.history?.topic===rec.history?.topic&&confirmed.history?.key===rec.history?.key;
    if(ready)void window.arevHistoryTransfer.publishMedia(history);
-   return ready?{ready:true}:false;
+   return ready?{ready:true,mediaTopic:history?.media?.topic}:false;
   })();
   codeFlights.set(c,run);void run.finally(()=>{if(codeFlights.get(c)===run)codeFlights.delete(c)}).catch(()=>{});
  }
@@ -78,12 +78,13 @@ async function codeSheet(){
  const c=a.lc,key=codeSheetKey(owner,a);
  const limit=new Date(a.lcT+CODE_TTL).toLocaleTimeString(lang==='ru'?'ru-RU':undefined,{hour:'2-digit',minute:'2-digit'});
  const ready=codeSheetReady?.key===key&&codeSheetReady.until>Date.now();
- openSheet(`<div class="bar" style="justify-content:space-between"><b>${X('Sign-in code')}</b><button class="ibtn" data-act="close">${ic('close')}</button></div><div id="codeBox"><div class="sub">${esc(codeWord('Введи этот одноразовый код на другом устройстве. Никому его не сообщай.','Enter this one-time code on your other device. Don’t share it.'))}</div><div id="codeBig" hidden style="font-size:26px;font-weight:800;letter-spacing:3px;text-align:center;margin:14px 0;user-select:all"></div><div id="codeState" role="status" class="sub" style="margin:12px 0"></div><button id="codeCopyBtn" type="button" class="btn" data-act="codeCopy" style="display:none" hidden disabled>${X('Copy')}</button><button type="button" class="btn ghost" data-act="codeNew">${esc(codeWord('Выпустить новый код','Generate a new code'))}</button></div>`);
+ openSheet(`<div class="bar" style="justify-content:space-between"><b>${X('Sign-in code')}</b><button class="ibtn" data-act="close">${ic('close')}</button></div><div id="codeBox"><div class="sub">${esc(codeWord('Введи этот одноразовый код на другом устройстве. Никому его не сообщай.','Enter this one-time code on your other device. Don’t share it.'))}</div><div id="codeBig" hidden style="font-size:26px;font-weight:800;letter-spacing:3px;text-align:center;margin:14px 0;user-select:all"></div><div id="codeState" role="status" class="sub" style="margin:12px 0"></div><button id="codeCopyBtn" type="button" class="btn" data-act="codeCopy" style="display:none" hidden disabled>${X('Copy')}</button><div id="codeMediaState" class="sub" role="status" hidden></div><button type="button" class="btn ghost" data-act="codeNew">${esc(codeWord('Выпустить новый код','Generate a new code'))}</button></div>`);
  const box=$('#codeBox'),state=$('#codeState'),big=$('#codeBig'),copy=$('#codeCopyBtn');
  const current=()=>box.isConnected&&codeSheetCurrent(owner,key);
  const show=()=>{
   big.textContent=fmtCode(c);big.hidden=false;box.__ready=c;copy.hidden=false;copy.style.display='';copy.disabled=false;
   state.textContent=codeWord('Действует до ','Valid until ')+limit;
+  box.dataset.mediaTopic=codeSheetReady?.mediaTopic||'';updateSourceMediaStatus();
  };
  const fail=(message)=>{
   if(codeSheetReady?.key===key)codeSheetReady=null;
@@ -102,7 +103,7 @@ async function codeConsume(c,u){await codeWrite(c,{u,rev:1,used:1,t:Date.now()})
 async function codeRotate(msg){
  const owner=me,db=users();if(!db[owner]||codeNewBusy)return;
  db[owner].lc=genCode();db[owner].lcT=Date.now();saveUsers(db);
- if($('#codeBox'))void codeSheet();else void codePush();
+ if($('#codeBox')){const box=$('#codeBox');box.__ready=null;$('#codeBig').hidden=true;$('#codeCopyBtn').style.display='none';$('#codeState').textContent=codeWord('Код больше не действует.','This code is no longer active.')}else void codePush();
  if(msg)toast(msg);
 }
 async function codeWatch(){
@@ -222,3 +223,17 @@ async function resumeCodeMedia(){
  const u=me,r=users()[u]?.ruid;if(!u||!r||typeof guardRead!=='function')return;
  try{const job=await guardRead(codeMediaSlot(u,r));if(job?.u===u&&job.r===r&&Array.isArray(job.rooms)){if(job.until>Date.now())runCodeMedia(job);else await guardWrite(codeMediaSlot(u,r),null)}}catch(_){}
 }
+
+
+function updateSourceMediaStatus(){
+ const box=$('#codeBox'),line=$('#codeMediaState');if(!box||!line)return;
+ const phase=window.arevHistoryTransfer.sourceStatus(box.dataset.mediaTopic);
+ line.hidden=!phase;
+ line.textContent=phase==='ready'?codeWord('Вложения готовы. Можно открыть сайт.','Attachments ready. You can open the website.'):
+  phase==='partial'?codeWord('Доступные вложения отправлены. Некоторые не удалось перенести.','Available attachments sent. Some files could not be transferred.'):
+  phase==='retry'?codeWord('Перенос прервался. Оставь приложение открытым: оно попробует снова.','Transfer interrupted. Keep the app open to retry.'):
+  phase?codeWord('Отправляем вложения. Если входишь с этого же телефона, пока не переключайся в браузер.','Sending attachments. If you’re signing in from this phone, stay here for now.'):'';
+}
+document.addEventListener('arevSourceMedia',updateSourceMediaStatus);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)void window.arevHistoryTransfer.resumePublishedMedia()});
+if(typeof addEventListener==='function')addEventListener('online',()=>void window.arevHistoryTransfer.resumePublishedMedia());

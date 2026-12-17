@@ -908,6 +908,7 @@ async function start(u,history){
 goRestore();const __nav=document.querySelector('nav');if(__nav&&view!=='chat')__nav.style.display='';
 codeEnsure();
 void resumeCodeMedia();
+void window.arevHistoryTransfer.resumePublishedMedia();
 window.__annNeeded=false;
 try{const pending=localStorage.gLoginPend==='1';localStorage.removeItem('gLoginPend');const switched=localStorage.gAccSwitched==='1';localStorage.removeItem('gAccSwitched');window.__annNeeded=pending&&!switched}catch(e){window.__annNeeded=false}sysEnsure();setTimeout(devAnnounce,2500);setTimeout(devAnnounce,8000);try{localStorage.removeItem('gAddFrom');localStorage.removeItem('psPushText');const ab=document.getElementById('addBack');if(ab)ab.remove()}catch(e){}setTimeout(sbDiag,1500);setTimeout(pushSync,2500);setTimeout(regSync,300)}
 function logout(keep){if(window.AndroidPush){forgetPushDevice(me);AndroidPush.clear();}try{window.__safeSnap()}catch(e){}try{peer&&peer.destroy()}catch{}try{const o={};Object.keys(localStorage).forEach(k=>{if(k!=='psMe'&&/^(ps|g)/.test(k)&&(keep===true||k!=='psLang2'))o[k]=localStorage.getItem(k)});window.name='ARV:'+JSON.stringify(o)}catch(e){}if(keep!==true){try{localStorage.gAuthChoice='1';localStorage.gAccs=JSON.stringify(myAccs().filter(x=>x!==me))}catch(e){}try{localStorage.removeItem('psLang2')}catch(e){}}try{localStorage.removeItem('psMe')}catch(e){}try{sessionStorage.setItem('psForcedOut','1')}catch(e){}location.reload()}

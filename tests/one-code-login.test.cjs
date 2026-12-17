@@ -7,13 +7,14 @@ const fresh=(name=owner)=>({nick:'Alice',lc:c,lcT:now,ruid:generation,publicId:'
 function fixture(){
  const entries=[];
  let unavailable=null;
- function device(account={},data={}){
+ function device(account={},data={},checkpoints=new Map()){
   let accounts=account,mem=data,idx=Object.keys(mem);
   let forcedStoreResult,mediaGate,mediaTask;
   const err={textContent:''},trace=[],stored={},media=new Map();
   const globals={
    crypto,TextEncoder,TextDecoder,Blob,CompressionStream,DecompressionStream,setTimeout,
-   window:{arevAccount:{state:async()=> 'ok',word:x=>x}},document:{addEventListener(){}},SYSU:'system',
+   window:{arevAccount:{state:async()=> 'ok',word:x=>x}},document:{addEventListener(){},hidden:false},SYSU:'system',
+   guardRead:async key=>checkpoints.get(key),guardWrite:async(key,value)=>{checkpoints.set(key,structuredClone(value))},
    idbGet:async id=>{if(mediaGate)await mediaGate;return media.get(id)},idbPut:async(id,blob)=>media.set(id,blob),
    sbFileFetch:async url=>{
     const [,topic,count]=url.split(':');const rows=entries.filter(e=>e.topic===topic).sort((a,b)=>a.msg.localeCompare(b.msg));
@@ -49,7 +50,7 @@ function fixture(){
   vm.runInContext(transferSource+'\n'+codeSource,ctx);
   const api=globals.window.arevHistoryTransfer;
   globals.window.arevHistoryTransfer={...api,receiveMedia:(u,r,d,s,_i,_a,cb)=>(mediaTask=api.receiveMedia(u,r,d,s,5,50,cb))};
-  return {ctx,err,trace,stored,media,getMediaTask:()=>mediaTask,hangMedia:p=>{mediaGate=p},accounts:()=>accounts,failStorage:()=>{forcedStoreResult=false},run:js=>vm.runInContext(js,ctx)};
+  return {ctx,err,trace,stored,media,checkpoints,getMediaTask:()=>mediaTask,hangMedia:p=>{mediaGate=p},accounts:()=>accounts,failStorage:()=>{forcedStoreResult=false},run:js=>vm.runInContext(js,ctx)};
  }
  return {entries,device,failReads:f=>{unavailable=f}};
 }
@@ -84,8 +85,14 @@ function fixture(){
  assert.equal(b.media.has('m_media'),false,'sign-in must not wait on media storage/upload');
  assert.ok(b.getMediaTask(),'media should be fetched asynchronously');
  const published=await a.run('codeLast(users()[me].lc)');
+ const preRestart=[...a.checkpoints.entries()].find(([k])=>k.startsWith('history-outgoing-media/v2/'));
+ assert.ok(preRestart,'mobile browser reload has a saved sender checkpoint before reading blobs');
  assert.ok(published.rev,'code must be usable while media storage is blocked');
- releaseMedia();
+ a.ctx.me=null;releaseMedia();
+ const relaunched=f.device(a.accounts(),{[room]:a.ctx.MEM[room]},a.checkpoints);
+ for(const [id,blob] of a.media)relaunched.media.set(id,blob);
+ await relaunched.ctx.window.arevHistoryTransfer.resumePublishedMedia();
+ assert.equal(relaunched.ctx.window.arevHistoryTransfer.sourceStatus(preRestart[1].descriptor.media.topic),'ready');
  assert.equal(await b.getMediaTask(),2);
  const receivedVideo=new Uint8Array(await b.media.get('m_video').arrayBuffer());
  assert.equal(receivedVideo.length,video.length);assert.equal(receivedVideo[video.length-1],0xFA);
@@ -108,7 +115,7 @@ function fixture(){
  assert.doesNotMatch(codeSource,/Переписок в копии|Chats in this copy/);
  assert.doesNotMatch(html.match(/async function devKick[^\n]+/)[0],/Command sent|Команда отправлена/);
  assert.equal(b.accounts().person.publicId,'a2cdda37-524f-4a73-acdb-28af381ea46a');
- const recovered=await a.run('codeLast(users()[me].lc)');
+ const recovered=await relaunched.run('codeLast(users()[me].lc)');
  assert.equal(recovered.rev,1);
  const dest=f.device({alice:fresh(),person:{peer:true,ruid:'different-generation'}});
  const sample={owner,generation,uid:generation,rooms:[[room,'New generation',[{id:'must_not_merge',from:other,text:'isolated',t:1}],{ruid:'active-peer'}]]};

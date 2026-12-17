@@ -103,41 +103,88 @@
   }
   return 'sbc:'+topic+':'+count
  }
+ const sourceSlot=(u,r)=>'history-outgoing-media/v2/'+u+'/'+r;
+ const sourceStatus=topic=>topic&&previous?.descriptor.media?.topic===topic?previous.phase||'sending':'';
+ function setPhase(p,phase){
+  p.phase=phase;
+  try{document.dispatchEvent(new Event('arevSourceMedia'))}catch(_){}
+ }
+ async function saveSource(p){
+  if(typeof guardWrite!=='function')return;
+  const {owner,uid,descriptor,rooms,until,sent,left,phase}=p;
+  try{await guardWrite(sourceSlot(owner,uid),{owner,uid,descriptor,rooms,until,sent,left,phase})}catch(_){}
+ }
+ async function resumePublishedMedia(){
+  const owner=me,uid=String(users()[owner]?.ruid||'');
+  if(!owner||!uid)return;
+  let p=previous;
+  if((!p||p.owner!==owner)&&typeof guardRead==='function'){
+   try{
+    p=await guardRead(sourceSlot(owner,uid));
+    if(me!==owner||String(users()[owner]?.ruid||'')!==uid||p?.owner!==owner||p.uid!==uid||!Array.isArray(p.rooms)||p.descriptor?.media?.v!==2)return;
+    if(p.until<=Date.now()){await guardWrite(sourceSlot(owner,uid),null);return}
+    if(!previous||previous.owner!==owner)previous=p;
+   }catch(_){return}
+  }
+  if(p?.descriptor?.media&&p.until>Date.now()&&p.phase!=='ready'&&p.phase!=='partial')return publishMedia(p.descriptor)
+ }
  function publishMedia(d){
   const p=previous,m=d?.media;
   if(!p||m?.v!==2||p.descriptor.topic!==d.topic||p.descriptor.media?.key!==m.key)return;
-  if(p.mediaTask)return p.mediaTask;
-  const end=Date.now()+600000,active=()=>me===p.owner&&String(users()[p.owner]?.ruid||'')===p.uid&&Date.now()<end;
+  if(p.mediaTask||p.phase==='ready'||p.phase==='partial')return p.mediaTask;
+  p.until=p.until||Date.now()+20*60*1000;
+  p.left=Number.isSafeInteger(p.left)?p.left:transferLimit;
+  p.sent=Array.isArray(p.sent)?p.sent:[];
+  const active=()=>p===previous&&me===p.owner&&String(users()[p.owner]?.ruid||'')===p.uid&&Date.now()<p.until;
+  const retryLater=()=>{
+   if(!active()||typeof setTimeout!=='function'||typeof document==='undefined'||document.hidden)return;
+   setTimeout(()=>{if(active()&&!document.hidden&&p.phase==='retry')void publishMedia(d)},9000)
+  };
+  setPhase(p,'sending');
   p.mediaTask=(async()=>{
    if(!active())return;
+   const cachedRooms=p.rooms.map(([k,n,a])=>[k,n,a.filter(x=>!x.del&&typeof x.mid==='string'&&mediaId.test(x.mid)).map(({id,mid,from,t,kind,url,mime,guardMedia,to,size})=>({id,mid,from,t,kind,url,mime,guardMedia,to,size}))]);
+   p.rooms=cachedRooms;
+   await saveSource(p);
    const key=await loadKey(unb64u(m.key),'encrypt');
    const write=async value=>{
     const iv=crypto.getRandomValues(new Uint8Array(12));
     const ct=await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:mediaAad(m.topic,'manifest')},key,enc.encode(JSON.stringify(value)));
-    if(active())await hedgedPost(JSON.stringify({action:'post',rows:[{topic:m.topic,msg:b64u(iv)+'.'+b64u(new Uint8Array(ct))}]}),12000,[0])
+    if(!active())throw Error('Transfer stopped');
+    await hedgedPost(JSON.stringify({action:'post',rows:[{topic:m.topic,msg:b64u(iv)+'.'+b64u(new Uint8Array(ct))}]}),12000,[0])
    };
-   const list=p.rooms.flatMap(r=>r[2].filter(x=>!x.del&&typeof x.mid==='string'&&mediaId.test(x.mid)).map(x=>[r[0],x]));
-   list.sort((a,b)=>(b[1].t||0)-(a[1].t||0));
-   let left=transferLimit;const seen=new Set(),sent=new Set();
-   // Retry one failed file without restarting the successful uploads.
+   const list=p.rooms.flatMap(([k,,a])=>a.map(x=>[k,x]));
+   const priority=x=>x.kind==='video'?2:x.kind==='circle'?1:0;
+   list.sort((a,b)=>priority(a[1])-priority(b[1])||(b[1].t||0)-(a[1].t||0));
+   const seen=new Set(),sent=new Set(p.sent),unavailable=new Set(),retry=new Set();
    for(let pass=0;pass<2&&active();pass++){
     seen.clear();
     for(const [k,x] of list){
-     if(!active()||!left||sent.size>=150)break;
-     if(sent.has(x.mid)||seen.has(x.mid)||!mediaMessage(k,x))continue;seen.add(x.mid);
+     if(!active())return;
+     if(sent.has(x.mid)||seen.has(x.mid)||unavailable.has(x.mid)||!mediaMessage(k,x))continue;
+     seen.add(x.mid);
      try{
       const cached=await idbGet(x.mid);
       const blob=cached||await recoverSourceFile(p.owner,k,x);
-      if(!blob?.size||blob.size>fileLimit||blob.size>left||!active()||!mediaMessage(k,x))continue;
+      if(!active())return;
+      if(!mediaMessage(k,x))continue;
+      if(!blob?.size||blob.size>fileLimit||blob.size>p.left||sent.size>=150){unavailable.add(x.mid);continue}
       const mime=safeMime(blob.type||x.mime),label=[k,x.id,x.mid,x.from,mime,blob.size];
       const url=await publishMediaFile(blob,key,m.topic,label,()=>active()&&mediaMessage(k,x));
-      if(!active()||!mediaMessage(k,x))continue;
-      await write({label,url});sent.add(x.mid);left-=blob.size;
-     }catch(_){}
+      if(!active())return;
+      if(!mediaMessage(k,x))continue;
+      await write({label,url});sent.add(x.mid);retry.delete(x.mid);
+      p.sent=[...sent];p.left-=blob.size;await saveSource(p)
+     }catch(_){if(active()&&mediaMessage(k,x))retry.add(x.mid)}
     }
+    if(!retry.size)break
    }
-   if(active())await write({done:1})
-  })().catch(()=>{p.mediaTask=null});
+   if(!active())return;
+   if(retry.size){setPhase(p,'retry');await saveSource(p);retryLater();return}
+   await write({done:1});setPhase(p,unavailable.size?'partial':'ready');await saveSource(p)
+  })().catch(()=>{
+   if(active()){setPhase(p,'retry');void saveSource(p);retryLater()}
+  }).finally(()=>{p.mediaTask=null});
   return p.mediaTask
  }
  async function recoverSourceFile(owner,k,m){
@@ -297,5 +344,5 @@
   }
   return saved
  }
- window.arevHistoryTransfer=Object.freeze({pack,fetch:fetchHistory,apply,publishMedia,receiveMedia});
+ window.arevHistoryTransfer=Object.freeze({pack,fetch:fetchHistory,apply,publishMedia,receiveMedia,resumePublishedMedia,sourceStatus});
 })();
