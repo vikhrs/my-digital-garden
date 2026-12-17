@@ -472,7 +472,7 @@ html body #ml .bubble.arev-file-bubble{box-sizing:border-box;width:fit-content!i
 <script src="js/signup-consent.js?v=144-web1" defer></script>
 <link rel="stylesheet" href="js/about.css?v=144-web1">
 <link rel="stylesheet" href="js/directory.css?v=144-web1">
-<script src="js/about.js?v=144-web1" defer></script>
+<script src="js/about.js?v=149" defer></script>
 <script src="js/startup.js?v=144-web1" defer></script>
 <script src="js/instant-tap.js?v=144-web1" defer></script>
 <style id="arevTapFast">
@@ -685,7 +685,7 @@ html.arev-pip #call.arev-camera-off video#lv{visibility:hidden!important}
 <script src="js/history-transfer.js?v=148-sync-media"></script>
 <script src="js/account-status.js?v=144-web1"></script>
 <script src="js/account-reuse.js?v=144-web1"></script>
-<script src="js/app-release.js?build=148"></script>
+<script src="js/app-release.js?build=149"></script>
 <script src="js/sent-sound.js?v=146-send"></script>
 <script src="js/linked-text.js?v=148-sync-media"></script>
 <script src="js/device-auth.js?v=148-sync-media"></script>
@@ -1561,7 +1561,7 @@ async function sendChatMediaChunks(body,key){
    try{
     const rows=[];
     for(let i=start;i<Math.min(n,start+BATCH);i++)rows.push({topic:st.topic,msg:String(i).padStart(5,'0')+':'+encodeChatMediaChunk(body.subarray(i*CS,(i+1)*CS))});
-    for(let j=0;j<4&&window.__txBusy;j++)await new Promise(r=>setTimeout(r,80));
+    for(let j=0;j<4&&(window.__txBusy||window.__chatTextPosting);j++)await new Promise(r=>setTimeout(r,80));
     if(!current())return;
     await hedgedPost(JSON.stringify({action:'post',rows}),20000,[0,6000]);
     if(!current())return;
@@ -1855,10 +1855,14 @@ async function pub(o){
   if(!key)throw Error('Sender key not ready');
   const announcement=await seal({t:'hello',user:owner,ek:key,ru:a?.ruid,rt:a?.rt,nick:nickOf(owner)});
   if(!live()||IDPUB!==key)throw Error('Chat session changed');
-  await hedgedPost(JSON.stringify({action:'post',rows:[{topic:relay.topic,msg:announcement},{topic:relay.topic,msg:s}]}),15000,[0]);
+  window.__chatTextPosting=(window.__chatTextPosting||0)+1;
+  try{
+   await hedgedPost(JSON.stringify({action:'post',rows:[{topic:relay.topic,msg:announcement},{topic:relay.topic,msg:s}]}),15000,[0]);
+  }finally{window.__chatTextPosting--}
   if(!live())return;
   try{window.__rtMsg?.(relay.topic,announcement)}catch(_){}
   retryLiveTextAfterCommit(owner,relay,o,s);
+  if(window.__rtCh?.state==='joined')try{window.__rtPing?.(relay.topic)}catch(_){}
   const k=ckey(owner,o.to),m=msgs(k).find(m=>m.id===o.id&&m.from===owner&&!m.err&&!m.del);
   if(m){window.arevSentSound?.confirmed(owner,o.to,o.id);void window.arevLinkedText?.record(k,m,'out').catch(()=>{})}
   return
@@ -1915,7 +1919,7 @@ ch.subscribe();window.__rtCh=ch;window.__rtT=fam.topic;const tp=fam.topic;
 window.__arevLinkedCommit=()=>{if(fam?.topic!==tp||window.__geoBlocked||ch.state!=='joined')return;void ch.send({type:'broadcast',event:'lt',payload:{}}).catch(()=>{})};
 window.__rtPing=function(a){if(a!==tp||window.__geoBlocked)return;try{ch.send({type:'broadcast',event:'p',payload:{}})}catch(e){}};
 window.__rtMsg=function(a,s,att){if(a!==tp||window.__geoBlocked||typeof s!=='string'||s.length>150000)return;try{ch.send({type:'broadcast',event:'m',payload:att?{m:s,a:att}:{m:s}})}catch(e){}};
-window.__rtC=async function(a,id,body){if(a!==tp||window.__geoBlocked){window.__rtWhy='topic';return null}const CS=45000,n=Math.ceil(body.length/CS),key='r'+id;for(let i=0;i<n;i++){for(let w=0;w<40&&((window.__txBusy||0)>0||Date.now()-(window.__txHold||0)<700);w++)await new Promise(z=>setTimeout(z,50));let r='error';try{r=await ch.send({type:'broadcast',event:'c',payload:{k:key,i,n,d:encodeChatMediaChunk(body.subarray(i*CS,(i+1)*CS))}})}catch(e){}if(r!=='ok'){window.__rtWhy=String(r);return null}if(i<n-1)await new Promise(z=>setTimeout(z,30))}return 'rtc:'+key+':'+n}}catch(e){if(tries<8)setTimeout(()=>rtStart(tries+1),2000)}}
+window.__rtC=async function(a,id,body,live=()=>true){if(a!==tp||window.__geoBlocked||ch.state!=='joined'||!live()){window.__rtWhy='topic';return null}const CS=45000,n=Math.ceil(body.length/CS),key='r'+id;for(let i=0;i<n;i++){for(let w=0;w<40&&live()&&((window.__txBusy||0)>0||(window.__chatTextPosting||0)>0||Date.now()-(window.__txHold||0)<700);w++)await new Promise(z=>setTimeout(z,50));if(!live()||ch.state!=='joined')return null;let r='error';try{r=await ch.send({type:'broadcast',event:'c',payload:{k:key,i,n,d:encodeChatMediaChunk(body.subarray(i*CS,(i+1)*CS))}})}catch(e){}if(r!=='ok'){window.__rtWhy=String(r);return null}if(i<n-1)await new Promise(z=>setTimeout(z,30))}return 'rtc:'+key+':'+n}}catch(e){if(tries<8)setTimeout(()=>rtStart(tries+1),2000)}}
 async function famStart(u){const code=(users()[u]||{}).fam||'arevchat-public-v1';
 await famInit(code);await pubInit();rtStart();sinceT=+(localStorage['psSb_'+u]||0);netStart();connectStream();setTimeout(retryReceivedMedia,1800);if(window.AndroidPush)window.__arevResumeCalls?.();if(window.AndroidPush)setTimeout(()=>window.__arevOpenNotifiedChat?.(),350);setInterval(()=>pull(),NET_IV(3000));
 cloudRestore().catch(e=>console.warn('cloudRestore',e));
@@ -2062,7 +2066,7 @@ async function flushMedia(){
     if((mediaCooldown.get(retryKey)||0)>Date.now()){fail=true;continue}
     try{
      if(!users()[to]?.ek)throw Error('no-peer-key');
-     window.__fStart=Date.now();if(window.__rtP[m.id])await window.__rtP[m.id];if(!live())return;
+     window.__fStart=Date.now();
      await(window.__upP[m.id]||(window.__upP[m.id]=uploadMedia(to,m).finally(()=>{delete window.__upP[m.id]})));
      if(!live())return;
      const a=msgs(k),x=a.find(y=>y.id===m.id&&y.from===owner&&!y.del);
@@ -2088,9 +2092,7 @@ async function flushMedia(){
  if(fail){mediaRetryTimer=setTimeout(flushMedia,backoffM);backoffM=Math.min(backoffM*2,15000)}
  else backoffM=2000;
 }
-window.__rtP=window.__rtP||{};
-function rtLane(){if(window.AndroidHost)return;try{setTimeout(()=>{try{if(view==='chat')drawMsgs()}catch(e){}},750)}catch(e){}try{if(!fam||!me)return;for(const k of chatIdx().filter(x=>x.split('::').includes(me))){const to=peerOf(k);for(const m of msgs(k)){if(!(m.id&&m.from===me&&!m.ok&&!m.err&&m.kind!=='call'&&m.mid))continue;const c=window.__bodyCache&&window.__bodyCache[m.id];if(window.__rtP[m.id]||window.__upP[m.id]||(c&&c.rt))continue;window.__rtP[m.id]=uploadMedia(to,m,true).catch(()=>{}).finally(()=>{delete window.__rtP[m.id]})}}}catch(e){}}
-async function flushRelay(){try{rtLane()}catch(e){}try{flushMedia()}catch(e){}try{flushStories()}catch(e){}if(flushing&&Date.now()-(window.__fStart||0)>700000)flushing=false;if(flushing||!fam||!me)return;flushing=true;window.__fStart=Date.now();let fail=false;
+async function flushRelay(){try{flushMedia()}catch(e){}try{flushStories()}catch(e){}if(flushing&&Date.now()-(window.__fStart||0)>700000)flushing=false;if(flushing||!fam||!me)return;flushing=true;window.__fStart=Date.now();let fail=false;
 try{const ob=J('psOut_'+me,[]);if(ob.length){const rest=[];for(const ev of ob){if(fail){rest.push(ev);continue}try{await Promise.race([pub(ev),new Promise((_,rj)=>setTimeout(()=>rj(new Error('outbox timeout')),20000))])}catch(e){fail=true;rest.push(ev)}}localStorage['psOut_'+me]=JSON.stringify(rest)}}catch(e){}
 try{for(const k of chatIdx().filter(x=>x.split('::').includes(me))){const to=peerOf(k);
 for(const m of msgs(k).filter(x=>x.id&&x.from===me&&!x.ok&&!x.del&&!x.err&&x.kind!=='call'&&!x.mid&&!(window.__fast&&window.__fast[x.id])).sort((a,b)=>(a.mid?1:0)-(b.mid?1:0))){if(!users()[to]?.ek){flushErr(Error('no-peer-key'));fail=true;break}try{if(m.mid){await Promise.race([uploadMedia(to,m),new Promise((_,rj)=>setTimeout(()=>rj(new Error('upload timeout')),120000))])}else{let et,fbk=0;const wireReply=guardSafeReply(m.rp);et=await encText(to,m.text);
@@ -2155,7 +2157,7 @@ function banner(title,text,k){if(document.hidden)return;const b=$('#nbn');if(!b)
 /* ---- media over relay (voice, circles, photos, video) ---- */
 const MEDIA_MAX=50*1024*1024;
 window.__to=(p,ms,n)=>Promise.race([p,new Promise((_,rj)=>setTimeout(()=>rj(new Error(n)),ms))]);
-async function uploadMedia(to,m,rtOnly){
+async function uploadMedia(to,m){
  const owner=me,relay=fam,origin=users()[owner]?.ruid||'';
  const current=()=>owner&&me===owner&&fam===relay&&!!relay&&(users()[owner]?.ruid||'')===origin;
  const check=()=>{if(!current())throw Error('Chat session changed')};check();
@@ -2176,21 +2178,24 @@ const wrapped=await guardWrap({t:'media',id:m.id,from:me,to,kind:m.kind,mime:blo
 const entry=C[m.id];
 const androidFast=!!window.AndroidHost;
 const sendFast=async()=>{
- if(entry.rt||!window.__rtC||body.length>3*1024*1024||
-    (androidFast&&(window.__rtT!==relay.topic||window.__rtCh?.state!=='joined')))return;
+ const net=navigator.connection,constrained=net?.saveData||/^(slow-)?[23]g$/.test(net?.effectiveType||'');
+ const limit=androidFast?3*1024*1024:256*1024;
+ if(entry.rt||!window.__rtC||body.length>limit||(!androidFast&&constrained)||
+    window.__rtT!==relay.topic||window.__rtCh?.state!=='joined')return;
  entry.rt=1;
+ let active=true;
  try{
-  const ru=await __to(window.__rtC(relay.topic,m.id,body),30000,'rt timeout');check();
+  const ru=await __to(window.__rtC(relay.topic,m.id,body,()=>active&&current()&&!entry.durable),30000,'rt timeout');check();
   if(!ru||entry.durable||typeof window.__rtMsg!=='function')return;
   const k=ckey(owner,to),a=msgs(k),x=a.find(y=>y.id===m.id&&y.from===owner&&!y.del&&!y.err);
   if(!x||x.rd||x.dl)return;
   // Keep the durable copy pending: a WebSocket send is not a recipient receipt.
   x.rtq=1;saveMsgs(k,a);
   window.__rtMsg(relay.topic,meta,ru);
- }catch(e){if(current())window.__rtState='err '+String(e&&e.message||e).slice(0,30)}
+ }catch(e){if(current())window.__rtState='err '+String(e&&e.message||e).slice(0,30)}finally{active=false}
 };
-if(androidFast&&!rtOnly){void sendFast()}else if(!androidFast){await sendFast()}
-if(rtOnly)return;check();
+void sendFast();
+check();
 window.__lastUpErr='';window.__fStage='upload ('+Math.round(body.length/1024)+' KB)';let url=C[m.id].url;if(!url){url=await __to(sbUpload(body,m.id),620000,'upload timeout');check();C[m.id].url=url}window.__fStage='post';try{for(const kk of chatIdx()){const arr=msgs(kk)||[];const ix=arr.findIndex(x=>x.id===m.id);if(ix>=0){arr[ix].url=url;saveMsgs(kk,arr);break}}}catch(e){}
 await sbPost(relay.topic,meta+'|'+url);check();entry.durable=true;window.__fStage='';try{delete C[m.id];delete window.__bm[m.mid]}catch(e){}
 check();const lbl={voice:t('lblVoice'),circle:t('lblCircle'),video:t('lblVideo'),image:t('lblPhoto')}[m.kind]||'📎';

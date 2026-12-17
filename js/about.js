@@ -16,6 +16,7 @@
   hy:['Հավելվածի մասին','Կայք','ArevChat-ի բոլոր փաստաթղթերը','Հետ'],
   el:['Σχετικά με την εφαρμογή','Ιστότοπος','Όλα τα έγγραφα του ArevChat','Πίσω'],
   ar:['حول التطبيق','الموقع','جميع وثائق ArevChat','رجوع']};
+ const webLabels={ru:'Веб-версия ArevChat',en:'ArevChat for web',hy:'ArevChat-ի վեբ տարբերակը',el:'ArevChat για τον ιστό',ar:'نسخة ArevChat للويب'};
  const locale=()=>labels[typeof lang==='string'?lang:'en']||labels.en;
  const icon=(p)=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
  const info=icon('<circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8h.01"/>');
@@ -36,7 +37,7 @@
     <button type="button" class="arev-about-back" data-gf="close" aria-label="${esc(close)}">${back}</button><h2 id="arevAboutTitle">${esc(title)}</h2>
    </div></div><div class="arev-about">
    <div class="arev-about-hero"><img src="assets/icons/arevchat-icon.jpg" alt="" width="58" height="58"><div><strong>ArevChat</strong>${ver?`<small>v${esc(ver)}</small>`:''}</div></div>
-   <div class="arev-about-links">${card('https://arevchat.com',web,'arevchat.com',site)}${card('https://tiktok.com/@arev_chat','TikTok','@arev_chat',note)}</div>
+   <div class="arev-about-links">${card('https://arevchat.com',web,'arevchat.com',site)}${card('https://web.arevchat.com/',webLabels[lang]||webLabels.en,'web.arevchat.com',site)}${card('https://tiktok.com/@arev_chat','TikTok','@arev_chat',note)}</div>
    <h3 id="arevAboutDocs">${esc(all)}</h3>
    <ol class="arev-about-docs" aria-labelledby="arevAboutDocs">${docs.map(([name,en,path],i)=>`<li><a href="https://arevchat.com/${path}"${ext()}><span class="arev-about-number" aria-hidden="true">${i+1}</span><span class="arev-about-copy"><b>${esc(ru?name:en)}</b>${ru?`<small>${esc(en)}</small>`:''}</span><span class="arev-about-arrow">${arrow}</span></a></li>`).join('')}</ol>
    </div>`);
