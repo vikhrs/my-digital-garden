@@ -188,8 +188,37 @@ async function login(cArg){
   const generationSince=Number.isSafeInteger(gen)&&gen>0&&gen<=Date.now()+120000&&claim.publicId?gen:(old.ruid===rec.r?old.generationSince||0:0);
   db[rec.u]=Object.assign(old.ruid===rec.r&&!old.peer&&!old.bot&&!old.sys?old:{},{publicId:claim.publicId,publicName:claim.publicName,nick:rec.n,salt:'',hash:'code:'+rec.u,fam:rec.f||'',bio:rec.b||'',ruid:rec.r,rt:claim.rt,generationSince,lc:'',lcT:0,t:Date.now()});
   saveUsers(db);E.textContent='';localStorage.gLoginPend='1';await start(rec.u,history);
-  if(history&&rec.history?.media)void window.arevHistoryTransfer.receiveMedia(rec.u,rec.r,rec.history,history).then(n=>{
-   if(n&&me===rec.u&&view==='chat'&&$('#ml')){$('#ml').__h=null;drawMsgs()}
-  }).catch(()=>{});
+  if(history&&rec.history?.media){try{await rememberCodeMedia(rec.u,rec.r,rec.history,history)}catch(_){}}
  }catch(e){E.textContent=e?.message||w('Не удалось войти.','Sign-in failed.')}finally{arevAuthBusy=false}
+}
+
+
+let codeMediaJob=null;
+const codeMediaSlot=(u,r)=>'history-media-v2/'+u+'/'+r;
+const codeMediaRefresh=(k,mid)=>{
+ if(typeof view==='undefined'||view!=='chat'||(k&&chat!==k)||!$('#ml'))return;
+ const pane=$('#ml');
+ for(const b of pane.querySelectorAll('[data-mid]')){
+  if(mid&&b.dataset.mid!==mid)continue;
+  const deferred=b.querySelector('.mdefer');
+  if(deferred){const holder=document.createElement('div');holder.className='mph';deferred.replaceWith(holder)}
+ }
+ pane.__h=null;drawMsgs()
+};
+async function rememberCodeMedia(u,r,d,s){
+ const job={u,r,d,rooms:s.rooms.map(a=>[a[0]]),until:Date.now()+CODE_TTL};
+ if(d.media.v===2&&typeof guardWrite==='function')try{await guardWrite(codeMediaSlot(u,r),job)}catch(_){}
+ return runCodeMedia(job,s)
+}
+function runCodeMedia(job,s={rooms:job.rooms}){
+ if(me!==job.u||users()[job.u]?.ruid!==job.r||job.until<=Date.now()||codeMediaJob===job.d?.media?.topic)return;
+ const topic=job.d?.media?.topic;if(!topic)return;
+ codeMediaJob=topic;
+ void window.arevHistoryTransfer.receiveMedia(job.u,job.r,job.d,s,undefined,undefined,codeMediaRefresh)
+  .then(n=>{if(n&&me===job.u)codeMediaRefresh()})
+  .catch(()=>{}).finally(()=>{if(codeMediaJob===topic)codeMediaJob=null})
+}
+async function resumeCodeMedia(){
+ const u=me,r=users()[u]?.ruid;if(!u||!r||typeof guardRead!=='function')return;
+ try{const job=await guardRead(codeMediaSlot(u,r));if(job?.u===u&&job.r===r&&Array.isArray(job.rooms)){if(job.until>Date.now())runCodeMedia(job);else await guardWrite(codeMediaSlot(u,r),null)}}catch(_){}
 }

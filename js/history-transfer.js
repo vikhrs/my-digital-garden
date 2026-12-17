@@ -14,19 +14,11 @@
  const hex=(n)=>Array.from(crypto.getRandomValues(new Uint8Array(n)),x=>x.toString(16).padStart(2,'0')).join('');
  const chunk=18000,cap=8*1024*1024,expanded=32*1024*1024;
  const mediaCap=4*1024*1024,mediaId=/^[A-Za-z0-9_.:-]{1,150}$/;
- const safeMime=x=>/^(?:image\/(?:jpeg|png|gif|webp|avif)|video\/(?:webm|mp4|quicktime)|audio\/(?:webm|ogg|mp4|mpeg|wav|aac|x-m4a|flac))$/i.test(x)?x.toLowerCase():'application/octet-stream';
- async function packMedia(rooms){
-  const files=[],seen=new Set();let left=mediaCap;
-  const list=rooms.flatMap(r=>r[2].filter(m=>!m.del&&typeof m.mid==='string'&&mediaId.test(m.mid))).sort((a,b)=>(b.t||0)-(a.t||0));
-  for(const m of list){
-   if(seen.has(m.mid))continue;seen.add(m.mid);
-   try{const b=await idbGet(m.mid);if(!b?.size||b.size>left)continue;
-    files.push([m.mid,safeMime(b.type),b64u(new Uint8Array(await b.arrayBuffer()))]);left-=b.size;
-   }catch(_){}
-   if(left===0||files.length>=100)break
-  }
-  return files
- }
+ const fileLimit=50*1024*1024,transferLimit=128*1024*1024,fileChunk=96*1024;
+ const safeMime=x=>{
+  const v=String(x||'').split(';',1)[0].trim().toLowerCase();
+  return /^(?:image\/(?:jpeg|png|gif|webp|avif|heic|heif|bmp)|video\/(?:webm|mp4|quicktime|3gpp)|audio\/(?:webm|ogg|mp4|mpeg|wav|aac|x-m4a|flac|3gpp))$/.test(v)?v:'application/octet-stream'
+ };
  const enc=new TextEncoder(),dec=new TextDecoder('utf-8',{fatal:true});
  const bound=async(stream,max)=>{
   const reader=stream.getReader(),pieces=[];let n=0;
@@ -89,27 +81,120 @@
   if(previous?.owner===owner&&previous.code===code&&previous.sum===sum)return previous.descriptor;
   const descriptor=await publish(encoded,()=>me===owner&&users()[owner]?.lc===code&&String(users()[owner]?.ruid||'')===uid);
   descriptor.rooms=rooms.length;
-  if(rooms.some(r=>r[2].some(m=>!m.del&&typeof m.mid==='string'&&mediaId.test(m.mid))))descriptor.media=newLocation();
+  if(rooms.some(r=>r[2].some(m=>!m.del&&typeof m.mid==='string'&&mediaId.test(m.mid))))descriptor.media={...newLocation(),v:2};
   previous={owner,uid,code,sum,descriptor,rooms};return descriptor
+ }
+ function mediaMessage(k,m){
+  return own(me,k)&&msgs(k).some(x=>x.id===m.id&&x.mid===m.mid&&x.from===m.from&&!x.del);
+ }
+ const mediaAad=(topic,label)=>enc.encode('arev-history-media-v2:'+topic+':'+JSON.stringify(label));
+ async function publishMediaFile(blob,key,manifest,record,active){
+  const suffix=hex(12),topic='fc_'+suffix,iv=crypto.getRandomValues(new Uint8Array(12));
+  const ct=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:mediaAad(manifest,record)},key,await blob.arrayBuffer()));
+  const bytes=new Uint8Array(iv.length+ct.length);bytes.set(iv);bytes.set(ct,12);
+  const count=Math.ceil(bytes.length/fileChunk);
+  for(let i=0;i<count;){
+   const rows=[];
+   while(rows.length<4&&i<count){
+    rows.push({topic,msg:String(i).padStart(5,'0')+':'+b64u(bytes.subarray(i*fileChunk,(i+1)*fileChunk))});i++
+   }
+   if(!active())throw Error('Transfer stopped');
+   await hedgedPost(JSON.stringify({action:'post',rows}),20000,[0])
+  }
+  return 'sbc:'+topic+':'+count
  }
  function publishMedia(d){
   const p=previous,m=d?.media;
-  if(!p||!m||p.descriptor.topic!==d.topic||p.descriptor.media?.key!==m.key)return;
+  if(!p||m?.v!==2||p.descriptor.topic!==d.topic||p.descriptor.media?.key!==m.key)return;
   if(p.mediaTask)return p.mediaTask;
-  const end=Date.now()+120000,active=()=>me===p.owner&&String(users()[p.owner]?.ruid||'')===p.uid&&Date.now()<end;
+  const end=Date.now()+600000,active=()=>me===p.owner&&String(users()[p.owner]?.ruid||'')===p.uid&&Date.now()<end;
   p.mediaTask=(async()=>{
    if(!active())return;
-   const files=await packMedia(p.rooms);
-   if(!active())return;
-   const fileRef=files.length?await publish(await encode({v:1,owner:p.owner,uid:p.uid,rooms:[],files}),active):null;
-   const iv=crypto.getRandomValues(new Uint8Array(12)),key=await loadKey(unb64u(m.key),'encrypt');
-   const ct=await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:aad(m.topic,0,0)},key,enc.encode(JSON.stringify({ref:fileRef})));
-   if(active())await hedgedPost(JSON.stringify({action:'post',rows:[{topic:m.topic,msg:b64u(iv)+'.'+b64u(new Uint8Array(ct))}]}),12000,[0]);
+   const key=await loadKey(unb64u(m.key),'encrypt');
+   const write=async value=>{
+    const iv=crypto.getRandomValues(new Uint8Array(12));
+    const ct=await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:mediaAad(m.topic,'manifest')},key,enc.encode(JSON.stringify(value)));
+    if(active())await hedgedPost(JSON.stringify({action:'post',rows:[{topic:m.topic,msg:b64u(iv)+'.'+b64u(new Uint8Array(ct))}]}),12000,[0])
+   };
+   const list=p.rooms.flatMap(r=>r[2].filter(x=>!x.del&&typeof x.mid==='string'&&mediaId.test(x.mid)).map(x=>[r[0],x]));
+   list.sort((a,b)=>(b[1].t||0)-(a[1].t||0));
+   let left=transferLimit;const seen=new Set(),sent=new Set();
+   // Retry one failed file without restarting the successful uploads.
+   for(let pass=0;pass<2&&active();pass++){
+    seen.clear();
+    for(const [k,x] of list){
+     if(!active()||!left||sent.size>=150)break;
+     if(sent.has(x.mid)||seen.has(x.mid)||!mediaMessage(k,x))continue;seen.add(x.mid);
+     try{
+      const cached=await idbGet(x.mid);
+      const blob=cached||await recoverSourceFile(p.owner,k,x);
+      if(!blob?.size||blob.size>fileLimit||blob.size>left||!active()||!mediaMessage(k,x))continue;
+      const mime=safeMime(blob.type||x.mime),label=[k,x.id,x.mid,x.from,mime,blob.size];
+      const url=await publishMediaFile(blob,key,m.topic,label,()=>active()&&mediaMessage(k,x));
+      if(!active()||!mediaMessage(k,x))continue;
+      await write({label,url});sent.add(x.mid);left-=blob.size;
+     }catch(_){}
+    }
+   }
+   if(active())await write({done:1})
   })().catch(()=>{p.mediaTask=null});
   return p.mediaTask
  }
- async function receiveMedia(owner,uid,d,s,interval=2500,attempts=48){
+ async function recoverSourceFile(owner,k,m){
+  if(typeof mediaDurableUrl!=='function'||!mediaDurableUrl(m.url)||!mediaMessage(k,m))return null;
+  const peer=k.split('::').find(u=>u!==owner)||owner;
+  try{
+   const r=await sbFileFetch(m.url);if(!r.ok||!mediaMessage(k,m))return null;
+   const bytes=new Uint8Array(await r.arrayBuffer());if(bytes.length>fileLimit+28)return null;
+   const raw=await guardDecryptMedia(bytes,m,peer);
+   return raw?.byteLength?new Blob([raw],{type:safeMime(m.mime)}):null;
+  }catch(_){return null}
+ }
+ async function receiveStream(owner,uid,m,s,interval,attempts,onFile){
+  const live=()=>me===owner&&String(users()[owner]?.ruid||'')===uid;
+  const key=await loadKey(unb64u(m.key),'decrypt'),rooms=new Set(s.rooms.map(r=>r[0]).filter(k=>own(owner,k)));
+  let cursor=0,total=0,saved=0,done=false;
+  const pending=new Map(),settled=new Set();
+  for(let i=0;i<attempts&&live();i++){
+   try{
+    const rows=done?[]:await sbGet(m.topic,cursor,false,25,7000);
+    for(const row of rows){
+     if(+row.time<=cursor)continue;cursor=+row.time;
+     try{
+      const x=/^([A-Za-z0-9+/]{16})\.([A-Za-z0-9+/=]{1,2048})$/.exec(row.message);if(!x)continue;
+      const value=JSON.parse(dec.decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:unb64u(x[1]),additionalData:mediaAad(m.topic,'manifest')},key,unb64u(x[2]))));
+      if(value.done===1){done=true;continue}
+      const {label,url}=value;if(!Array.isArray(label)||label.length!==6)continue;
+      const [k,id,mid,from,mime,size]=label;
+      const parts=/^sbc:fc_[a-f0-9]{24}:([1-9][0-9]{0,3})$/.exec(url);
+      if(!rooms.has(k)||!messageId.test(id)||!mediaId.test(mid)||safeMime(mime)!==mime||!Number.isSafeInteger(size)||size<1||size>fileLimit||!parts||Number(parts[1])!==Math.ceil((size+28)/fileChunk)||settled.has(mid)||pending.size+settled.size>=150)continue;
+      if(!pending.has(mid))pending.set(mid,{label,url,tries:0});
+     }catch(_){}
+    }
+   }catch(_){}
+   for(const [mid,v] of pending){
+    if(!live())return saved;
+    const [k,id,,from,mime,size]=v.label,original={id,mid,from};
+    if(!mediaMessage(k,original)||total+size>transferLimit){pending.delete(mid);settled.add(mid);continue}
+    try{
+     if(!await idbGet(mid)){
+      const r=await sbFileFetch(v.url);if(!r.ok)throw Error('Media unavailable');
+      const buf=await r.arrayBuffer();if(buf.byteLength!==size+28)throw Error('Wrong file length');
+      const clear=await crypto.subtle.decrypt({name:'AES-GCM',iv:buf.slice(0,12),additionalData:mediaAad(m.topic,v.label)},key,buf.slice(12));
+      if(!live())return saved;
+      if(mediaMessage(k,original)){await idbPut(mid,new Blob([clear],{type:mime}));total+=size;saved++;onFile?.(k,mid)}
+     }
+     pending.delete(mid);settled.add(mid)
+    }catch(_){if(++v.tries>=3){pending.delete(mid);settled.add(mid)}}
+   }
+   if(done&&!pending.size)return saved;
+   if(i+1<attempts)await new Promise(r=>setTimeout(r,interval))
+  }
+  return saved
+ }
+ async function receiveMedia(owner,uid,d,s,interval=2500,attempts=300,onFile){
   const m=d?.media;if(!s||!m||!topicPattern.test(m.topic)||!keyPattern.test(m.key))return 0;
+  if(m.v===2)return receiveStream(owner,uid,m,s,interval,attempts,onFile);
   const live=()=>me===owner&&String(users()[owner]?.ruid||'')===uid;
   const key=await loadKey(unb64u(m.key),'decrypt');
   for(let i=0;i<attempts&&live();i++){

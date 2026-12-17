@@ -907,6 +907,7 @@ async function start(u,history){
  me=u;localStorage.psMe=u;localStorage.removeItem('gAuthChoice');void window.arevAccount.bindAuthorized(u,starting);await Promise.allSettled([loadMsgStore(),idKeys()]);if(me!==u)return;if(history){try{let transfer;const ok=await window.arevHistoryTransfer.apply(u,history,r=>{transfer=r});if(me!==u)return;if(!ok)toast(arevCaptchaWord('Не все переписки сохранились на устройстве.','Not all chats could be saved on this device.'));else if(!transfer?.rooms)toast(arevCaptchaWord('В копии нет переписок, которые можно восстановить.','The copy contains no chats that can be restored.'))}catch(e){toast(arevCaptchaWord('Не удалось сохранить историю на устройстве.','Could not save chat history on this device.'))}}try{addMyAcc(u)}catch(e){}lockApp();setTimeout(checkSched,3000);$('#auth').style.display='none';$('#app').style.display='flex';updateMeAv();purgeBots();migrateSeen();famStart(u).catch(e=>{console.error(e);toast('Could not connect to the family channel: '+(e&&e.message?e.message:e))}).finally(()=>{try{if(me!==u)return;if(view==='chat'&&$('#ml')){chatState();drawMsgs()}else render()}catch(e){}});try{if(localStorage.gView==='chat'&&(!localStorage.gChat||localStorage.gChatMe!==me||!String(localStorage.gChat).split('::').includes(me))){localStorage.gView='chats';localStorage.removeItem('gChat')}}catch(e){}
 goRestore();const __nav=document.querySelector('nav');if(__nav&&view!=='chat')__nav.style.display='';
 codeEnsure();
+void resumeCodeMedia();
 window.__annNeeded=false;
 try{const pending=localStorage.gLoginPend==='1';localStorage.removeItem('gLoginPend');const switched=localStorage.gAccSwitched==='1';localStorage.removeItem('gAccSwitched');window.__annNeeded=pending&&!switched}catch(e){window.__annNeeded=false}sysEnsure();setTimeout(devAnnounce,2500);setTimeout(devAnnounce,8000);try{localStorage.removeItem('gAddFrom');localStorage.removeItem('psPushText');const ab=document.getElementById('addBack');if(ab)ab.remove()}catch(e){}setTimeout(sbDiag,1500);setTimeout(pushSync,2500);setTimeout(regSync,300)}
 function logout(keep){if(window.AndroidPush){forgetPushDevice(me);AndroidPush.clear();}try{window.__safeSnap()}catch(e){}try{peer&&peer.destroy()}catch{}try{const o={};Object.keys(localStorage).forEach(k=>{if(k!=='psMe'&&/^(ps|g)/.test(k)&&(keep===true||k!=='psLang2'))o[k]=localStorage.getItem(k)});window.name='ARV:'+JSON.stringify(o)}catch(e){}if(keep!==true){try{localStorage.gAuthChoice='1';localStorage.gAccs=JSON.stringify(myAccs().filter(x=>x!==me))}catch(e){}try{localStorage.removeItem('psLang2')}catch(e){}}try{localStorage.removeItem('psMe')}catch(e){}try{sessionStorage.setItem('psForcedOut','1')}catch(e){}location.reload()}
@@ -1087,7 +1088,7 @@ const __h=thread+pend+(window.__cq&&!list.length?'<div class="sub" style="text-a
 const pins=list.filter(m=>m.pin),pb=$('#pinbar');if(pb){const pm=pins[pins.length-1],markup=pm?`<div class="pinbar" data-act="gotoPin" data-id="${pm.id}"><i class="pbl"></i><div class="pbt"><b>${t('pinned')}${pins.length>1?' · '+pins.length:''}</b><span>${esc(((pm.text&&pm.text.charCodeAt(0)!==0x2063)?pm.text:preview(pm)).replace(/\s+/g,' ').slice(0,90))}</span></div><span class="pbi">${ic('pin')}</span></div>`:'';if(pb.__markup!==markup){pb.__markup=markup;pb.innerHTML=markup}}
 const drawIntent=ml.__intent;
 const down=()=>{if(near&&drawIntent===ml.__intent&&ml.__stick!==false&&ml.isConnected&&Date.now()-(ml.__mediaPan||0)>650)ml.scrollTop=ml.scrollHeight};
-ml.querySelectorAll('[data-mid]').forEach(async b=>{if(b.__hydrating||!b.querySelector('.mph'))return;b.__hydrating=true;try{window.__mu=window.__mu||{};let __u=window.__mu[b.dataset.mid];const mm=findMsg(b.dataset.id).m||{};if(!__u&&!((mm.kind==='circle'||mm.kind==='video')&&mm.url&&mm.from!==me)){const blob=await idbGet(b.dataset.mid);if(!blob)return;__u=window.__mu[b.dataset.mid]=URL.createObjectURL(blob)}if(!b.isConnected||!b.querySelector('.mph'))return;const kd=b.dataset.kind;if((kd==='circle'||kd==='video')&&!__u){
+ml.querySelectorAll('[data-mid]').forEach(async b=>{if(b.__hydrating||!b.querySelector('.mph'))return;b.__hydrating=true;try{window.__mu=window.__mu||{};let __u=window.__mu[b.dataset.mid];const mm=findMsg(b.dataset.id).m||{};if(!__u){const blob=await idbGet(b.dataset.mid);if(blob)__u=window.__mu[b.dataset.mid]=URL.createObjectURL(blob)}if(!b.isConnected||!b.querySelector('.mph'))return;const kd=b.dataset.kind;if((kd==='circle'||kd==='video')&&!__u&&mm.url&&mm.from!==me){
   const ph=document.createElement('div');ph.className='mdefer'+(kd==='circle'?' mcircle':'');
   ph.innerHTML='<div class="mplay">\u25B6</div>';arevShowVideoStill(ph,mm.prev);
   ph.onclick=async ev=>{
@@ -1096,6 +1097,11 @@ ml.querySelectorAll('[data-mid]').forEach(async b=>{if(b.__hydrating||!b.querySe
    try{await showChatMedia(b)}finally{delete ph.dataset.busy;if(ph.isConnected)ph.querySelector('.mplay').textContent='\u25B6'}
   };
   b.querySelector('.mph').replaceWith(ph);down();return}
+if(!__u){
+ const ph=b.querySelector('.mph');
+ if(ph){ph.style.display='grid';ph.style.placeItems='center';ph.style.padding='10px';ph.style.textAlign='center';ph.textContent=AT('Вложение ещё недоступно','Attachment not available yet')}
+ return;
+ }
 const el=document.createElement(kd==='voice'?'audio':(kd==='video'||kd==='circle')?'video':'img');
 if(kd==='video'||kd==='circle'){el.preload=mm.prev?'metadata':'auto';el.playsInline=true}
 else if(el.tagName==='IMG')el.decoding='async';

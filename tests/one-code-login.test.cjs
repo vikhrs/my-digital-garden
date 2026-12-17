@@ -15,6 +15,11 @@ function fixture(){
    crypto,TextEncoder,TextDecoder,Blob,CompressionStream,DecompressionStream,setTimeout,
    window:{arevAccount:{state:async()=> 'ok',word:x=>x}},document:{addEventListener(){}},SYSU:'system',
    idbGet:async id=>{if(mediaGate)await mediaGate;return media.get(id)},idbPut:async(id,blob)=>media.set(id,blob),
+   sbFileFetch:async url=>{
+    const [,topic,count]=url.split(':');const rows=entries.filter(e=>e.topic===topic).sort((a,b)=>a.msg.localeCompare(b.msg));
+    assert.equal(rows.length,+count);const data=Buffer.concat(rows.map(r=>Buffer.from(r.msg.slice(6),'base64')));
+    return {ok:true,arrayBuffer:async()=>data.buffer.slice(data.byteOffset,data.byteOffset+data.byteLength)}
+   },
    me:account[owner]?owner:null,arevAuthBusy:false,ADS:{},localStorage:{},devKey:async()=>({}),
    arevCaptchaWord:(_a,b)=>b,X:x=>x,arevCaptchaSolve:async()=> 'fixture-proof',
    arevCaptchaPost:async(action,proof,{topic})=>{
@@ -43,7 +48,7 @@ function fixture(){
   const ctx=vm.createContext(globals);
   vm.runInContext(transferSource+'\n'+codeSource,ctx);
   const api=globals.window.arevHistoryTransfer;
-  globals.window.arevHistoryTransfer={...api,receiveMedia:(...args)=>(mediaTask=api.receiveMedia(...args,5,50))};
+  globals.window.arevHistoryTransfer={...api,receiveMedia:(u,r,d,s,_i,_a,cb)=>(mediaTask=api.receiveMedia(u,r,d,s,5,50,cb))};
   return {ctx,err,trace,stored,media,getMediaTask:()=>mediaTask,hangMedia:p=>{mediaGate=p},accounts:()=>accounts,failStorage:()=>{forcedStoreResult=false},run:js=>vm.runInContext(js,ctx)};
  }
  return {entries,device,failReads:f=>{unavailable=f}};
@@ -53,9 +58,11 @@ function fixture(){
  const peerSig=await crypto.subtle.generateKey({name:'ECDSA',namedCurve:'P-256'},false,['sign','verify']);
  const pub=async k=>Buffer.from(await crypto.subtle.exportKey('raw',k.publicKey)).toString('base64');
  const ek=await pub(peerEcdh)+'.'+await pub(peerSig);
- const f=fixture(),a=f.device({alice:fresh(),person:{nick:'Dima',ek,ruid:'active-peer',rt:now-86400000,publicId:'a2cdda37-524f-4a73-acdb-28af381ea46a'}},{[room]:[{id:'m1',from:other,text:'first',t:1},{id:'m2',from:owner,text:'second',ok:true,t:2},{id:'m3',from:other,mid:'m_media',kind:'voice',t:3}]});
+ const f=fixture(),a=f.device({alice:fresh(),person:{nick:'Dima',ek,ruid:'active-peer',rt:now-86400000,publicId:'a2cdda37-524f-4a73-acdb-28af381ea46a'}},{[room]:[{id:'m1',from:other,text:'first',t:1},{id:'m2',from:owner,text:'second',ok:true,t:2},{id:'m3',from:other,mid:'m_media',kind:'voice',t:3},{id:'m4',from:owner,mid:'m_video',kind:'video',ok:true,t:4}]});
  let releaseMedia; a.hangMedia(new Promise(r=>{releaseMedia=r}));
  a.media.set('m_media',new Blob([new Uint8Array([5,12,95])],{type:'audio/ogg'}));
+ const video=new Uint8Array(5*1024*1024);video[video.length-1]=0xFA;
+ a.media.set('m_video',new Blob([video],{type:'video/webm;codecs=vp8'}));
  const row=a.run('codeRow()');
  assert.deepEqual(Array.from(row.matchAll(/data-act="([^"]+)"/g),m=>m[1]),['codeSheet']);
  assert.doesNotMatch(codeSource,/historyImport|Перенести переписки/);
@@ -71,7 +78,7 @@ function fixture(){
  assert.match(b.err.textContent,/code has not been used/);assert.equal(b.trace.length,0);assert.equal(f.entries.length,before);
  f.failReads(null);await b.run('login("AAAA-BBBB-CCCC")');
  assert.equal(b.err.textContent,'');assert.deepEqual(b.trace,['start','saved','open chats']);
- assert.equal(JSON.stringify(b.stored[room].map(m=>m.text)),JSON.stringify(['first','second',null]));
+ assert.equal(JSON.stringify(b.stored[room].map(m=>m.text)),JSON.stringify(['first','second',null,null]));
  assert.equal(b.accounts().person.ruid,'active-peer');
  assert.equal(b.accounts().person.ek,ek);
  assert.equal(b.media.has('m_media'),false,'sign-in must not wait on media storage/upload');
@@ -79,7 +86,10 @@ function fixture(){
  const published=await a.run('codeLast(users()[me].lc)');
  assert.ok(published.rev,'code must be usable while media storage is blocked');
  releaseMedia();
- assert.equal(await b.getMediaTask(),1);
+ assert.equal(await b.getMediaTask(),2);
+ const receivedVideo=new Uint8Array(await b.media.get('m_video').arrayBuffer());
+ assert.equal(receivedVideo.length,video.length);assert.equal(receivedVideo[video.length-1],0xFA);
+ assert.equal(b.media.get('m_video').type,'video/webm');
  assert.deepEqual(new Uint8Array(await b.media.get('m_media').arrayBuffer()),new Uint8Array([5,12,95]));
  assert.equal(b.media.get('m_media').type,'audio/ogg');
  const html=fs.readFileSync(path.join(__dirname,'../index.html'),'utf8');
