@@ -25,7 +25,12 @@
 .arev-about-social b,.arev-about-social small{grid-column:1/-1;overflow-wrap:anywhere}
 .arev-about-symbol{display:grid;place-items:center;flex:none;width:38px;height:38px;border-radius:13px;background:#7c66ff23;color:var(--text)}
 .arev-about-social .arev-about-symbol{width:33px;height:33px;background:#0cb5d424}
-.arev-about-social+.arev-about-social .arev-about-symbol{background:#a069ff2a}
+.arev-about-social--web .arev-about-symbol{background:#268aff24;color:#268aff}
+.arev-about-social--tiktok{grid-column:1/-1;grid-template-columns:33px minmax(0,1fr) 16px;column-gap:10px}
+.arev-about-social--tiktok .arev-about-symbol{grid-column:1;grid-row:1/3;align-self:center;margin-bottom:0;background:#a069ff2a}
+.arev-about-social--tiktok b{grid-column:2;grid-row:1}
+.arev-about-social--tiktok small{grid-column:2;grid-row:2}
+.arev-about-social--tiktok .arev-about-arrow{grid-column:3;grid-row:1/3;align-self:center}
 .arev-about-symbol svg{width:19px;height:19px}
 .arev-about-arrow{display:flex;flex:none;opacity:.55}
 .arev-about-arrow svg{width:16px;height:16px}

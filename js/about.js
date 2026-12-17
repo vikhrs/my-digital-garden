@@ -25,7 +25,7 @@
  const site=icon('<circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/>');
  const note=icon('<path d="M14 4v12.5a3.5 3.5 0 1 1-3.5-3.5M14 4c0 3 2 5 5 5"/>');
  const ext=()=>` rel="noopener noreferrer"${window.AndroidHost?'':' target="_blank"'}`;
- const card=(url,label,hint,symbol)=>`<a class="arev-about-social" href="${url}"${ext()}><span class="arev-about-symbol">${symbol}</span><b>${esc(label)}</b><small>${esc(hint)}</small><span class="arev-about-arrow">${arrow}</span></a>`;
+ const card=(url,label,hint,symbol,variant)=>`<a class="arev-about-social arev-about-social--${variant}" href="${url}"${ext()}><span class="arev-about-symbol">${symbol}</span><b>${esc(label)}</b><small>${esc(hint)}</small><span class="arev-about-arrow">${arrow}</span></a>`;
  let opener=null;
  const close=()=>{const screen=document.querySelector('.gfL[data-about]');if(!screen||screen!==[...document.querySelectorAll('.gfL')].at(-1))return false;screen.remove();return true};
  function show(btn){
@@ -37,7 +37,7 @@
     <button type="button" class="arev-about-back" data-gf="close" aria-label="${esc(close)}">${back}</button><h2 id="arevAboutTitle">${esc(title)}</h2>
    </div></div><div class="arev-about">
    <div class="arev-about-hero"><img src="assets/icons/arevchat-icon.jpg" alt="" width="58" height="58"><div><strong>ArevChat</strong>${ver?`<small>v${esc(ver)}</small>`:''}</div></div>
-   <div class="arev-about-links">${card('https://arevchat.com',web,'arevchat.com',site)}${card('https://web.arevchat.com/',webLabels[lang]||webLabels.en,'web.arevchat.com',site)}${card('https://tiktok.com/@arev_chat','TikTok','@arev_chat',note)}</div>
+   <div class="arev-about-links">${card('https://arevchat.com',web,'arevchat.com',site,'web')}${card('https://web.arevchat.com/',webLabels[lang]||webLabels.en,'web.arevchat.com',site,'web')}${card('https://tiktok.com/@arev_chat','TikTok','@arev_chat',note,'tiktok')}</div>
    <h3 id="arevAboutDocs">${esc(all)}</h3>
    <ol class="arev-about-docs" aria-labelledby="arevAboutDocs">${docs.map(([name,en,path],i)=>`<li><a href="https://arevchat.com/${path}"${ext()}><span class="arev-about-number" aria-hidden="true">${i+1}</span><span class="arev-about-copy"><b>${esc(ru?name:en)}</b>${ru?`<small>${esc(en)}</small>`:''}</span><span class="arev-about-arrow">${arrow}</span></a></li>`).join('')}</ol>
    </div>`);
