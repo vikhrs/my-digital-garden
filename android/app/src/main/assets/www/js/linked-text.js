@@ -116,10 +116,20 @@
   if(!s.v.out.some(a=>a.m.id===body.id&&a.m.contact===u&&a.m.direction===direction)){
    s.v.out.push({m:body,targets});s.v.out=s.v.out.filter(a=>Date.now()-a.m.t<7*day).slice(-300);await persist(s)
   }
-  void tick().catch(()=>{})
+  void tick(true).catch(()=>{})
  }
- async function tick(){
-  const s=await state(scope());if(!s||!active(s.q)||s.flight)return s?.flight;
+ async function flushPair(s,p){
+  if(!p.peer||p.join)return;
+  for(const a of s.v.out.filter(a=>a.targets.includes(p.topic)).slice(0,25)){
+   if(!active(s.q))return;
+   if(await ordinary(s.q,a.m.contact)&&await post(s,p,a.m)){
+    a.targets=a.targets.filter(t=>t!==p.topic);await persist(s)
+   }
+  }
+ }
+ async function tick(urgent=false){
+  const s=await state(scope());if(!s||!active(s.q))return;
+  if(s.flight){if(urgent)s.again=true;return s.flight}
   if(!s.v.pairs.length)return;
   s.flight=(async()=>{
    const before=s.v.pairs.length;s.v.pairs=s.v.pairs.filter(p=>usable(s.q,p));
@@ -127,20 +137,21 @@
    await Promise.all(s.v.pairs.map(async p=>{
     try{
      if(p.join&&await post(s,p,{kind:'join',t:p.joinedAt||p.t})){p.join=false;await persist(s)}
+     const hadPeer=!!p.peer;
+     // A paired sender needn't wait on a mailbox fetch before sending.
+     if(hadPeer)await flushPair(s,p);
      await read(s,p);
      if(!p.peer||p.join)return;
      if(p.issuer===s.q[2]&&!p.acked&&await post(s,p,{kind:'link-ack'})){p.acked=true;p.confirmed=true;await persist(s)}
-     for(const a of s.v.out.filter(a=>a.targets.includes(p.topic)).slice(0,25)){
-      if(!active(s.q))return;
-      if(await ordinary(s.q,a.m.contact)&&await post(s,p,a.m)){
-       a.targets=a.targets.filter(t=>t!==p.topic);await persist(s)
-      }
-     }
+     if(!hadPeer)await flushPair(s,p);
     }catch(_){}
    }));
    const topics=new Set(s.v.pairs.map(p=>p.topic)),remaining=s.v.out.filter(a=>a.targets.some(t=>topics.has(t))&&Date.now()-a.m.t<7*day);
    if(remaining.length!==s.v.out.length){s.v.out=remaining;await persist(s)}
-  })().finally(()=>{s.flight=null});return s.flight
+  })().finally(()=>{
+   s.flight=null;
+   if(s.again){s.again=false;if(active(s.q))void tick().catch(()=>{})}
+  });return s.flight
  }
  async function revoke(id){
   const s=await state(scope());if(!s||!active(s.q)||!didRx.test(id))return;
@@ -151,8 +162,26 @@
   const pairs=s.v.pairs.filter(p=>usable(s.q,p));
   return {confirmed:pairs.some(p=>p.peer&&p.confirmed),waiting:pairs.some(p=>!p.confirmed)}
  }
- window.arevLinkedText=Object.freeze({issue,accept,discard,record,tick,revoke,status});
+ const wakeSeen=new Map();let wakeAt=0,wakeTimer=null;
+ function wake(id){
+  if(typeof id!=='string'||!idRx.test(id)||document.hidden||wakeSeen.has(id))return;
+  if(wakeSeen.size>=150)wakeSeen.delete(wakeSeen.keys().next().value);
+  wakeSeen.set(id,1);
+  // A normal ArevChat relay broadcast can precede the encrypted own-device
+  // copy by one network round trip. Coalesce hints, with one trailing check.
+  const owner=me,now=Date.now();
+  if(now-wakeAt>=750){wakeAt=now;void tick(true).catch(()=>{})}
+  if(!wakeTimer)wakeTimer=setTimeout(()=>{
+   wakeTimer=null;if(me===owner&&!document.hidden)void tick(true).catch(()=>{})
+  },500)
+ }
+ window.arevLinkedText=Object.freeze({issue,accept,discard,record,tick,revoke,status,wake});
  if(typeof setInterval==='function')setInterval(()=>{if(!document.hidden)void tick().catch(()=>{})},3500);
- document.addEventListener('visibilitychange',()=>{if(!document.hidden)void tick().catch(()=>{})});
- if(typeof addEventListener==='function')addEventListener('online',()=>void tick().catch(()=>{}));
+ const resume=()=>{if(!document.hidden)void tick(true).catch(()=>{})};
+ document.addEventListener('visibilitychange',resume);
+ if(typeof addEventListener==='function'){
+  addEventListener('online',resume);
+  addEventListener('pageshow',resume);
+  addEventListener('focus',resume)
+ }
 })();

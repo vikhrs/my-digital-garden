@@ -22,7 +22,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Run sign-in regression tests
-        run: node tests/one-code-login.test.cjs && node tests/linked-text.test.cjs && node tests/release-and-sent-sound.test.cjs
+        run: node tests/one-code-login.test.cjs && node tests/linked-text.test.cjs && node tests/release-and-sent-sound.test.cjs && node tests/web-install.test.cjs
       - name: Stage public web files
         shell: bash
         run: |
@@ -30,7 +30,7 @@ jobs:
           site="${RUNNER_TEMP}/arevchat-pages"
           mkdir -p "$site"
           git archive HEAD -- \
-            index.html admin.html db.js manifest.webmanifest assets css js \
+            index.html admin.html db.js manifest.webmanifest sw.js assets css js \
             web-call-push/binding-store.js web-call-push/call-events.js \
             web-call-push/client.mjs web-call-push/firebase-config.js \
             web-call-push/messenger.mjs web-call-push/sw.js |
@@ -39,6 +39,9 @@ jobs:
           test -s "$site/js/device-auth.js"
           test -s "$site/js/directory.js"
           test -s "$site/js/history-transfer.js"
+          test -s "$site/sw.js"
+          test -s "$site/assets/icons/arevchat-pwa-192.png"
+          test -s "$site/assets/icons/arevchat-pwa-512.png"
           test ! -d "$site/supabase"
           test ! -d "$site/android"
           if find "$site" -type l -print -quit | grep -q .; then

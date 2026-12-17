@@ -235,7 +235,7 @@ function updateSourceMediaStatus(){
  line.textContent=phase==='ready'?codeWord('Вложения готовы. Можно открыть сайт.','Attachments ready. You can open the website.'):
   phase==='partial'?codeWord('Доступные вложения отправлены. Некоторые не удалось перенести.','Available attachments sent. Some files could not be transferred.'):
   phase==='retry'?codeWord('Перенос прервался. Оставь приложение открытым: оно попробует снова.','Transfer interrupted. Keep the app open to retry.'):
-  phase?codeWord('Отправляем вложения. Если входишь с этого же телефона, пока не переключайся в браузер.','Sending attachments. If you’re signing in from this phone, stay here for now.'):'';
+  phase?codeWord('Отправляем вложения…','Sending attachments…'):'';
 }
 document.addEventListener('arevSourceMedia',updateSourceMediaStatus);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)void window.arevHistoryTransfer.resumePublishedMedia()});

@@ -46,6 +46,18 @@ function device(id,me=null,g=ruid){
  await unrelated.api.tick();assert.equal(unrelated.data[room],undefined);
  await a.api.record(room,msg('txt2','from Android'),'out');await a.api.tick();await b.api.tick();
  assert.equal(b.data[room].find(x=>x.id==='txt2').text,'from Android');
+ // Resuming the browser while its prior fetch is still running must trigger
+ // a fresh fetch rather than wait for the full foreground poll interval.
+ const normalRead=b.x.sbGet;
+ let releaseRead,readStarted;
+ const started=new Promise(r=>readStarted=r),paused=new Promise(r=>releaseRead=r);
+ b.x.sbGet=async (...args)=>{const rows=await normalRead(...args);b.x.sbGet=normalRead;readStarted();await paused;return rows};
+ const first=b.api.tick();await started;
+ await a.api.record(room,msg('txt_resume','while the browser was away'),'out');await a.api.tick();
+ void b.api.tick(true);releaseRead();await first;
+ for(let i=0;i<20&&!b.data[room].some(x=>x.id==='txt_resume');i++)await new Promise(r=>setTimeout(r,5));
+ assert.equal(b.data[room].find(x=>x.id==='txt_resume')?.text,'while the browser was away');
+
  await a.api.record(room,{...msg('in1','valid incoming'),from:contact},'in');await a.api.tick();await b.api.tick();
  assert.equal(b.data[room].find(x=>x.id==='in1').from,contact);
  relayDown=true;await b.api.record(room,msg('txt3','queued offline'),'out');await b.api.tick();
