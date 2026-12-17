@@ -13,7 +13,7 @@ function codeSheetPrepare(owner,a,key){
   const ok=await codePush(true,()=>window.arevHistoryTransfer.pack(owner,a.lc));
   if(!codeSheetCurrent(owner,key))return 'changed';
   if(!ok?.ready)return typeof ok==='string'?ok:'unavailable';
-  codeSheetReady={key,until:Date.now()+10000,rooms:ok.rooms};
+  codeSheetReady={key,until:Date.now()+10000};
   return 'ready';
  })();
  codeSheetFlight={key,run};
@@ -77,19 +77,18 @@ async function codeSheet(){
  const c=a.lc,key=codeSheetKey(owner,a);
  const limit=new Date(a.lcT+CODE_TTL).toLocaleTimeString(lang==='ru'?'ru-RU':undefined,{hour:'2-digit',minute:'2-digit'});
  const ready=codeSheetReady?.key===key&&codeSheetReady.until>Date.now();
- openSheet(`<div class="bar" style="justify-content:space-between"><b>${X('Sign-in code')}</b><button class="ibtn" data-act="close">${ic('close')}</button></div><div id="codeBox"><div class="sub">${esc(codeWord('Введи этот код на другом устройстве: вход и перенос сохранённых чатов пройдут вместе. Никому не сообщай код.','Use this code on your other device to sign in and bring your saved chats in one step. Don’t share the code.'))}</div><div id="codeBig" hidden style="font-size:26px;font-weight:800;letter-spacing:3px;text-align:center;margin:14px 0;user-select:all"></div><div id="codeState" role="status" class="sub" style="margin:12px 0"></div><button id="codeCopyBtn" type="button" class="btn" data-act="codeCopy" style="display:none" hidden disabled>${X('Copy')}</button><button type="button" class="btn ghost" data-act="codeNew">${esc(codeWord('Выпустить новый код','Generate a new code'))}</button></div>`);
+ openSheet(`<div class="bar" style="justify-content:space-between"><b>${X('Sign-in code')}</b><button class="ibtn" data-act="close">${ic('close')}</button></div><div id="codeBox"><div class="sub">${esc(codeWord('Введи этот одноразовый код на другом устройстве. Никому его не сообщай.','Enter this one-time code on your other device. Don’t share it.'))}</div><div id="codeBig" hidden style="font-size:26px;font-weight:800;letter-spacing:3px;text-align:center;margin:14px 0;user-select:all"></div><div id="codeState" role="status" class="sub" style="margin:12px 0"></div><button id="codeCopyBtn" type="button" class="btn" data-act="codeCopy" style="display:none" hidden disabled>${X('Copy')}</button><button type="button" class="btn ghost" data-act="codeNew">${esc(codeWord('Выпустить новый код','Generate a new code'))}</button></div>`);
  const box=$('#codeBox'),state=$('#codeState'),big=$('#codeBig'),copy=$('#codeCopyBtn');
  const current=()=>box.isConnected&&codeSheetCurrent(owner,key);
  const show=()=>{
   big.textContent=fmtCode(c);big.hidden=false;box.__ready=c;copy.hidden=false;copy.style.display='';copy.disabled=false;
-  const rooms=codeSheetReady?.key===key?codeSheetReady.rooms:null;
-  state.textContent=(Number.isSafeInteger(rooms)?(rooms===0?codeWord('В коде нет сохранённых переписок. ','This code has no saved chats. '):codeWord('Переписок в копии: ','Chats in this copy: ')+rooms+'. '):'')+codeWord('Действует до ','Valid until ')+limit;
+  state.textContent=codeWord('Действует до ','Valid until ')+limit;
  };
  const fail=(message)=>{
   if(codeSheetReady?.key===key)codeSheetReady=null;
   box.__ready=null;big.textContent='';big.hidden=true;copy.hidden=true;copy.style.display='none';copy.disabled=true;state.textContent=message;
  };
- if(ready)show();else state.textContent=codeWord('Готовим код и переписки…','Preparing your sign-in code and chats…');
+ if(ready)show();else state.textContent=codeWord('Готовим код…','Preparing your sign-in code…');
  try{
   const status=await codeSheetPrepare(owner,a,key);
   if(!current()||status==='changed')return;
@@ -154,7 +153,7 @@ async function login(cArg){
     if(s!=='ok'){E.textContent=window.arevAccount.word(s);return}
     E.textContent='';localStorage.gLoginPend='1';await start(ac[0]);return
    }
-   E.textContent=w('Код не найден на сервере. На старом устройстве открой «Код входа» и дождись «Код готов».','Code not found on the server. Open Sign-in code on the old device and wait for “Code is ready”.');return;
+   E.textContent=w('Код не найден на сервере. На старом устройстве открой «Код входа» и дождись, пока появится код.','Code not found on the server. Open Sign-in code on the old device and wait for the code to appear.');return;
   }
   if(rec.rev||!Number.isFinite(rec.t)||rec.t+CODE_TTL<=Date.now()){E.textContent=exp;return}
   if(typeof rec.u!=='string'||!/^[a-z0-9_]{3,20}$/.test(rec.u)||rec.u===SYSU){E.textContent=exp;return}

@@ -60,10 +60,9 @@ async function chatDelBoth(k){
   const o={t:'chatdel',from,to:peerOf(k),ts:Date.now()},sg=await signPayload(o);
   if(from!==me)return;
   wipeChat(k,o.ts);arevDeletePaint(k);
-  toast(AT('У тебя удалено. Отправляем команду собеседнику…','Deleted for you. Sending the delete request…'));
   const published=await sendEvt({...o,sg});
-  if(me===from)toast(published?AT('Команда удаления отправлена','Delete request sent'):AT('Команда удаления ждёт подключения','Delete request queued until reconnect'));
- }catch(e){toast(AT('Не удалось отправить команду удаления','Could not send the delete request'))}
+  if(!published&&me===from)toast(AT('У тебя удалено. У собеседника пока нет.','Deleted for you. Not yet deleted for the other person.'));
+ }catch(e){toast(AT('Не удалось удалить переписку у обоих','Could not delete the chat for both people'))}
 }
 async function arevReceiveChatDelete(o){
  const owner=me,k=ckey(owner,String(o.from||'')),ts=o.ts;

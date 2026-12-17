@@ -10,10 +10,11 @@ function fixture(){
  function device(account={},data={}){
   let accounts=account,mem=data,idx=Object.keys(mem);
   let forcedStoreResult;
-  const err={textContent:''},trace=[],stored={};
+  const err={textContent:''},trace=[],stored={},media=new Map();
   const globals={
    crypto,TextEncoder,TextDecoder,Blob,CompressionStream,DecompressionStream,
    window:{arevAccount:{state:async()=> 'ok',word:x=>x}},document:{addEventListener(){}},SYSU:'system',
+   idbGet:async id=>media.get(id),idbPut:async(id,blob)=>media.set(id,blob),
    me:account[owner]?owner:null,arevAuthBusy:false,ADS:{},localStorage:{},devKey:async()=>({}),
    arevCaptchaWord:(_a,b)=>b,X:x=>x,arevCaptchaSolve:async()=> 'fixture-proof',
    arevCaptchaPost:async(action,proof,{topic})=>{
@@ -41,12 +42,17 @@ function fixture(){
   };
   const ctx=vm.createContext(globals);
   vm.runInContext(transferSource+'\n'+codeSource,ctx);
-  return {ctx,err,trace,stored,accounts:()=>accounts,failStorage:()=>{forcedStoreResult=false},run:js=>vm.runInContext(js,ctx)};
+  return {ctx,err,trace,stored,media,accounts:()=>accounts,failStorage:()=>{forcedStoreResult=false},run:js=>vm.runInContext(js,ctx)};
  }
  return {entries,device,failReads:f=>{unavailable=f}};
 }
 (async()=>{
- const f=fixture(),a=f.device({alice:fresh(),person:{nick:'Dima',ruid:'active-peer',rt:now-86400000,publicId:'a2cdda37-524f-4a73-acdb-28af381ea46a'}},{[room]:[{id:'m1',from:other,text:'first',t:1},{id:'m2',from:owner,text:'second',ok:true,t:2}]});
+ const peerEcdh=await crypto.subtle.generateKey({name:'ECDH',namedCurve:'P-256'},false,['deriveBits']);
+ const peerSig=await crypto.subtle.generateKey({name:'ECDSA',namedCurve:'P-256'},false,['sign','verify']);
+ const pub=async k=>Buffer.from(await crypto.subtle.exportKey('raw',k.publicKey)).toString('base64');
+ const ek=await pub(peerEcdh)+'.'+await pub(peerSig);
+ const f=fixture(),a=f.device({alice:fresh(),person:{nick:'Dima',ek,ruid:'active-peer',rt:now-86400000,publicId:'a2cdda37-524f-4a73-acdb-28af381ea46a'}},{[room]:[{id:'m1',from:other,text:'first',t:1},{id:'m2',from:owner,text:'second',ok:true,t:2},{id:'m3',from:other,mid:'m_media',kind:'voice',t:3}]});
+ a.media.set('m_media',new Blob([new Uint8Array([5,12,95])],{type:'audio/ogg'}));
  const row=a.run('codeRow()');
  assert.deepEqual(Array.from(row.matchAll(/data-act="([^"]+)"/g),m=>m[1]),['codeSheet']);
  assert.doesNotMatch(codeSource,/historyImport|Перенести переписки/);
@@ -62,8 +68,26 @@ function fixture(){
  assert.match(b.err.textContent,/code has not been used/);assert.equal(b.trace.length,0);assert.equal(f.entries.length,before);
  f.failReads(null);await b.run('login("AAAA-BBBB-CCCC")');
  assert.equal(b.err.textContent,'');assert.deepEqual(b.trace,['start','saved','open chats']);
- assert.equal(JSON.stringify(b.stored[room].map(m=>m.text)),JSON.stringify(['first','second']));
+ assert.equal(JSON.stringify(b.stored[room].map(m=>m.text)),JSON.stringify(['first','second',null]));
  assert.equal(b.accounts().person.ruid,'active-peer');
+ assert.equal(b.accounts().person.ek,ek);
+ assert.deepEqual(new Uint8Array(await b.media.get('m_media').arrayBuffer()),new Uint8Array([5,12,95]));
+ assert.equal(b.media.get('m_media').type,'audio/ogg');
+ const html=fs.readFileSync(path.join(__dirname,'../index.html'),'utf8');
+ const wire=html.slice(html.indexOf('async function peerKey('),html.indexOf('/* A chat key only adds'));
+ const destKey=await crypto.subtle.generateKey({name:'ECDH',namedCurve:'P-256'},false,['deriveBits']);
+ const ctx=b.ctx;Object.assign(ctx,{PEK:{},PUBKEYS:{},IDK:destKey.privateKey});
+ vm.runInContext(wire,ctx);
+ const outbound=await vm.runInContext('encText("person","sent after login")',ctx);
+ const [type,iv,cipher]=outbound.split('.');
+ assert.equal(type,'e1');
+ const peerBits=await crypto.subtle.deriveBits({name:'ECDH',public:destKey.publicKey},peerEcdh.privateKey,256);
+ const peerBase=await crypto.subtle.importKey('raw',peerBits,'HKDF',false,['deriveKey']);
+ const peerKey=await crypto.subtle.deriveKey({name:'HKDF',hash:'SHA-256',salt:new TextEncoder().encode('arevchat-e2ee-v1'),info:new TextEncoder().encode('dm:'+room)},peerBase,{name:'AES-GCM',length:256},false,['decrypt']);
+ const clear=await crypto.subtle.decrypt({name:'AES-GCM',iv:Buffer.from(iv,'base64')},peerKey,Buffer.from(cipher,'base64'));
+ assert.equal(new TextDecoder().decode(clear),'sent after login');
+ assert.doesNotMatch(codeSource,/Переписок в копии|Chats in this copy/);
+ assert.doesNotMatch(html.match(/async function devKick[^\n]+/)[0],/Command sent|Команда отправлена/);
  assert.equal(b.accounts().person.publicId,'a2cdda37-524f-4a73-acdb-28af381ea46a');
  const recovered=await a.run('codeLast(users()[me].lc)');
  assert.equal(recovered.rev,1);

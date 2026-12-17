@@ -3,13 +3,30 @@
  const username=/^[a-z0-9_]{3,20}$/,messageId=/^[A-Za-z0-9_.:-]{1,150}$/;
  const registration=/^[-A-Za-z0-9_]{1,72}$/;
  const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+ // Only public points (never private identity keys) carried by a known registration.
+ const peerPublic=/^B[A-Za-z0-9+/]{86}=\.B[A-Za-z0-9+/]{86}=$/;
  const identity=(p,u)=>({
+  ...(typeof p?.ruid==='string'&&registration.test(p.ruid)&&typeof p.ek==='string'&&peerPublic.test(p.ek)?{ek:p.ek}:{}),
   ...(typeof p?.ruid==='string'&&registration.test(p.ruid)?{ruid:p.ruid}:{}),
   ...(Number.isSafeInteger(p?.rt)&&p.rt>0&&p.rt<=Date.now()+300000?{rt:p.rt}:{}),
   ...(typeof p?.publicId==='string'&&uuid.test(p.publicId)?{publicId:p.publicId.toLowerCase(),publicName:username.test(p.publicName||'')?p.publicName:u}:{})
  });
  const hex=(n)=>Array.from(crypto.getRandomValues(new Uint8Array(n)),x=>x.toString(16).padStart(2,'0')).join('');
  const chunk=18000,cap=8*1024*1024,expanded=32*1024*1024;
+ const mediaCap=4*1024*1024,mediaId=/^[A-Za-z0-9_.:-]{1,150}$/;
+ const safeMime=x=>/^(?:image\/(?:jpeg|png|gif|webp|avif)|video\/(?:webm|mp4|quicktime)|audio\/(?:webm|ogg|mp4|mpeg|wav|aac|x-m4a|flac))$/i.test(x)?x.toLowerCase():'application/octet-stream';
+ async function packMedia(rooms){
+  const files=[],seen=new Set();let left=mediaCap;
+  const list=rooms.flatMap(r=>r[2].filter(m=>!m.del&&typeof m.mid==='string'&&mediaId.test(m.mid))).sort((a,b)=>(b.t||0)-(a.t||0));
+  for(const m of list){
+   if(seen.has(m.mid))continue;seen.add(m.mid);
+   try{const b=await idbGet(m.mid);if(!b?.size||b.size>left)continue;
+    files.push([m.mid,safeMime(b.type),b64u(new Uint8Array(await b.arrayBuffer()))]);left-=b.size;
+   }catch(_){}
+   if(left===0||files.length>=100)break
+  }
+  return files
+ }
  const enc=new TextEncoder(),dec=new TextDecoder('utf-8',{fatal:true});
  const bound=async(stream,max)=>{
   const reader=stream.getReader(),pieces=[];let n=0;
@@ -40,13 +57,21 @@
   }
   const cutoffs=Object.fromEntries(Object.entries(arevHistoryMarks(owner)).filter(([k,t])=>own(owner,k)&&Number.isSafeInteger(t)&&t>0));
   if(!rooms.length&&!Object.keys(cutoffs).length)return null;
-  const raw=enc.encode(JSON.stringify({v:1,owner,uid,rooms,cutoffs}));
-  if(raw.length>expanded)throw Error('History is too large');
+  const files=await packMedia(rooms);
+  const snapshot={v:1,owner,uid,rooms,cutoffs};
+  const zip=typeof CompressionStream!=='undefined';
+  const encode=async value=>{
+   const raw=enc.encode(JSON.stringify(value));
+   if(raw.length>expanded)throw Error('History is too large');
+   const body=zip?await bound(new Blob([raw]).stream().pipeThrough(new CompressionStream('gzip')),cap):raw;
+   if(body.length>cap)throw Error('History is too large');
+   return {raw,body}
+  };
+  let encoded;
+  try{encoded=await encode({...snapshot,files})}catch(e){if(!files.length)throw e;encoded=await encode(snapshot)}
+  const {raw,body}=encoded;
   const sum=b64u(new Uint8Array(await crypto.subtle.digest('SHA-256',raw)));
   if(previous?.owner===owner&&previous.code===code&&previous.sum===sum)return previous.descriptor;
-  const zip=typeof CompressionStream!=='undefined';
-  const body=zip?await bound(new Blob([raw]).stream().pipeThrough(new CompressionStream('gzip')),cap):raw;
-  if(body.length>cap)throw Error('History is too large');
   const topic='hist_'+hex(20),secret=crypto.getRandomValues(new Uint8Array(32)),key=await loadKey(secret,'encrypt'),count=Math.ceil(body.length/chunk);
   // A random topic and independent random key; only the encrypted login record carries them.
   for(let i=0;i<count;){
@@ -103,6 +128,7 @@
     else if(cached.peer){
      if(!cached.ruid&&incomingIdentity.ruid)cached.ruid=incomingIdentity.ruid;
      if(!cached.rt&&incomingIdentity.rt)cached.rt=incomingIdentity.rt;
+     if(!cached.ek&&incomingIdentity.ek&&cached.ruid===incomingIdentity.ruid)cached.ek=incomingIdentity.ek;
      if(!cached.publicId&&incomingIdentity.publicId){cached.publicId=incomingIdentity.publicId;cached.publicName=incomingIdentity.publicName}
     }
    }
@@ -116,6 +142,21 @@
    MEM[k]=[...byId.values()].sort((a,b)=>(a.t||0)-(b.t||0));idx.add(k);touched.push(k)
   }
   saveUsers(accounts);saveIdx([...idx]);
+  const allowed=new Set(touched.flatMap(k=>msgs(k).filter(m=>!m.del&&typeof m.mid==='string'&&mediaId.test(m.mid)).map(m=>m.mid)));
+  if(Array.isArray(s.files)){
+   let left=mediaCap;
+   for(const file of s.files.slice(0,100)){
+    if(me!==owner)break;
+    if(!Array.isArray(file))continue;
+    const [mid,mime,encoded]=file;
+    if(!allowed.has(mid)||typeof encoded!=='string'||encoded.length>Math.ceil(left/3)*4)continue;
+    try{
+     if(await idbGet(mid))continue;
+     const bytes=unb64u(encoded);if(!bytes.length||bytes.length>left||me!==owner)continue;
+     await idbPut(mid,new Blob([bytes],{type:safeMime(mime)}));left-=bytes.length;
+    }catch(_){}
+   }
+  }
   // Use the device's encrypted message store. No write to the legacy backup here.
   const stored=await Promise.allSettled(touched.map(k=>persistMsgs(k)));
   const saved=stored.filter(r=>r.status==='fulfilled'&&r.value!==false).length;
