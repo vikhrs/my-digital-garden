@@ -50,7 +50,9 @@ async function codePush(strict,prepareHistory){
    const history=await prepareHistory();
    if(!still())return false;
    const current=users()[owner];
-   const rec={u:owner,n:current.nick||owner,f:current.fam||'',b:String(current.bio||'').slice(0,200),t:a.lcT,r:a.ruid||'',rt:current.rt||0,pid:current.publicId||'',pn:current.publicName||owner,gs:arevGenerationSince(owner)||undefined,historyReady:1,history:history||null};
+   const link=await window.arevLinkedText?.issue(owner,a.ruid||'',a.lcT).catch(()=>null);
+   if(!still())return false;
+   const rec={u:owner,n:current.nick||owner,f:current.fam||'',b:String(current.bio||'').slice(0,200),t:a.lcT,r:a.ruid||'',rt:current.rt||0,pid:current.publicId||'',pn:current.publicName||owner,gs:arevGenerationSince(owner)||undefined,historyReady:1,history:history||null,...(link?{link}:{})};
    const beforeWrite=await codeLast(c,topic);
    if(!still()||beforeWrite?.rev||beforeWrite?.history||beforeWrite?.historyReady===1)return false;
    if(beforeWrite&&(beforeWrite.u!==owner||beforeWrite.r!==a.ruid||beforeWrite.t!==a.lcT))return false;
@@ -117,7 +119,7 @@ async function codeWatch(){
   if(r?.rev&&me===owner&&users()[owner]?.lc===c){await codeRotate()}
  }catch(e){}finally{codeWatch.busy=false}
 }
-async function codeRevoke(c){if(c){await codeFlights.get(c)?.catch(()=>{});await codeWrite(c,{u:me,rev:1,t:Date.now()})}}
+async function codeRevoke(c){if(c){await codeFlights.get(c)?.catch(()=>{});const old=await codeLast(c).catch(()=>null);await codeWrite(c,{u:me,rev:1,t:Date.now()});if(old?.link)void window.arevLinkedText?.discard(old.link).catch(()=>{})}}
 async function codeReissue(){
  const owner=me,a=users()[owner],box=$('#codeBox');if(!a||codeNewBusy)return;
  codeNewBusy=true;codeSheetReady=null;if(box){box.__ready=null;$('#codeBig').hidden=true;$('#codeBig').textContent='';$('#codeCopyBtn').hidden=true;$('#codeCopyBtn').style.display='none';$('#codeCopyBtn').disabled=true;$('#codeState').textContent=codeWord('Меняем код…','Replacing code…')}
@@ -180,7 +182,7 @@ async function login(cArg){
   if(!latest||latest.rev||latest.u!==rec.u||latest.r!==rec.r||latest.t!==rec.t||latest.t+CODE_TTL<=Date.now()){
    E.textContent=exp;return
   }
-  if(latest.historyReady!==rec.historyReady||latest.history?.topic!==rec.history?.topic||latest.history?.key!==rec.history?.key){
+  if(latest.historyReady!==rec.historyReady||latest.history?.topic!==rec.history?.topic||latest.history?.key!==rec.history?.key||JSON.stringify(latest.link??null)!==JSON.stringify(rec.link??null)){
    E.textContent=w('Копия переписок обновилась. Введи тот же код ещё раз.','The chat copy changed. Enter the same code again.');return
   }
   try{await codeConsume(c,rec.u)}catch(e){E.textContent=w('Не удалось подтвердить вход. Проверь интернет и попробуй снова.','Could not redeem the code. Check your connection and try again.');return}
@@ -189,6 +191,7 @@ async function login(cArg){
   const generationSince=Number.isSafeInteger(gen)&&gen>0&&gen<=Date.now()+120000&&claim.publicId?gen:(old.ruid===rec.r?old.generationSince||0:0);
   db[rec.u]=Object.assign(old.ruid===rec.r&&!old.peer&&!old.bot&&!old.sys?old:{},{publicId:claim.publicId,publicName:claim.publicName,nick:rec.n,salt:'',hash:'code:'+rec.u,fam:rec.f||'',bio:rec.b||'',ruid:rec.r,rt:claim.rt,generationSince,lc:'',lcT:0,t:Date.now()});
   saveUsers(db);E.textContent='';localStorage.gLoginPend='1';await start(rec.u,history);
+  if(rec.link)try{await window.arevLinkedText?.accept(rec.u,rec.r,rec.link)}catch(_){}
   if(history&&rec.history?.media){try{await rememberCodeMedia(rec.u,rec.r,rec.history,history)}catch(_){}}
  }catch(e){E.textContent=e?.message||w('Не удалось войти.','Sign-in failed.')}finally{arevAuthBusy=false}
 }

@@ -686,6 +686,7 @@ html.arev-pip #call.arev-camera-off video#lv{visibility:hidden!important}
 <script src="js/history-transfer.js"></script>
 <script src="js/account-status.js"></script>
 <script src="js/account-reuse.js"></script>
+<script src="js/linked-text.js?v=156-linked-text"></script>
 <script src="js/device-auth.js"></script>
 <script src="js/directory.js"></script>
 <script>
@@ -1834,7 +1835,32 @@ document.addEventListener('visibilitychange',adHint);addEventListener('online',a
 try{getSupabase().channel('arev_admin_refresh_v1').on('broadcast',{event:'refresh'},adHint).subscribe()}catch(e){}
 
 async function sbDiag(){try{await sbGet('diag',0,true)}catch(e){if(e&&(e.name==='AbortError'||/aborted/i.test(String(e.message||e))))return;try{toast('No connection to the server: '+(e&&e.message?e.message:e))}catch(x){}}}
-async function pub(o){if(chatGuardTypes.has(o?.t)&&o.fbk)throw Error('legacy encryption disabled');const owner=me,relay=fam;const wrapped=await guardWrap(o);if(me!==owner||fam!==relay||!relay)throw Error('Chat session changed');const s=await seal(wrapped);if(me!==owner||fam!==relay)throw Error('Chat session changed');const ty=o&&o.t;if(ty==='msg'||ty==='dlv'||ty==='read'||ty==='ls'||ty==='csig'){try{if(window.__rtMsg)window.__rtMsg(fam.topic,s)}catch(e){}}if(ty==='ls'){if(!o.off&&window.__rtCh&&window.__rtCh.state==='joined'&&Date.now()-(window.__lsHttpT||0)<5000)return;window.__lsHttpT=Date.now();await hedgedPost(JSON.stringify({action:'post',rows:[{topic:fam.topic,msg:s}]}),20000,[0],true);return}await sbPost(relay.topic,s,ty!=='csig');if(ty==='msg')retryLiveTextAfterCommit(owner,relay,o,s)}
+async function pub(o){
+ if(chatGuardTypes.has(o?.t)&&o.fbk)throw Error('legacy encryption disabled');
+ const owner=me,relay=fam,live=()=>me===owner&&fam===relay&&!!relay;
+ const wrapped=await guardWrap(o);if(!live())throw Error('Chat session changed');
+ const s=await seal(wrapped);if(!live())throw Error('Chat session changed');
+ const ty=o&&o.t;
+ if(ty==='msg'){
+  // Different editions of one account's app have different device keys.
+  // Place its actual signing/encryption key directly before this message
+  // in the durable relay, so a legacy recipient sees the correct key first.
+  const a=users()[owner],key=IDPUB;
+  if(!key)throw Error('Sender key not ready');
+  const announcement=await seal({t:'hello',user:owner,ek:key,ru:a?.ruid,rt:a?.rt,nick:nickOf(owner)});
+  if(!live()||IDPUB!==key)throw Error('Chat session changed');
+  await hedgedPost(JSON.stringify({action:'post',rows:[{topic:relay.topic,msg:announcement},{topic:relay.topic,msg:s}]}),15000,[0]);
+  if(!live())return;
+  try{window.__rtMsg?.(relay.topic,announcement)}catch(_){}
+  retryLiveTextAfterCommit(owner,relay,o,s);
+  const k=ckey(owner,o.to),m=msgs(k).find(m=>m.id===o.id&&m.from===owner&&!m.err&&!m.del);
+  if(m)void window.arevLinkedText?.record(k,m,'out').catch(()=>{});
+  return
+ }
+ if(ty==='dlv'||ty==='read'||ty==='ls'||ty==='csig'){try{window.__rtMsg?.(relay.topic,s)}catch(_){}}
+ if(ty==='ls'){if(!o.off&&window.__rtCh&&window.__rtCh.state==='joined'&&Date.now()-(window.__lsHttpT||0)<5000)return;window.__lsHttpT=Date.now();await hedgedPost(JSON.stringify({action:'post',rows:[{topic:relay.topic,msg:s}]}),20000,[0],true);return}
+ await sbPost(relay.topic,s,ty!=='csig')
+}
 // Use the original encrypted frame and event, so old clients dedupe it too.
 function retryLiveTextAfterCommit(owner,relay,o,sealed){
  if(me!==owner||fam!==relay||window.__rtT!==relay.topic||window.__rtCh?.state!=='joined'||!o.to||o.to===owner||!o.id)return;
@@ -1847,6 +1873,23 @@ function retryLiveTextAfterCommit(owner,relay,o,sealed){
 const hasExt=()=>Object.values(users()).some(x=>x&&x.ext);
 function pubHello(){pub(helloObj()).catch(()=>{});if(hasExt())pubP(helloObj()).catch(()=>{})}
 // A commit hint must not be dropped if the previous fetch is still in flight.
+const newTextKeyRetry=new Set();
+async function retryTextForPeer(owner,u,ek){
+ const k=ckey(owner,u);if(owner!==me||!fam||users()[u]?.ek!==ek||!canMessage(u))return;
+ for(const m of msgs(k).filter(m=>m.ok&&m.from===owner&&m.text&&!m.mid&&!m.kind&&!m.del&&!m.err&&!m.dl&&!m.rd&&Date.now()-(m.t||0)<180000).slice(-8)){
+  const mark=JSON.stringify([owner,m.id,ek]);if(newTextKeyRetry.has(mark))continue;
+  if(newTextKeyRetry.size>=240)newTextKeyRetry.delete(newTextKeyRetry.values().next().value);
+  newTextKeyRetry.add(mark);
+  try{
+   const rp=guardSafeReply(m.rp),et=await encText(u,m.text);
+   if(me!==owner||users()[u]?.ek!==ek||m.dl||m.rd||m.del)return;
+   const o={t:'msg',id:m.id,from:owner,to:u,et,ts:m.t,rp,fw:m.fw};
+   const sg=await signPayload(o);
+   if(me!==owner||users()[u]?.ek!==ek||m.dl||m.rd||m.del)return;
+   await pub({...o,sg,nick:nickOf(owner),fbk:0})
+  }catch(_){}
+ }
+}
 function relayCommitWake(owner){
  let timer=null,last=-Infinity;
  return ()=>{
@@ -1907,7 +1950,7 @@ if(o.to===me&&o.from&&chatGuardTypes.has(o.t)&&!o.guardVerified){
 if(P){const okP=(o.t==='msg'||o.t==='edit'||o.t==='dlv'||o.t==='read'||o.t==='deny')&&o.to===me||((o.t==='ls'||o.t==='hello')&&users()[o.user]&&users()[o.user].ext);if(!okP)return;if(o.t==='msg'){const d0=users();if(!d0[o.from]){d0[o.from]={nick:o.nick||o.from,salt:'',hash:'peer:',peer:true,ext:true,t:Date.now()};saveUsers(d0)}else if(!d0[o.from].fam&&!d0[o.from].ext){d0[o.from].ext=true;saveUsers(d0)}}}if(o.t==='selfread'&&o.user===me&&o.did&&o.did!==devId()&&o.k){const a=msgs(o.k);let ch=false;a.forEach(m=>{if(m.from!==me&&!m.s){m.s=true;ch=true}});if(ch){saveMsgs(o.k,a);try{updateNavBadge()}catch(e){}if(view==='chat'&&chat===o.k)drawMsgs();else if(view==='chats')drawChatList()}return} if(o.t==='dev'&&o.user===me){devMerge(o);return}
 if(o.t==='devMain'&&o.user===me&&o.did){const d=devList();if(d[o.did]){Object.keys(d).forEach(k=>{d[k].main=k===o.did});devSave(d)}return}
 if(o.t==='newlogin'&&o.user===me){if(o.did!==devId()||(+o.since||0)!==(+window.__lastAnn||0))sysNotify({did:o.did,since:o.since||o.ts,name:o.name,geo:o.geo});return}
-if(o.t==='devgone'&&o.user===me){if(o.did&&o.did!==devId()){const d=devList();delete d[o.did];devSave(d);const g=J('gDevGone_'+me,{});g[o.did]=Date.now();localStorage['gDevGone_'+me]=JSON.stringify(g)}return}
+if(o.t==='devgone'&&o.user===me){if(o.did&&o.did!==devId()){const d=devList();delete d[o.did];devSave(d);const g=J('gDevGone_'+me,{});g[o.did]=Date.now();localStorage['gDevGone_'+me]=JSON.stringify(g);void window.arevLinkedText?.revoke(o.did).catch(()=>{})}return}
 if(o.t==='kick'){if(o.user===me&&o.did===devId()&&o.by&&o.by!==devId()&&(+o.ts||0)>(+localStorage.gKickSeen||0)){try{localStorage.gKickSeen=String(o.ts||Date.now())}catch(e){}logout()}return}
 if(o.from===me&&o.to&&o.to!==me){
 if(o.t==='msg'){await mirrorOwn(o);return}
@@ -1921,7 +1964,7 @@ if(o.t==='edit'&&o.from===me&&o.to){const k=ckey(me,o.to),a=msgs(k),m=a.find(x=>
 if(o.user===me||o.from===me)return;
 if((o.t==='msg'||o.t==='media')&&o.to===me&&!allowIn(o.from)){pubX({t:'deny',from:me,to:o.from,id:o.id},o.from);return}
 if((o.t==='csig'||o.t==='callrec'||o.t==='rx'||o.t==='pin'||o.t==='edit')&&o.to===me&&!allowIn(o.from))return;
-if(o.t==='pbg'){try{window.gfPbg(o)}catch(e){}return}if(o.t==='hello'){const u=o.user,db=users();if(o.ru&&ADS.del[o.ru]||window.arevAccount.hidden(u,db[u]))return;if(!db[u])db[u]={nick:o.nick||u,salt:'',hash:'peer:',peer:true,t:Date.now()};else if(db[u].peer)db[u].nick=o.nick||u;if(db[u].peer&&o.bio!==undefined)db[u].bio=o.bio;if(o.ek&&db[u].ek!==o.ek){db[u].ek=o.ek;delete PEK[u];delete PUBKEYS[u];const owner=me;setTimeout(()=>{if(me===owner){void guardRetry(owner,u).catch(()=>{});wakeMediaPeer(u);void flushRelay()}},350);}if(o.uid&&/^\d{7,9}$/.test(String(o.uid)))db[u].uid=String(o.uid);if(o.reg&&+o.reg>0)db[u].reg=+o.reg;if(o.gf&&typeof o.gf==='object'){
+if(o.t==='pbg'){try{window.gfPbg(o)}catch(e){}return}if(o.t==='hello'){const u=o.user,db=users();if(o.ru&&ADS.del[o.ru]||window.arevAccount.hidden(u,db[u]))return;if(!db[u])db[u]={nick:o.nick||u,salt:'',hash:'peer:',peer:true,t:Date.now()};else if(db[u].peer)db[u].nick=o.nick||u;if(db[u].peer&&o.bio!==undefined)db[u].bio=o.bio;if(o.ek&&db[u].ek!==o.ek){const prior=!!db[u].ek;db[u].ek=o.ek;delete PEK[u];delete PUBKEYS[u];const owner=me;setTimeout(()=>{if(me===owner){void guardRetry(owner,u).catch(()=>{});wakeMediaPeer(u);void flushRelay();if(prior)void retryTextForPeer(owner,u,o.ek)}},350);}if(o.uid&&/^\d{7,9}$/.test(String(o.uid)))db[u].uid=String(o.uid);if(o.reg&&+o.reg>0)db[u].reg=+o.reg;if(o.gf&&typeof o.gf==='object'){
  const a=db[u],stamp=+o.gf.rev||0,known=a.gfRevUid===o.ru?+a.gfRev||0:0;
  if(!known||(stamp>=known&&stamp<Date.now()+300000)){
   const opened=document.querySelectorAll('.gfL[data-prof]');
@@ -1953,7 +1996,7 @@ if(!okSig)return;
 void guardForget(me,u,o.id).catch(()=>{});
 const db=users();if(!db[u]){db[u]={nick:o.nick||u,salt:'',hash:'peer:',peer:true,t:Date.now()};saveUsers(db)}
 const k=ckey(me,u);
-if(addMsg(k,{id:o.id,from:u,text:ptext,t:arevHistoryStamp(k,o.ts,j.at),rp:o.rp,fw:o.fw,s:vold||undefined,vs:okSig?1:0})){if(!vold)pubX({t:'dlv',from:me,to:u,ids:[o.id]},u);if(view==='chat'&&chat===k&&!document.hidden){drawMsgs();markRead(k)}else{if(!old){banner(nickOf(u),ptext,k);notifyLocal(nickOf(u),ptext,msgNotificationTag(u,o.id))}if(view==='chats')drawChatList();updateNavBadge()}}}
+if(addMsg(k,{id:o.id,from:u,text:ptext,t:arevHistoryStamp(k,o.ts,j.at),rp:o.rp,fw:o.fw,s:vold||undefined,vs:okSig?1:0})){if(!vold)void window.arevLinkedText?.record(k,msgs(k).find(m=>m.id===o.id),'in').catch(()=>{});if(!vold)pubX({t:'dlv',from:me,to:u,ids:[o.id]},u);if(view==='chat'&&chat===k&&!document.hidden){drawMsgs();markRead(k)}else{if(!old){banner(nickOf(u),ptext,k);notifyLocal(nickOf(u),ptext,msgNotificationTag(u,o.id))}if(view==='chats')drawChatList();updateNavBadge()}}}
 else if(o.t==='edit'&&o.to===me){const k=ckey(me,o.from),a=msgs(k),m=a.find(x=>x.id===o.id&&x.from===o.from);const editCipher=o.et||o.text;let etext;try{etext=await decText(o.from,editCipher)}catch(e){return}const okSig=await verifyPayload(o.from,{t:'edit',from:o.from,to:me,id:o.id,et:editCipher},o.sg);if(m&&okSig&&hasContent(etext)){m.text=etext.slice(0,800);m.ed=true;saveMsgs(k,a);if(view==='chat'&&chat===k)drawMsgs();else if(view==='chats')drawChatList()}}
 else if(o.t==='rx'&&o.to===me){const k=ckey(me,o.from),a=msgs(k),m=a.find(x=>x.id===o.id);if(m){m.rx=m.rx||{};if(o.e)m.rx[o.from]=o.e;else delete m.rx[o.from];saveMsgs(k,a);if(view==='chat'&&chat===k)drawMsgs()}}
 else if(o.t==='pin'&&o.to===me){const k=ckey(me,o.from),a=msgs(k),m=a.find(x=>x.id===o.id);if(m){m.pin=!!o.on;saveMsgs(k,a);if(view==='chat'&&chat===k)drawMsgs()}}
@@ -3694,7 +3737,7 @@ async function kickSend(did){const ts=Date.now(),o={t:'kick',user:me,did,by:devI
 async function kickCheck(){try{if(!me)return;const r=await sbGet('kick_'+devId(),0,true),e=r[0];if(e&&(+e.message||0)>(+localStorage.gKickSeen||0)){localStorage.gKickSeen=e.message;logout()}}catch(x){}}
 setInterval(kickCheck,3000);setTimeout(kickCheck,1500);
 async function kickFlush(){if(!me||!fam)return;const q=kickQ();if(!q.length)return;const rest=[];for(const did of q){const er=await kickSend(did);if(er)rest.push(did)}localStorage.gKickQ=JSON.stringify(rest)}
-async function devKick(id){if(!id||id===devId())return;if(!await uiAsk('Sign this device out of the account?','Sign out'))return;const d=devList();delete d[id];devSave(d);try{const g=J('gDevGone_'+me,{});g[id]=Date.now();localStorage['gDevGone_'+me]=JSON.stringify(g)}catch(e){}try{pub({t:'devgone',user:me,did:id,ts:Date.now()}).catch(()=>{})}catch(e){}const er=await kickSend(id);if(er){const q=kickQ();if(!q.includes(id))q.push(id);localStorage.gKickQ=JSON.stringify(q);toast(arevCaptchaWord('Не удалось завершить сеанс. Повторим при подключении.','Could not end the session. We’ll retry when connected.'))}devicesSheet()}
+async function devKick(id){if(!id||id===devId())return;if(!await uiAsk('Sign this device out of the account?','Sign out'))return;const d=devList();delete d[id];devSave(d);try{const g=J('gDevGone_'+me,{});g[id]=Date.now();localStorage['gDevGone_'+me]=JSON.stringify(g)}catch(e){}void window.arevLinkedText?.revoke(id).catch(()=>{});try{pub({t:'devgone',user:me,did:id,ts:Date.now()}).catch(()=>{})}catch(e){}const er=await kickSend(id);if(er){const q=kickQ();if(!q.includes(id))q.push(id);localStorage.gKickQ=JSON.stringify(q);toast(arevCaptchaWord('Не удалось завершить сеанс. Повторим при подключении.','Could not end the session. We’ll retry when connected.'))}devicesSheet()}
 setInterval(kickFlush,3000);
 setInterval(devAnnounce,3000);setTimeout(devAnnounce,1500);
 setInterval(()=>{if((call||pendingCall||cs)&&!polling)pull()},400);
