@@ -22,7 +22,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Run sign-in regression tests
-        run: node tests/one-code-login.test.cjs && node tests/linked-text.test.cjs && node tests/release-and-sent-sound.test.cjs && node tests/web-install.test.cjs && node tests/mobile-relay.test.cjs
+        run: node tests/one-code-login.test.cjs && node tests/linked-text.test.cjs && node tests/release-and-sent-sound.test.cjs && node tests/web-install.test.cjs && node tests/mobile-relay.test.cjs && node tests/front-flash.test.cjs && node tests/front-flash.test.cjs android/app/src/main/assets/www/index.html
       - name: Stage public web files
         shell: bash
         run: |

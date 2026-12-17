@@ -686,7 +686,7 @@ html.arev-pip #call.arev-camera-off video#lv{visibility:hidden!important}
 <script src="js/history-transfer.js?v=148-sync-media"></script>
 <script src="js/account-status.js"></script>
 <script src="js/account-reuse.js"></script>
-<script src="js/app-release.js?build=150"></script>
+<script src="js/app-release.js?build=151"></script>
 <script src="js/sent-sound.js?v=146-send"></script>
 <script src="js/linked-text.js?v=148-sync-media"></script>
 <script src="js/device-auth.js?v=148-sync-media"></script>
@@ -1328,9 +1328,9 @@ let kdbp;function kdb(){return kdbp||(kdbp=new Promise((res,rej)=>{const r=index
 async function idKeys(){if(IDK&&IDSIG)return IDPUB;const d=await kdb();const st=d.transaction('k','readwrite').objectStore('k');const slot=arevGenerationSince()?'identity:'+arevHistoryKey(me):'identity';const got=await new Promise((res,rej)=>{const r=st.get(slot);r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});
 if(got&&got.priv&&got.sign&&got.pub){IDK=got.priv;IDSIG=got.sign;IDPUB=got.pub}else{const kp=await crypto.subtle.generateKey({name:'ECDH',namedCurve:'P-256'},false,['deriveKey','deriveBits']);const skp=await crypto.subtle.generateKey({name:'ECDSA',namedCurve:'P-256'},false,['sign','verify']);IDPUB=b64u(new Uint8Array(await crypto.subtle.exportKey('raw',kp.publicKey)))+'.'+b64u(new Uint8Array(await crypto.subtle.exportKey('raw',skp.publicKey)));const st2=d.transaction('k','readwrite').objectStore('k');st2.put({priv:kp.privateKey,sign:skp.privateKey,pub:IDPUB},slot)}
 return IDPUB}
-async function peerKey(u){if(PEK[u])return PEK[u];const ek=(users()[u]||{}).ek;if(!ek)throw new Error('no-peer-key');const raw=String(ek).split('.')[0]||ek;const k=await crypto.subtle.importKey('raw',unb64u(raw),{name:'ECDH',namedCurve:'P-256'},false,[]);PEK[u]=k;return k}
+async function peerKey(u,ek=(users()[u]||{}).ek){const now=()=>users()[u]?.ek;if(!ek)throw Error('no-peer-key');const cached=PEK[u];if(cached?.ek===ek)return cached.key;const raw=String(ek).split('.')[0]||ek;const key=await crypto.subtle.importKey('raw',unb64u(raw),{name:'ECDH',namedCurve:'P-256'},false,[]);if(now()===ek)PEK[u]={ek,key};return key}
 async function verifyKey(u){if(PUBKEYS[u])return PUBKEYS[u];const ek=(users()[u]||{}).ek;if(!ek)throw new Error('no-peer-key');const raw=String(ek).split('.')[1]||ek;const k=await crypto.subtle.importKey('raw',unb64u(raw),{name:'ECDSA',namedCurve:'P-256'},false,['verify']);PUBKEYS[u]=k;return k}
-async function chatKey(u){if(!IDK)await idKeys();const pk=await peerKey(u);const bits=await crypto.subtle.deriveBits({name:'ECDH',public:pk},IDK,256);const base=await crypto.subtle.importKey('raw',bits,'HKDF',false,['deriveKey']);return crypto.subtle.deriveKey({name:'HKDF',hash:'SHA-256',salt:new TextEncoder().encode('arevchat-e2ee-v1'),info:new TextEncoder().encode('dm:'+ckey(me,u))},base,{name:'AES-GCM',length:256},false,['encrypt','decrypt'])}
+async function chatKey(u,ek=users()[u]?.ek){const owner=me;if(!IDK)await idKeys();if(me!==owner)throw Error('Chat session changed');const privateKey=IDK,pk=await peerKey(u,ek);if(me!==owner||IDK!==privateKey)throw Error('Chat session changed');const bits=await crypto.subtle.deriveBits({name:'ECDH',public:pk},privateKey,256);const base=await crypto.subtle.importKey('raw',bits,'HKDF',false,['deriveKey']);return crypto.subtle.deriveKey({name:'HKDF',hash:'SHA-256',salt:new TextEncoder().encode('arevchat-e2ee-v1'),info:new TextEncoder().encode('dm:'+ckey(me,u))},base,{name:'AES-GCM',length:256},false,['encrypt','decrypt'])}
 async function encText(u,text){const k=await chatKey(u),iv=crypto.getRandomValues(new Uint8Array(12)),ct=await crypto.subtle.encrypt({name:'AES-GCM',iv},k,new TextEncoder().encode(String(text||'')));return 'e1.'+b64u(iv)+'.'+b64u(new Uint8Array(ct))}
 async function decText(u,payload){if(!payload||typeof payload!=='string'||!payload.startsWith('e1.'))return '';const p=payload.split('.');if(p.length!==3)return '';const k=await chatKey(u),pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:unb64u(p[1])},k,unb64u(p[2]));return new TextDecoder().decode(pt)}
 async function signPayload(obj){if(!IDSIG)await idKeys();const data=new TextEncoder().encode(JSON.stringify({v:1,payload:obj}));const sig=await crypto.subtle.sign({name:'ECDSA',hash:'SHA-256'},IDSIG,data);return b64u(new Uint8Array(sig))}
@@ -1434,8 +1434,8 @@ async function guardUnwrap(frame){
  o.guardVerified=true;
  return o;
 }
-async function guardDecryptMedia(buf,m,peer){
- if(!m.guardMedia)return await famDec(buf,peer);
+async function guardDecryptMedia(buf,m,peer,peerIdentity){
+ if(!m.guardMedia){const k=await chatKey(peer,peerIdentity);return crypto.subtle.decrypt({name:'AES-GCM',iv:buf.slice(0,12)},k,buf.slice(12))}
  const record=await guardRecord(me,peer);
  const key=await guardCryptoKey(peer,record,'attachment');
  const originalSender=m.from;
@@ -1856,8 +1856,10 @@ async function pub(o){
    await hedgedPost(JSON.stringify({action:'post',rows:[{topic:relay.topic,msg:announcement},{topic:relay.topic,msg:s}]}),15000,[0]);
   }finally{window.__chatTextPosting--}
   if(!live())return;
-  try{window.__rtMsg?.(relay.topic,announcement)}catch(_){}
-  retryLiveTextAfterCommit(owner,relay,o,s);
+  if(!window.__rtTextBatch?.(relay.topic,announcement,s)){
+   try{window.__rtMsg?.(relay.topic,announcement)}catch(_){}
+   retryLiveTextAfterCommit(owner,relay,o,s);
+  }
   if(window.__rtCh?.state==='joined')try{window.__rtPing?.(relay.topic)}catch(_){}
   const k=ckey(owner,o.to),m=msgs(k).find(m=>m.id===o.id&&m.from===owner&&!m.err&&!m.del);
   if(m){window.arevSentSound?.confirmed(owner,o.to,o.id);void window.arevLinkedText?.record(k,m,'out').catch(()=>{})}
@@ -1908,11 +1910,29 @@ function relayCommitWake(owner){
 function rtStart(tries){tries=tries||0;try{if(!fam||!fam.topic)return;if(window.__rtT===fam.topic)return;const sb=getSupabase();if(window.__rtCh){try{sb.removeChannel(window.__rtCh)}catch(e){}}const nm='ac_'+String(fam.topic).replace(/[^\w-]/g,'').slice(0,60);const ch=sb.channel(nm,{config:{broadcast:{self:false,ack:false}}});
 const tpForHint=fam.topic;const wake=relayCommitWake(()=>window.__rtCh===ch&&fam?.topic===tpForHint?me:null);
 ch.on('broadcast',{event:'p'},wake);
+let committedText=Promise.resolve(),inFlightText=0;
+ch.on('broadcast',{event:'mt'},({payload})=>{
+ const a=payload?.a,m=payload?.m,owner=me;
+ if(typeof a!=='string'||typeof m!=='string'||a.length>3000||m.length>20000||!owner||inFlightText>=24)return;
+ inFlightText++;
+ committedText=committedText.catch(()=>{}).then(async()=>{
+  for(const frame of [a,m]){
+   if(window.__rtCh!==ch||window.__geoBlocked||me!==owner||fam?.topic!==tpForHint)return;
+   let h=0;for(let i=0;i<frame.length;i++)h=(h*31+frame.charCodeAt(i))|0;
+   await gotEvent({event:'message',id:'rt'+h+'_'+frame.length,message:frame})
+  }
+ }).finally(()=>{inFlightText--});
+ void committedText.catch(()=>{})
+});
 ch.on('broadcast',{event:'lt'},()=>{if(window.__rtCh===ch&&fam?.topic===tpForHint&&!window.__geoBlocked)window.arevLinkedText?.wakeCommit()});
 ch.on('broadcast',{event:'m'},(x)=>{try{if(window.__geoBlocked)return;const msg=x&&x.payload&&x.payload.m;if(typeof msg!=='string')return;let h=0;for(let i=0;i<msg.length;i++)h=(h*31+msg.charCodeAt(i))|0;gotEvent({event:'message',id:'rt'+h+'_'+msg.length,message:msg,attachment:(typeof x.payload.a==='string'&&/^rtc:/.test(x.payload.a))?{url:x.payload.a}:undefined})}catch(e){}});
 ch.on('broadcast',{event:'c'},(x)=>{try{const p=x&&x.payload;if(!p||typeof p.k!=='string'||typeof p.d!=='string')return;const R=(window.__rtcStore=window.__rtcStore||{});let e=R[p.k];if(!e)e=R[p.k]={n:p.n,m:new Map(),t:Date.now()};e.m.set(p.i,decodeChatMediaChunk(p.d));const now=Date.now();Object.keys(R).forEach(k=>{if(now-R[k].t>600000)delete R[k]})}catch(e){}});
 ch.subscribe();window.__rtCh=ch;window.__rtT=fam.topic;const tp=fam.topic;
 window.__arevLinkedCommit=()=>{if(fam?.topic!==tp||window.__geoBlocked||ch.state!=='joined')return;void ch.send({type:'broadcast',event:'lt',payload:{}}).catch(()=>{})};
+window.__rtTextBatch=(a,first,second)=>{
+ if(a!==tp||window.__geoBlocked||ch.state!=='joined'||first.length>3000||second.length>20000)return false;
+ try{void ch.send({type:'broadcast',event:'mt',payload:{a:first,m:second}}).catch(()=>{});return true}catch(_){return false}
+};
 window.__rtPing=function(a){if(a!==tp||window.__geoBlocked)return;try{ch.send({type:'broadcast',event:'p',payload:{}})}catch(e){}};
 window.__rtMsg=function(a,s,att){if(a!==tp||window.__geoBlocked||typeof s!=='string'||s.length>150000)return;try{ch.send({type:'broadcast',event:'m',payload:att?{m:s,a:att}:{m:s}})}catch(e){}};
 window.__rtC=async function(a,id,body,live=()=>true){if(a!==tp||window.__geoBlocked||ch.state!=='joined'||!live()){window.__rtWhy='topic';return null}const CS=45000,n=Math.ceil(body.length/CS),key='r'+id;for(let i=0;i<n;i++){for(let w=0;w<40&&live()&&((window.__txBusy||0)>0||(window.__chatTextPosting||0)>0||Date.now()-(window.__txHold||0)<700);w++)await new Promise(z=>setTimeout(z,50));if(!live()||ch.state!=='joined')return null;let r='error';try{r=await ch.send({type:'broadcast',event:'c',payload:{k:key,i,n,d:encodeChatMediaChunk(body.subarray(i*CS,(i+1)*CS))}})}catch(e){}if(r!=='ok'){window.__rtWhy=String(r);return null}if(i<n-1)await new Promise(z=>setTimeout(z,30))}return 'rtc:'+key+':'+n}}catch(e){if(tries<8)setTimeout(()=>rtStart(tries+1),2000)}}
@@ -2073,7 +2093,7 @@ async function flushMedia(){
      if(!live())return;
      const a=msgs(k),x=a.find(y=>y.id===m.id&&y.from===owner&&!y.del);
      if(e?.message==='big'||e?.message==='nofile'){if(x){x.err=1;saveMsgs(k,a)}continue}
-     if(e?.message==='media-yield'){moreWork=true;continue}
+     if(e?.message==='media-yield'||e?.message==='peer-changed-during-upload'){moreWork=true;continue}
      fail=true;
      if(mediaCooldown.size>=256)mediaCooldown.delete(mediaCooldown.keys().next().value);
      mediaCooldown.set(retryKey,Date.now()+(e?.message==='no-peer-key'?6000:backoffM));
@@ -2159,16 +2179,17 @@ async function uploadMedia(to,m){
  const check=()=>{if(!current())throw Error('Chat session changed')};check();
  window.__fStage='read file';const blob=(window.__bm&&window.__bm[m.mid])||await __to(idbGet(m.mid),10000,'read file timeout');check();if(!blob)throw new Error('nofile');if(blob.size>MEDIA_MAX)throw new Error('big');
 let body,fbk=0;const C=(window.__bodyCache=window.__bodyCache||{}),record=guardOwner(to)?await guardRecord(owner,to):null;check();
-const guardMedia=!!record;
-if(C[m.id]&&(C[m.id].guardRecord!==record||C[m.id].peer!==to))delete C[m.id];
+const guardMedia=!!record,peerIdentity=users()[to]?.ek;
+if(!peerIdentity)throw Error('no-peer-key');
+if(C[m.id]&&(C[m.id].guardRecord!==record||C[m.id].peer!==to||C[m.id].peerIdentity!==peerIdentity))delete C[m.id];
 if(C[m.id])body=C[m.id].body;
 else{
   const iv=crypto.getRandomValues(new Uint8Array(12));
-  const mk=await __to(record?guardCryptoKey(to,record,'attachment'):chatKey(to),15000,'chatKey timeout');
+  const mk=await __to(record?guardCryptoKey(to,record,'attachment'):chatKey(to,peerIdentity),15000,'chatKey timeout');
   check();const algo=guardMedia?{name:'AES-GCM',iv,additionalData:guardAad('attachment',me,to,m.id)}:{name:'AES-GCM',iv};
   const ct=new Uint8Array(await crypto.subtle.encrypt(algo,mk,await blob.arrayBuffer()));
   check();body=new Uint8Array(12+ct.length);body.set(iv);body.set(ct,12);
-  C[m.id]={body,fbk,guardRecord:record,peer:to};
+  C[m.id]={body,fbk,guardRecord:record,peer:to,peerIdentity};
 }
 const wrapped=await guardWrap({t:'media',id:m.id,from:me,to,kind:m.kind,mime:blob.type,dur:m.dur||0,ts:m.t,nick:nickOf(me),rp:record?m.rp:guardSafeReply(m.rp),fw:m.fw,fbk,guardMedia,name:m.name,prev:record?(m.prev||''):''},record);check();const meta=await seal(wrapped);check();
 const entry=C[m.id];
@@ -2182,7 +2203,7 @@ const sendFast=async()=>{
  let active=true;
  try{
   const ru=await __to(window.__rtC(relay.topic,m.id,body,()=>active&&current()&&!entry.durable),30000,'rt timeout');check();
-  if(!ru||entry.durable||typeof window.__rtMsg!=='function')return;
+  if(!ru||entry.durable||users()[to]?.ek!==peerIdentity||typeof window.__rtMsg!=='function')return;
   const k=ckey(owner,to),a=msgs(k),x=a.find(y=>y.id===m.id&&y.from===owner&&!y.del&&!y.err);
   if(!x||x.rd||x.dl)return;
   // Keep the durable copy pending: a WebSocket send is not a recipient receipt.
@@ -2193,9 +2214,19 @@ const sendFast=async()=>{
 void sendFast();
 check();
 window.__lastUpErr='';window.__fStage='upload ('+Math.round(body.length/1024)+' KB)';let url=C[m.id].url;if(!url){url=await __to(sbUpload(body,m.id),620000,'upload timeout');check();C[m.id].url=url}window.__fStage='post';try{for(const kk of chatIdx()){const arr=msgs(kk)||[];const ix=arr.findIndex(x=>x.id===m.id);if(ix>=0){arr[ix].url=url;saveMsgs(kk,arr);break}}}catch(e){}
-await sbPost(relay.topic,meta+'|'+url);check();entry.durable=true;window.__fStage='';try{delete C[m.id];delete window.__bm[m.mid]}catch(e){}
+if(users()[to]?.ek!==peerIdentity)throw Error('peer-changed-during-upload');
+await publishChatMedia(relay,meta,url,check);
+check();entry.durable=true;window.__fStage='';try{delete C[m.id];delete window.__bm[m.mid]}catch(e){}
 check();const lbl={voice:t('lblVoice'),circle:t('lblCircle'),video:t('lblVideo'),image:t('lblPhoto')}[m.kind]||'📎';
 pushRemote(to,'ArevChat · '+nickOf(me),localStorage.psPushText==='0'?t('newMsg'):lbl,4,m.id)}
+async function publishChatMedia(relay,meta,url,check){
+ const owner=me,a=users()[owner],key=await idKeys();check();
+ const hello=await seal({t:'hello',user:owner,ek:key,ru:a?.ruid,rt:a?.rt,nick:nickOf(owner)});check();
+ if(key!==IDPUB)throw Error('Chat session changed');
+ // Announce the same sender key used to encrypt this file, in the same commit.
+ await hedgedPost(JSON.stringify({action:'post',rows:[{topic:relay.topic,msg:hello},{topic:relay.topic,msg:meta+'|'+url}]}),18000,[0,4200]);
+ check();try{window.__rtPing?.(relay.topic)}catch(_){}
+}
 function mediaDurableUrl(url){
  if(/^sbc:fc_[a-z0-9]+:[1-9][0-9]{0,4}$/.test(url))return true;
  try{const u=new URL(url);return u.origin===SB_URL&&u.pathname.startsWith('/storage/v1/object/')}catch(e){return false}
@@ -2209,14 +2240,14 @@ function retryReceivedMedia(){
  }).catch(()=>{});
 }
 let mediaReadRetries=0;const mediaReceiving=new Set();
-async function recvMedia(o,url,evId,old,arrival,attempt=0){const owner=me,relay=fam,k=ckey(owner,o.from),ts=arevHistoryStamp(k,o.ts,arrival);if(!arevHistoryAfter(k,ts)){void guardForget(owner,o.from,o.id).catch(()=>{});return}
+async function recvMedia(o,url,evId,old,arrival,attempt=0,peerIdentity=users()[o.from]?.ek){const owner=me,relay=fam,k=ckey(owner,o.from),ts=arevHistoryStamp(k,o.ts,arrival);if(!arevHistoryAfter(k,ts)){void guardForget(owner,o.from,o.id).catch(()=>{});return}
 if(!users()[o.from]?.ek){if(!old&&Date.now()-(recvMedia.keyHello||0)>10000){recvMedia.keyHello=Date.now();pubHello()}return}
 const incomingKey=JSON.stringify([owner,relay?.topic,o.from,o.id,String(url).startsWith('rtc:')]);
 if(mediaReceiving.has(incomingKey))return;mediaReceiving.add(incomingKey);
 try{try{if(msgs(ckey(me,o.from)).some(x=>x.id===o.id&&x.mid)){void guardForget(owner,o.from,o.id).catch(()=>{});return}}catch(e){}const r=await sbFileFetch(url);if(!r.ok)throw 0;const buf=new Uint8Array(await r.arrayBuffer());
 if(owner!==me||relay!==fam)return;
 if(msgs(k).some(x=>x.id===o.id&&x.mid)){void guardForget(owner,o.from,o.id).catch(()=>{});return}
-let pt=await guardDecryptMedia(buf,o,o.from);
+let pt=await guardDecryptMedia(buf,o,o.from,peerIdentity);
 if(!pt||!pt.byteLength)throw 0;if(owner!==me||!arevHistoryAfter(k,ts))return;const mid='m'+o.id;await idbPut(mid,new Blob([pt],{type:o.mime||'application/octet-stream'}));
 const u=o.from,db=users();if(!db[u])db[u]={nick:o.nick||u,salt:'',hash:'peer:',peer:true,t:Date.now()};saveUsers(db);
 if(owner!==me||fam!==relay)return;
@@ -2224,7 +2255,7 @@ void guardForget(owner,o.from,o.id).catch(()=>{});
 if(addMsg(k,{id:o.id,from:u,text:'',kind:o.kind,mid,dur:o.dur||0,name:o.name,guardMedia:!!o.guardMedia,mime:o.mime,url,size:pt.byteLength,prev:o.prev||'',t:ts,rp:o.rp,fw:o.fw})){if(!old)pubX({t:'dlv',from:me,to:u,ids:[o.id]},u);
 if(view==='chat'&&chat===k&&!document.hidden){drawMsgs();markRead(k)}else{if(!old){banner(nickOf(u),preview({kind:o.kind,mid:1}),k);if(window.AndroidHost&&o.kind==='image'&&/^image\/(jpeg|png|webp|gif|avif)$/i.test(o.mime||'')&&pt.byteLength<=20*1024*1024){
   void notifyPrivatePhoto(nickOf(u),preview({kind:o.kind,mid:1}),msgNotificationTag(u,o.id),new Blob([pt],{type:o.mime}));
-}else notifyLocal(nickOf(u),preview({kind:o.kind,mid:1}),msgNotificationTag(u,o.id))}if(view==='chats')drawChatList();updateNavBadge()}}}catch(e){if(evId)delete seen[evId];if(!String(url).startsWith('rtc:')&&owner===me&&relay===fam&&attempt<3&&mediaReadRetries<12){mediaReadRetries++;setTimeout(()=>{mediaReadRetries--;if(owner===me&&relay===fam)void recvMedia(o,url,evId,old,arrival,attempt+1)},[900,2400,6000][attempt])}}finally{mediaReceiving.delete(incomingKey)}}
+}else notifyLocal(nickOf(u),preview({kind:o.kind,mid:1}),msgNotificationTag(u,o.id))}if(view==='chats')drawChatList();updateNavBadge()}}}catch(e){if(evId)delete seen[evId];if(!String(url).startsWith('rtc:')&&owner===me&&relay===fam&&attempt<3&&mediaReadRetries<12){mediaReadRetries++;setTimeout(()=>{mediaReadRetries--;if(owner===me&&relay===fam)void recvMedia(o,url,evId,old,arrival,attempt+1,peerIdentity)},[900,2400,6000][attempt])}}finally{mediaReceiving.delete(incomingKey)}}
 /* ---- voice messages & video circles ---- */
 let rec=null,recPending=null;
 function recCircleRequest(on){
@@ -4779,19 +4810,76 @@ function bdApply(d){const ix=id=>Math.round(d.querySelector(id).scrollTop/40);co
 const _sp=saveProfile;saveProfile=function(){let chB=false;try{const e=document.querySelector('#eBio');const db=users();if(db[me]&&me!==SYSU){if(e)db[me].bio=e.value.trim().slice(0,BIO_MAX);if(window.__pendBd!==undefined){const v=window.__pendBd;db[me].bd=(/^\d{4}-\d{2}-\d{2}$/.test(v)&&v>='1900-01-01'&&v<=todayS())?v:''}const lc=document.querySelector('#eLoc');if(lc)db[me].loc=lc.value.trim().slice(0,60);if(window.__pendBg!==undefined){db[me].pbg=window.__pendBg;chB=true;window.__pendBg=undefined}saveUsers(db)}}catch(x){}
 const r=_sp();try{const er=document.querySelector('#eErr');if(!er||!er.textContent){document.querySelectorAll('.gfL[data-edit]').forEach(x=>x.remove())}}catch(x){}
 setTimeout(()=>{try{pubHello();if(chB)pbgSend()}catch(x){}},700);return r};
-const FL={on:false};
-function flScreen(host,on){if(!host)return;if(host.id==='rec'){host.classList.toggle('gfFl',!!on);return}let d=host.querySelector('.gfFlO');if(on){if(!d){d=document.createElement('div');d.className='gfFlO';host.appendChild(d)}}else if(d)d.remove()}
-async function flSet(track,facing,host){window.__flOn=!!FL.on;try{const cp=track&&track.getCapabilities?track.getCapabilities():null;if(cp&&cp.exposureCompensation&&facing==='user'){await track.applyConstraints({advanced:[{exposureCompensation:FL.on?cp.exposureCompensation.max:0}]})}}catch(e){}let used=false;try{const caps=track&&track.getCapabilities?track.getCapabilities():null;if(facing!=='user'&&caps&&caps.torch){await track.applyConstraints({advanced:[{torch:!!FL.on}]});used=true}}catch(e){}flScreen(host,FL.on&&!used)}
-function flBtns(){document.querySelectorAll('[data-gf="flashCam"],[data-gf="flashRec"]').forEach(b=>b.classList.toggle('on',FL.on))}
-async function flCam(){const h=document.getElementById('camOv');if(!h)return;await flSet(camOvS&&camOvS.getVideoTracks()[0],camOvFacing,h)}
-async function flRec(){const h=document.getElementById('rec');if(!h||!rec||!rec.pipe)return;await flSet(rec.pipe.getTrack&&rec.pipe.getTrack(),rec.pipe.getFacing&&rec.pipe.getFacing(),h)}
-window.gfFlipHook=()=>{if(FL.on)setTimeout(flRec,300)};
-const _co=camOvOpen;camOvOpen=async function(...args){FL.on=false;await _co(...args);try{const bar=document.querySelector('#camOv .cbar');if(bar&&!bar.querySelector('[data-gf="flashCam"]'))bar.insertAdjacentHTML('afterbegin',`<button type="button" class="ibtn gfFb" data-gf="flashCam" aria-label="${arevDownloadWord('Вспышка','Flash')}" title="${L('Flash')}"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m13 2-8 12h6l-1 8 9-12h-6z"/></svg></button>`)}catch(e){}};
-const _cc=camOvClose;camOvClose=function(){try{FL.on=false;const t=camOvS&&camOvS.getVideoTracks()[0];if(t&&t.applyConstraints)t.applyConstraints({advanced:[{torch:false}]}).catch(()=>{})}catch(e){}return _cc()};
-const _cf=camOvFlip;camOvFlip=async function(){const r=await _cf.apply(this,arguments);if(FL.on)setTimeout(flCam,300);return r};
-const _ms=camOvStream;camOvStream=async function(){const r=await _ms.apply(this,arguments);if(FL.on)setTimeout(flCam,200);return r};
-const _rs2=recStart;recStart=async function(kind){FL.on=false;const r=await _rs2.apply(this,arguments);try{const f=document.getElementById('recF');if(f&&kind==='circle'&&rec){let b=document.getElementById('recFl');if(!b){f.insertAdjacentHTML('afterend',`<button class="ibtn gfFb" id="recFl" data-gf="flashRec" style="font-size:20px" title="${L('Flash')}">⚡</button>`);b=document.getElementById('recFl')}b.style.display='';b.classList.remove('on')}}catch(e){}return r};
-const _rst=recStop;recStop=function(send){try{FL.on=false;window.__flOn=false;const h=document.getElementById('rec');if(h)h.classList.remove('gfFl');const b=document.getElementById('recFl');if(b)b.style.display='none';const t=rec&&rec.pipe&&rec.pipe.getTrack&&rec.pipe.getTrack();if(t&&t.applyConstraints)t.applyConstraints({advanced:[{torch:false}]}).catch(()=>{})}catch(e){}return _rst(send)};
+const flashHosts=new WeakMap();
+function flState(host){
+ let state=flashHosts.get(host);
+ if(!state){state={on:false,revision:0};flashHosts.set(host,state)}
+ return state
+}
+function flScreen(host,on){if(!host)return;if(host.id==='rec'){host.classList.toggle('gfFl',!!on);return}let d=host.querySelector('.gfFlO');if(on){if(!d){d=document.createElement('div');d.className='gfFlO';d.setAttribute('aria-hidden','true');host.appendChild(d)}}else if(d)d.remove()}
+function flBtns(host){
+ const on=!!flashHosts.get(host)?.on;
+ host.querySelectorAll('[data-gf="flashCam"],[data-gf="flashRec"]').forEach(b=>{b.classList.toggle('on',on);b.setAttribute('aria-pressed',String(on))})
+}
+async function flSet(track,facing,host){
+ const state=flState(host),on=state.on,rev=++state.revision;
+ const current=()=>host.isConnected&&state.revision===rev&&state.on===on;
+ if(host.id==='rec')window.__flOn=on&&facing==='user';
+ if(facing==='user'){
+  // Light the screen first. Camera auto-exposure reacts to the actual light;
+  // this must not wait on a hardware-specific exposure promise.
+  flScreen(host,on);
+  return
+ }
+ flScreen(host,false);
+ let used=false;
+ try{
+  if(track?.getCapabilities?.()?.torch){
+   await track.applyConstraints({advanced:[{torch:on}]});
+   used=track.getSettings?.()?.torch!==false
+  }
+ }catch(e){}
+ if(current())flScreen(host,on&&!used)
+}
+async function flCam(){const h=document.getElementById('camOv');if(!h)return;await flSet(camOvS?.getVideoTracks()[0],camOvFacing,h)}
+async function flRec(){const h=document.getElementById('rec');if(!h||!rec?.pipe)return;await flSet(rec.pipe.getTrack?.(),rec.pipe.getFacing?.(),h)}
+function flReset(host){
+ if(!host)return;
+ const state=flState(host);state.on=false;state.revision++;
+ if(host.id==='rec')window.__flOn=false;
+ flScreen(host,false);flBtns(host)
+}
+function flTorchOff(track){
+ try{if(track?.getCapabilities?.()?.torch)track.applyConstraints({advanced:[{torch:false}]}).catch(()=>{})}catch(e){}
+}
+window.gfFlipHook=()=>{const h=document.getElementById('rec');if(h&&flashHosts.get(h)?.on)void flRec()};
+const _co=camOvOpen;camOvOpen=async function(...args){const p=_co(...args);const h=document.getElementById('camOv');await p;try{const bar=document.getElementById('camOv')===h&&h?.querySelector('.cbar');if(bar&&!bar.querySelector('[data-gf="flashCam"]'))bar.insertAdjacentHTML('afterbegin',`<button type="button" aria-pressed="false" class="ibtn gfFb" data-gf="flashCam" aria-label="${arevDownloadWord('Вспышка','Flash')}" title="${L('Flash')}"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m13 2-8 12h6l-1 8 9-12h-6z"/></svg></button>`)}catch(e){}};
+const _cc=camOvClose;camOvClose=function(){flReset(document.getElementById('camOv'));flTorchOff(camOvS?.getVideoTracks()[0]);return _cc()};
+const _ms=camOvStream;camOvStream=async function(){
+ const h=document.getElementById('camOv'),r=await _ms.apply(this,arguments);
+ if(h&&document.getElementById('camOv')===h&&flashHosts.get(h)?.on)void flCam();
+ return r
+};
+const _rs2=recStart;recStart=async function(kind){
+ const r=await _rs2.apply(this,arguments);
+ try{
+  const f=document.getElementById('recF');
+  if(f&&kind==='circle'&&rec?.kind==='circle'){
+   let b=document.getElementById('recFl');
+   if(!b){f.insertAdjacentHTML('afterend',`<button type="button" class="ibtn gfFb" id="recFl" data-gf="flashRec" style="font-size:20px" aria-label="${arevDownloadWord('Вспышка','Flash')}" aria-pressed="false" title="${L('Flash')}">⚡</button>`);b=document.getElementById('recFl')}
+   b.style.display='';flBtns(document.getElementById('rec'))
+  }
+ }catch(e){}
+ return r
+};
+const _rst=recStop;recStop=function(send){
+ try{flReset(document.getElementById('rec'));const b=document.getElementById('recFl');if(b)b.style.display='none';flTorchOff(rec?.pipe?.getTrack?.())}catch(e){}
+ return _rst(send)
+};
+function flToggle(button,host,apply){
+ if(!host||!host.contains(button))return;
+ const state=flState(host);state.on=!state.on;flBtns(host);void apply()
+}
 const FXK={wanim:'psWAnim',dust:'psDust',vid:'psAutoVid'};
 document.addEventListener('click',function(e){const tg=e.target;if(tg.closest?.('.arev-about-screen a[href]')){e.stopImmediatePropagation();return}const b=tg.closest&&tg.closest('[data-gf]');
 if(!b){if(tg.classList&&tg.classList.contains('sh')&&tg.classList.contains('gfL')){tg.remove();return}
@@ -4803,8 +4891,8 @@ if(a==='bdclr'){window.__pendBd='';const x=document.querySelector('#eBdTxt');if(
 if(a==='bdpick'){bdPicker();return}
 if(a==='bdok'){const d=b.closest('.gfL');if(d)bdApply(d);return}
 if(a==='editsave'){saveProfile();return}
-if(a==='flashCam'){FL.on=!FL.on;flBtns();flCam();return}
-if(a==='flashRec'){FL.on=!FL.on;flBtns();flRec();return}
+if(a==='flashCam'){flToggle(b,b.closest('#camOv'),flCam);return}
+if(a==='flashRec'){if(rec?.pipe)flToggle(b,b.closest('#rec'),flRec);return}
 if(a==='csfx'){const k=FXK[v];if(k){localStorage[k]=localStorage[k]==='0'?'1':'0';if(v==='wanim')applyCP();if(v==='vid')vidScan();csRe()}return}
 if(a==='close')closeTop();else if(a==='privnew')privSheetNew();else if(a==='write')writeTo(u);else if(a==='alias')aliasSheet(u);
 else if(a==='org')orgSheet(b.dataset.n,b.dataset.i);else if(a==='vbinfo')vbSheet(v);else if(a==='orgown')orgOwnSheet();else if(a==='verOpen')verOpen();
