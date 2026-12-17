@@ -238,5 +238,8 @@ function updateSourceMediaStatus(){
   phase?codeWord('Отправляем вложения…','Sending attachments…'):'';
 }
 document.addEventListener('arevSourceMedia',updateSourceMediaStatus);
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)void window.arevHistoryTransfer.resumePublishedMedia()});
-if(typeof addEventListener==='function')addEventListener('online',()=>void window.arevHistoryTransfer.resumePublishedMedia());
+const resumeCodeAttachments=()=>{if(!document.hidden){void resumeCodeMedia();void window.arevHistoryTransfer.resumePublishedMedia()}};
+document.addEventListener('visibilitychange',resumeCodeAttachments);
+if(typeof addEventListener==='function'){
+ addEventListener('online',resumeCodeAttachments);addEventListener('pageshow',resumeCodeAttachments);
+}

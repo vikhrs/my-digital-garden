@@ -137,5 +137,40 @@ function fixture(){
  await old.run('codeWrite(users()[me].lc,{u:me,r:users()[me].ruid,t:users()[me].lcT})');
  await next.run('login("AAAA-BBBB-CCCC")');
  assert.match(next.err.textContent,/not prepared with chat history/);assert.equal(next.trace.length,0);
+ // The original can be available remotely even if its local cache is absent.
+ for(const firstFailure of ['network','http','decrypt','missing']){
+  const q=fixture(),id='retry_media',oldUrl='sbc:fc_0123456789abcdef01234567:1';
+  const oldMessage={id:'retry_id',from:owner,kind:'circle',mid:id,mime:'video/webm',ok:true,url:oldUrl,t:5};
+  const source=q.device({alice:fresh()},{[room]:[oldMessage]}),target=q.device();
+  let reads=0,decrypts=0;
+  source.ctx.mediaDurableUrl=url=>url===oldUrl;
+  source.ctx.sbFileFetch=async url=>{
+   assert.equal(url,oldUrl);reads++;
+   if(firstFailure==='network'&&reads===1)throw Error('temporary relay timeout');
+   if(firstFailure==='http'&&reads===1)return {ok:false,status:503};
+   if(firstFailure==='missing')return {ok:false,status:404};
+   return {ok:true,arrayBuffer:async()=>new Uint8Array(32).buffer}
+  };
+  source.ctx.guardDecryptMedia=async()=>{
+   if(firstFailure==='decrypt'&&++decrypts===1)throw Error('temporarily unavailable key');
+   return new Uint8Array([19,4,91]).buffer
+  };
+  const transfer=source.ctx.window.arevHistoryTransfer;
+  const d=await transfer.pack(owner,c),history=await target.ctx.window.arevHistoryTransfer.fetch(owner,generation,d);
+  target.ctx.saveUsers({alice:fresh()});target.ctx.me=owner;
+  assert.equal(await target.ctx.window.arevHistoryTransfer.apply(owner,history),true);
+  await transfer.publishMedia(d);
+  const missing=firstFailure==='missing';
+  assert.equal(reads,missing?1:2,firstFailure);
+  assert.equal(transfer.sourceStatus(d.media.topic),missing?'partial':'ready',firstFailure);
+  const fetchTarget=target.ctx.sbFileFetch;
+  let downloads=0;
+  target.ctx.sbFileFetch=async url=>{
+   if(++downloads<4)throw Error('brief outage after the manifest arrived');
+   return fetchTarget(url)
+  };
+  assert.equal(await target.ctx.window.arevHistoryTransfer.receiveMedia(owner,generation,d,history,1,25),missing?0:1,firstFailure);
+  if(!missing)assert.deepEqual(new Uint8Array(await target.media.get(id).arrayBuffer()),new Uint8Array([19,4,91]));
+ }
  console.log('PASS one-code transfer, prior contact promotion, peer identity and generation isolation, write failure status, empty and legacy codes');
 })().catch(e=>{console.error(e);process.exitCode=1});

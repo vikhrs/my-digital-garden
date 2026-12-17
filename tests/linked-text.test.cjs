@@ -58,6 +58,19 @@ function device(id,me=null,g=ruid){
  for(let i=0;i<20&&!b.data[room].some(x=>x.id==='txt_resume');i++)await new Promise(r=>setTimeout(r,5));
  assert.equal(b.data[room].find(x=>x.id==='txt_resume')?.text,'while the browser was away');
 
+ // Confirmed text can be written while the sender is stuck in a read.
+ // The receiver wakes from the commit hint without waiting for its own poll.
+ let unblock,begin;
+ const held=new Promise(r=>unblock=r),begun=new Promise(r=>begin=r);
+ a.x.sbGet=async (...args)=>{a.x.sbGet=pull;begin();await held;return pull(...args)};
+ a.x.window.__arevLinkedCommit=()=>b.api.wakeCommit();
+ const outgoingPoll=a.api.tick();await begun;
+ try{
+  await a.api.record(room,msg('fast_commit','without waiting for a poll'),'out');
+  for(let i=0;i<60&&!b.data[room].some(x=>x.id==='fast_commit');i++)await new Promise(r=>setTimeout(r,5));
+  assert.equal(b.data[room].filter(x=>x.id==='fast_commit').length,1);
+ }finally{unblock();await outgoingPoll}
+
  await a.api.record(room,{...msg('in1','valid incoming'),from:contact},'in');await a.api.tick();await b.api.tick();
  assert.equal(b.data[room].find(x=>x.id==='in1').from,contact);
  relayDown=true;await b.api.record(room,msg('txt3','queued offline'),'out');await b.api.tick();

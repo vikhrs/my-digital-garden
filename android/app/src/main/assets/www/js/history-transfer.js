@@ -161,14 +161,15 @@
     seen.clear();
     for(const [k,x] of list){
      if(!active())return;
-     if(sent.has(x.mid)||seen.has(x.mid)||unavailable.has(x.mid)||!mediaMessage(k,x))continue;
+     if(!mediaMessage(k,x)){retry.delete(x.mid);continue}
+     if(sent.has(x.mid)||seen.has(x.mid)||unavailable.has(x.mid))continue;
      seen.add(x.mid);
      try{
       const cached=await idbGet(x.mid);
       const blob=cached||await recoverSourceFile(p.owner,k,x);
       if(!active())return;
       if(!mediaMessage(k,x))continue;
-      if(!blob?.size||blob.size>fileLimit||blob.size>p.left||sent.size>=150){unavailable.add(x.mid);continue}
+      if(!blob?.size||blob.size>fileLimit||blob.size>p.left||sent.size>=150){retry.delete(x.mid);unavailable.add(x.mid);continue}
       const mime=safeMime(blob.type||x.mime),label=[k,x.id,x.mid,x.from,mime,blob.size];
       const url=await publishMediaFile(blob,key,m.topic,label,()=>active()&&mediaMessage(k,x));
       if(!active())return;
@@ -190,12 +191,16 @@
  async function recoverSourceFile(owner,k,m){
   if(typeof mediaDurableUrl!=='function'||!mediaDurableUrl(m.url)||!mediaMessage(k,m))return null;
   const peer=k.split('::').find(u=>u!==owner)||owner;
-  try{
-   const r=await sbFileFetch(m.url);if(!r.ok||!mediaMessage(k,m))return null;
-   const bytes=new Uint8Array(await r.arrayBuffer());if(bytes.length>fileLimit+28)return null;
-   const raw=await guardDecryptMedia(bytes,m,peer);
-   return raw?.byteLength?new Blob([raw],{type:safeMime(m.mime)}):null;
-  }catch(_){return null}
+  const r=await sbFileFetch(m.url);
+  if(!mediaMessage(k,m))return null;
+  if(r.status===404||r.status===410)return null;
+  // A transient fetch, incomplete relay read, or temporarily unavailable key
+  // must not mark this file permanently missing. The caller retries failures.
+  if(!r.ok)throw Error('Source attachment could not be read');
+  const bytes=new Uint8Array(await r.arrayBuffer());if(bytes.length>fileLimit+28)return null;
+  if(!mediaMessage(k,m))return null;
+  const raw=await guardDecryptMedia(bytes,m,peer);
+  return raw?.byteLength?new Blob([raw],{type:safeMime(m.mime)}):null;
  }
  async function receiveStream(owner,uid,m,s,interval,attempts,onFile){
   const live=()=>me===owner&&String(users()[owner]?.ruid||'')===uid;
@@ -215,12 +220,13 @@
       const [k,id,mid,from,mime,size]=label;
       const parts=/^sbc:fc_[a-f0-9]{24}:([1-9][0-9]{0,3})$/.exec(url);
       if(!rooms.has(k)||!messageId.test(id)||!mediaId.test(mid)||safeMime(mime)!==mime||!Number.isSafeInteger(size)||size<1||size>fileLimit||!parts||Number(parts[1])!==Math.ceil((size+28)/fileChunk)||settled.has(mid)||pending.size+settled.size>=150)continue;
-      if(!pending.has(mid))pending.set(mid,{label,url,tries:0});
+      if(!pending.has(mid))pending.set(mid,{label,url,tries:0,retryAt:0});
      }catch(_){}
     }
    }catch(_){}
    for(const [mid,v] of pending){
     if(!live())return saved;
+    if(Date.now()<v.retryAt)continue;
     const [k,id,,from,mime,size]=v.label,original={id,mid,from};
     if(!mediaMessage(k,original)||total+size>transferLimit){pending.delete(mid);settled.add(mid);continue}
     try{
@@ -232,7 +238,7 @@
       if(mediaMessage(k,original)){await idbPut(mid,new Blob([clear],{type:mime}));total+=size;saved++;onFile?.(k,mid)}
      }
      pending.delete(mid);settled.add(mid)
-    }catch(_){if(++v.tries>=3){pending.delete(mid);settled.add(mid)}}
+    }catch(_){v.tries++;v.retryAt=Date.now()+Math.min(15000,interval*2**Math.min(v.tries-1,4))}
    }
    if(done&&!pending.size)return saved;
    if(i+1<attempts)await new Promise(r=>setTimeout(r,interval))

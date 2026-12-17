@@ -3,7 +3,7 @@
  const enc=new TextEncoder(),dec=new TextDecoder('utf-8',{fatal:true});
  const topicRx=/^hist_[a-f0-9]{40}$/,secretRx=/^[A-Za-z0-9+/]{43}=$/,didRx=/^d[a-z0-9]{8,40}$/;
  const nameRx=/^[a-z0-9_]{3,20}$/,idRx=/^[A-Za-z0-9_.:-]{1,150}$/;
- const day=86400000,states=new Map();
+ const day=86400000,states=new Map(),writers=new WeakMap();
  const scope=()=>me&&users()[me]?.ruid?[me,String(users()[me].ruid),devId()]:null;
  const slot=q=>'linked-text/v1/'+JSON.stringify(q);
  const active=q=>{const s=scope();return !!s&&s.every((x,i)=>x===q[i])};
@@ -60,6 +60,9 @@
   const ct=await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:aad(s.q,p)},key,enc.encode(JSON.stringify({...m,from:s.q[2],to:p.peer})));
   if(!active(s.q)||!s.v.pairs.includes(p)||!usable(s.q,p))return;
   await hedgedPost(JSON.stringify({action:'post',rows:[{topic:p.topic,msg:b64u(iv)+'.'+b64u(new Uint8Array(ct))}]}),9000,[0]);
+  if(m.kind==='text'&&active(s.q)&&s.v.pairs.includes(p)&&usable(s.q,p)){
+   try{window.__arevLinkedCommit?.()}catch(_){}
+  }
   return true
  }
  async function read(s,p){
@@ -116,9 +119,16 @@
   if(!s.v.out.some(a=>a.m.id===body.id&&a.m.contact===u&&a.m.direction===direction)){
    s.v.out.push({m:body,targets});s.v.out=s.v.out.filter(a=>Date.now()-a.m.t<7*day).slice(-300);await persist(s)
   }
+  for(const p of s.v.pairs)if(targets.includes(p.topic)&&p.peer&&!p.join)void flushPair(s,p).catch(()=>{});
   void tick(true).catch(()=>{})
  }
- async function flushPair(s,p){
+ function flushPair(s,p){
+  if(!p.peer||p.join)return Promise.resolve();
+  if(writers.has(p))return writers.get(p);
+  const task=writePair(s,p).finally(()=>writers.delete(p));
+  writers.set(p,task);return task
+ }
+ async function writePair(s,p){
   if(!p.peer||p.join)return;
   for(const a of s.v.out.filter(a=>a.targets.includes(p.topic)).slice(0,25)){
    if(!active(s.q))return;
@@ -162,6 +172,14 @@
   const pairs=s.v.pairs.filter(p=>usable(s.q,p));
   return {confirmed:pairs.some(p=>p.peer&&p.confirmed),waiting:pairs.some(p=>!p.confirmed)}
  }
+ let commitAt=0,commitTimer=null;
+ function wakeCommit(){
+  if(document.hidden)return;
+  const now=Date.now(),wait=250-(now-commitAt);
+  if(commitTimer!==null)return;
+  if(wait<=0){commitAt=now;void tick(true).catch(()=>{});return}
+  commitTimer=setTimeout(()=>{commitTimer=null;wakeCommit()},wait);
+ }
  const wakeSeen=new Map();let wakeAt=0,wakeTimer=null;
  function wake(id){
   if(typeof id!=='string'||!idRx.test(id)||document.hidden||wakeSeen.has(id))return;
@@ -175,7 +193,8 @@
    wakeTimer=null;if(me===owner&&!document.hidden)void tick(true).catch(()=>{})
   },500)
  }
- window.arevLinkedText=Object.freeze({issue,accept,discard,record,tick,revoke,status,wake});
+ window.arevLinkedText=Object.freeze({issue,accept,discard,record,tick,revoke,status,wake,wakeCommit});
+ window.__arevResumeSync=()=>{void tick(true).catch(()=>{});if(typeof pull==='function')void pull(true)};
  if(typeof setInterval==='function')setInterval(()=>{if(!document.hidden)void tick().catch(()=>{})},3500);
  const resume=()=>{if(!document.hidden)void tick(true).catch(()=>{})};
  document.addEventListener('visibilitychange',resume);
