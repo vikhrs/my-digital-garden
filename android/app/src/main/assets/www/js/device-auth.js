@@ -46,7 +46,7 @@ async function codePush(strict,prepareHistory){
    const still=()=>codeSheetCurrent(owner,codeSheetKey(owner,a));
    if(!still()||last?.rev)return false;
    if(last&&(last.u!==owner||last.t!==a.lcT||last.r!==a.ruid))return false;
-   if(last?.history||last?.historyReady===1)return {ready:true,rooms:last.history?last.history.rooms:0};
+   if(last?.history||last?.historyReady===1){void window.arevHistoryTransfer.publishMedia(last.history);return {ready:true}}
    const history=await prepareHistory();
    if(!still())return false;
    const current=users()[owner];
@@ -57,7 +57,8 @@ async function codePush(strict,prepareHistory){
    await codeWrite(c,rec,topic);
    const confirmed=await codeLast(c,topic);
    const ready=still()&&confirmed?.u===owner&&confirmed.r===a.ruid&&confirmed.t===a.lcT&&!confirmed.rev&&confirmed.historyReady===1&&confirmed.history?.topic===rec.history?.topic&&confirmed.history?.key===rec.history?.key;
-   return ready?{ready:true,rooms:history?.rooms??0}:false;
+   if(ready)void window.arevHistoryTransfer.publishMedia(history);
+   return ready?{ready:true}:false;
   })();
   codeFlights.set(c,run);void run.finally(()=>{if(codeFlights.get(c)===run)codeFlights.delete(c)}).catch(()=>{});
  }
@@ -187,5 +188,8 @@ async function login(cArg){
   const generationSince=Number.isSafeInteger(gen)&&gen>0&&gen<=Date.now()+120000&&claim.publicId?gen:(old.ruid===rec.r?old.generationSince||0:0);
   db[rec.u]=Object.assign(old.ruid===rec.r&&!old.peer&&!old.bot&&!old.sys?old:{},{publicId:claim.publicId,publicName:claim.publicName,nick:rec.n,salt:'',hash:'code:'+rec.u,fam:rec.f||'',bio:rec.b||'',ruid:rec.r,rt:claim.rt,generationSince,lc:'',lcT:0,t:Date.now()});
   saveUsers(db);E.textContent='';localStorage.gLoginPend='1';await start(rec.u,history);
+  if(history&&rec.history?.media)void window.arevHistoryTransfer.receiveMedia(rec.u,rec.r,rec.history,history).then(n=>{
+   if(n&&me===rec.u&&view==='chat'&&$('#ml')){$('#ml').__h=null;drawMsgs()}
+  }).catch(()=>{});
  }catch(e){E.textContent=e?.message||w('Не удалось войти.','Sign-in failed.')}finally{arevAuthBusy=false}
 }

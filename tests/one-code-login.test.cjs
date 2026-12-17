@@ -9,12 +9,12 @@ function fixture(){
  let unavailable=null;
  function device(account={},data={}){
   let accounts=account,mem=data,idx=Object.keys(mem);
-  let forcedStoreResult;
+  let forcedStoreResult,mediaGate,mediaTask;
   const err={textContent:''},trace=[],stored={},media=new Map();
   const globals={
-   crypto,TextEncoder,TextDecoder,Blob,CompressionStream,DecompressionStream,
+   crypto,TextEncoder,TextDecoder,Blob,CompressionStream,DecompressionStream,setTimeout,
    window:{arevAccount:{state:async()=> 'ok',word:x=>x}},document:{addEventListener(){}},SYSU:'system',
-   idbGet:async id=>media.get(id),idbPut:async(id,blob)=>media.set(id,blob),
+   idbGet:async id=>{if(mediaGate)await mediaGate;return media.get(id)},idbPut:async(id,blob)=>media.set(id,blob),
    me:account[owner]?owner:null,arevAuthBusy:false,ADS:{},localStorage:{},devKey:async()=>({}),
    arevCaptchaWord:(_a,b)=>b,X:x=>x,arevCaptchaSolve:async()=> 'fixture-proof',
    arevCaptchaPost:async(action,proof,{topic})=>{
@@ -42,7 +42,9 @@ function fixture(){
   };
   const ctx=vm.createContext(globals);
   vm.runInContext(transferSource+'\n'+codeSource,ctx);
-  return {ctx,err,trace,stored,media,accounts:()=>accounts,failStorage:()=>{forcedStoreResult=false},run:js=>vm.runInContext(js,ctx)};
+  const api=globals.window.arevHistoryTransfer;
+  globals.window.arevHistoryTransfer={...api,receiveMedia:(...args)=>(mediaTask=api.receiveMedia(...args,5,50))};
+  return {ctx,err,trace,stored,media,getMediaTask:()=>mediaTask,hangMedia:p=>{mediaGate=p},accounts:()=>accounts,failStorage:()=>{forcedStoreResult=false},run:js=>vm.runInContext(js,ctx)};
  }
  return {entries,device,failReads:f=>{unavailable=f}};
 }
@@ -52,6 +54,7 @@ function fixture(){
  const pub=async k=>Buffer.from(await crypto.subtle.exportKey('raw',k.publicKey)).toString('base64');
  const ek=await pub(peerEcdh)+'.'+await pub(peerSig);
  const f=fixture(),a=f.device({alice:fresh(),person:{nick:'Dima',ek,ruid:'active-peer',rt:now-86400000,publicId:'a2cdda37-524f-4a73-acdb-28af381ea46a'}},{[room]:[{id:'m1',from:other,text:'first',t:1},{id:'m2',from:owner,text:'second',ok:true,t:2},{id:'m3',from:other,mid:'m_media',kind:'voice',t:3}]});
+ let releaseMedia; a.hangMedia(new Promise(r=>{releaseMedia=r}));
  a.media.set('m_media',new Blob([new Uint8Array([5,12,95])],{type:'audio/ogg'}));
  const row=a.run('codeRow()');
  assert.deepEqual(Array.from(row.matchAll(/data-act="([^"]+)"/g),m=>m[1]),['codeSheet']);
@@ -71,6 +74,12 @@ function fixture(){
  assert.equal(JSON.stringify(b.stored[room].map(m=>m.text)),JSON.stringify(['first','second',null]));
  assert.equal(b.accounts().person.ruid,'active-peer');
  assert.equal(b.accounts().person.ek,ek);
+ assert.equal(b.media.has('m_media'),false,'sign-in must not wait on media storage/upload');
+ assert.ok(b.getMediaTask(),'media should be fetched asynchronously');
+ const published=await a.run('codeLast(users()[me].lc)');
+ assert.ok(published.rev,'code must be usable while media storage is blocked');
+ releaseMedia();
+ assert.equal(await b.getMediaTask(),1);
  assert.deepEqual(new Uint8Array(await b.media.get('m_media').arrayBuffer()),new Uint8Array([5,12,95]));
  assert.equal(b.media.get('m_media').type,'audio/ogg');
  const html=fs.readFileSync(path.join(__dirname,'../index.html'),'utf8');
