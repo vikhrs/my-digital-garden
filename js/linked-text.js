@@ -26,7 +26,7 @@
  function persist(s){
   const value=clone(s.v);
   const w=s.w.catch(()=>{}).then(()=>guardWrite(slot(s.q),value));
-  s.w=w;return w
+  s.w=w;return w.then(()=>{try{document.dispatchEvent(new Event('arevLinkedTextState'))}catch(_){}})
  }
  function shape(p){const {v,topic,key,issuer,t}=p;return {v,topic,key,issuer,t}}
  async function issue(owner,uid,issuedAt){
@@ -72,9 +72,11 @@
    if(x)try{m=JSON.parse(dec.decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:unb64u(x[1]),additionalData:aad(s.q,p)},key,unb64u(x[2]))))}catch(_){}
    if(m?.to===s.q[2]&&typeof m.from==='string'&&didRx.test(m.from)&&m.from!==s.q[2]){
     if(m.kind==='join'&&!p.peer&&p.issuer===s.q[2]&&m.t>=p.t&&m.t<=p.t+20*60000&&!revoked(s.q,{...p,peer:m.from})){
-     p.peer=m.from;s.v.pairs=s.v.pairs.filter(y=>y===p||y.peer!==m.from||y.t>p.t);
+     p.peer=m.from;p.confirmed=true;s.v.pairs=s.v.pairs.filter(y=>y===p||y.peer!==m.from||y.t>p.t);
      if(s.v.pairs.some(y=>y!==p&&y.peer===m.from&&y.t>p.t))s.v.pairs=s.v.pairs.filter(y=>y!==p)
+    }else if(p.peer===m.from&&m.kind==='link-ack'){p.confirmed=true
     }else if(p.peer===m.from&&m.kind==='text'){
+     p.confirmed=true
      // Don't advance the durable cursor if local history cannot be written.
      if(!await apply(s,p,m))return
     }else if(p.peer===m.from&&m.kind==='unlink'){s.v.pairs=s.v.pairs.filter(y=>y!==p);await persist(s);return}
@@ -127,6 +129,7 @@
      if(p.join&&await post(s,p,{kind:'join',t:p.joinedAt||p.t})){p.join=false;await persist(s)}
      await read(s,p);
      if(!p.peer||p.join)return;
+     if(p.issuer===s.q[2]&&!p.acked&&await post(s,p,{kind:'link-ack'})){p.acked=true;p.confirmed=true;await persist(s)}
      for(const a of s.v.out.filter(a=>a.targets.includes(p.topic)).slice(0,25)){
       if(!active(s.q))return;
       if(await ordinary(s.q,a.m.contact)&&await post(s,p,a.m)){
@@ -143,7 +146,12 @@
   const s=await state(scope());if(!s||!active(s.q)||!didRx.test(id))return;
   s.v.pairs=s.v.pairs.filter(p=>p.peer!==id);await persist(s)
  }
- window.arevLinkedText=Object.freeze({issue,accept,discard,record,tick,revoke});
+ async function status(){
+  const s=await state(scope());if(!s||!active(s.q))return {confirmed:false,waiting:false};
+  const pairs=s.v.pairs.filter(p=>usable(s.q,p));
+  return {confirmed:pairs.some(p=>p.peer&&p.confirmed),waiting:pairs.some(p=>!p.confirmed)}
+ }
+ window.arevLinkedText=Object.freeze({issue,accept,discard,record,tick,revoke,status});
  if(typeof setInterval==='function')setInterval(()=>{if(!document.hidden)void tick().catch(()=>{})},3500);
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)void tick().catch(()=>{})});
  if(typeof addEventListener==='function')addEventListener('online',()=>void tick().catch(()=>{}));

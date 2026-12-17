@@ -4,7 +4,11 @@ plugins {
     id 'com.google.gms.google-services'
 }
 // Keep versionCode incrementing by one. After 1.1.9, carry after nine.
-def arevReleaseSerial = 146
+def arevReleaseDescriptor = file('src/main/assets/www/js/app-release.js').getText('UTF-8')
+def arevReleaseMatch = arevReleaseDescriptor =~ /serial:(\d+),version:'(\d+\.\d+\.\d+)'/
+assert arevReleaseMatch.find(): 'Invalid ArevChat release metadata'
+def arevReleaseSerial = arevReleaseMatch.group(1).toInteger()
+def arevDeclaredVersion = arevReleaseMatch.group(2)
 def arevVersionName = { int release ->
     if (release < 100) return "1.0."+release
     int nextMinor = 1 + (release - 100).intdiv(10)
@@ -12,6 +16,7 @@ def arevVersionName = { int release ->
 }
 // The corrected 1.0.76 must install over the earlier APK with code 1076.
 def arevVersionCodeBase = 1001
+assert arevVersionName(arevReleaseSerial) == arevDeclaredVersion
 assert arevVersionName(76) == '1.0.76'
 assert arevVersionName(99) == '1.0.99'
 assert arevVersionName(100) == '1.1.0'

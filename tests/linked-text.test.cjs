@@ -37,7 +37,8 @@ function device(id,me=null,g=ruid){
  assert.ok(prepared.link);assert.equal(prepared.link.issuer,'dandroid12345');
  assert.ok(events.every(e=>!e.message.includes(prepared.link.key)));
  await b.run('login("AAAA-BBBB-CCCC")');assert.equal(b.stateErr.textContent,'');
- await b.api.tick();await a.api.tick();
+ await b.api.tick();await a.api.tick();await b.api.tick();
+ assert.equal((await a.api.status()).confirmed,true);assert.equal((await b.api.status()).confirmed,true);
  const msg=(id,text)=>({id,text,t:Date.now(),from:owner,to:contact,ok:true});
  await b.api.record(room,msg('txt1','from website'),'out');await b.api.tick();await a.api.tick();
  assert.ok(a.data[room].some(x=>x.text==='from website'&&x.from===owner));

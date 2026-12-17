@@ -679,7 +679,9 @@ html.arev-pip #call.arev-camera-off video#lv{visibility:hidden!important}
 <script src="js/history-transfer.js?v=156-linked-text"></script>
 <script src="js/account-status.js?v=144-web1"></script>
 <script src="js/account-reuse.js?v=144-web1"></script>
-<script src="js/linked-text.js?v=156-linked-text"></script>
+<script src="js/app-release.js?build=146"></script>
+<script src="js/sent-sound.js?v=146-send"></script>
+<script src="js/linked-text.js?v=146-status"></script>
 <script src="js/device-auth.js?v=156-linked-text"></script>
 <script src="js/directory.js?v=144-web1"></script>
 <script>
@@ -1204,7 +1206,7 @@ async function fastSend(k,id){
  finally{delete window.__fast[id];if(current())try{flushRelay()}catch(e){}}
 }
 function sendMsg(){window.__txHold=Date.now();const v=$('#cIn').value.trim().slice(0,1500);if(!hasContent(v)||!chat)return;if(!canMessage(peerOf(chat))){toast(t('restricted'));return}
-const nid=uid();addMsg(chat,{id:nid,from:me,to:peerOf(chat),text:v,t:Date.now(),ok:false});$('#cIn').value='';try{const d0=drfAll();delete d0[chat];wr('gDraft_'+me,d0);localStorage.removeItem(drfPrefix()+chat)}catch(e){}drawMsgs();try{const ci=$('#cIn');if(ci){ci.focus({preventScroll:true});try{ci.setSelectionRange(0,0)}catch(e){}}}catch(e){}let useFast=true;try{const pv=privOf();if(pv.msg==='contacts'||pv.seen==='contacts')useFast=false}catch(e){}if(useFast){window.__fast[nid]=1;fastSend(chat,nid)}else flushRelay()}
+const nid=uid(),to=peerOf(chat);window.arevSentSound?.arm(me,to,nid);if(!addMsg(chat,{id:nid,from:me,to,text:v,t:Date.now(),ok:false}))return;if(to===me)window.arevSentSound?.confirmed(me,to,nid);$('#cIn').value='';try{const d0=drfAll();delete d0[chat];wr('gDraft_'+me,d0);localStorage.removeItem(drfPrefix()+chat)}catch(e){}drawMsgs();try{const ci=$('#cIn');if(ci){ci.focus({preventScroll:true});try{ci.setSelectionRange(0,0)}catch(e){}}}catch(e){}let useFast=true;try{const pv=privOf();if(pv.msg==='contacts'||pv.seen==='contacts')useFast=false}catch(e){}if(useFast){window.__fast[nid]=1;fastSend(chat,nid)}else flushRelay()}
 async function shrinkVid(file){try{if(!window.MediaRecorder||!HTMLVideoElement.prototype.captureStream)return file;const v=document.createElement('video');v.src=URL.createObjectURL(file);v.muted=false;v.playsInline=true;await new Promise((res,rej)=>{v.onloadedmetadata=res;v.onerror=rej});const st=v.captureStream(30);const mr=MediaRecorder.isTypeSupported('video/webm;codecs=vp8,opus')?new MediaRecorder(st,{mimeType:'video/webm;codecs=vp8,opus',videoBitsPerSecond:5000000,audioBitsPerSecond:96000}):new MediaRecorder(st);const chunks=[];mr.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data)};const done=new Promise(res=>{mr.onstop=res});v.play().catch(()=>{});mr.start(500);await new Promise(res=>{const tick=()=>{if(v.ended)res();else requestAnimationFrame(tick)};tick()});try{mr.stop()}catch(e){}await done;v.pause();URL.revokeObjectURL(v.src);const out=new Blob(chunks,{type:mr.mimeType||'video/webm'});return out.size&&out.size<file.size?out:file}catch(e){return file}}
 function arevVideoStill(v){
  if(v.readyState<2||!v.videoWidth||!v.videoHeight)return '';
@@ -1852,7 +1854,7 @@ async function pub(o){
   try{window.__rtMsg?.(relay.topic,announcement)}catch(_){}
   retryLiveTextAfterCommit(owner,relay,o,s);
   const k=ckey(owner,o.to),m=msgs(k).find(m=>m.id===o.id&&m.from===owner&&!m.err&&!m.del);
-  if(m)void window.arevLinkedText?.record(k,m,'out').catch(()=>{});
+  if(m){window.arevSentSound?.confirmed(owner,o.to,o.id);void window.arevLinkedText?.record(k,m,'out').catch(()=>{})}
   return
  }
  if(ty==='dlv'||ty==='read'||ty==='ls'||ty==='csig'){try{window.__rtMsg?.(relay.topic,s)}catch(_){}}
@@ -3737,8 +3739,17 @@ function fixSysLang(){try{chatIdx().forEach(k=>{let ch=false;const a=msgs(k);a.f
 function sysNotify(o){try{sysEnsure();const k=ckey(me,SYSU),w=+o.since||Date.now(),when=(()=>{const o={day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'};try{return new Date(w).toLocaleString(lang,o)}catch(e){return new Date(w).toLocaleString('en-GB',o)}})();const ok=addMsg(k,{id:'sys_'+o.did+'_'+w,from:SYSU,text:X('New sign-in:')+' '+(devClean(o.name)||t('devUnknown')),t:Date.now(),s:(Date.now()-w>600000)||undefined,sys:{title:X('New sign-in to your account'),dev:devClean(o.name)||X('Unknown device'),cur:o.cur?1:0,place:o.geo||X('Could not determine'),when}});if(ok){if(view==='chats')drawChatList();else if(view==='chat'&&chat===k)drawMsgs();try{updateNavBadge()}catch(e){}}}catch(e){}}
 function devMainId(){const d=devList(),lim=Date.now()-30*864e5;let best=null;Object.keys(d).forEach(k=>{if(d[k].main){best=k}});if(!best)Object.keys(d).forEach(k=>{if(d[k].ts<lim&&k!==devId())return;if(!best||d[k].since<d[best].since)best=k});return best}
 async function devSetMain(id){if(devMainId()!==devId())return toast('Only the current main device can change the main device');if(!await uiAsk('Make this device the main one?'))return;try{await pub({t:'devMain',user:me,did:id,by:devId(),ts:Date.now()});const d=devList();Object.keys(d).forEach(k=>{d[k].main=k===id});devSave(d);devicesSheet();toast('Main device changed')}catch(e){console.error('set main failed',e);toast('Could not change the main device. Check your internet and try again')}}
+async function paintLinkedTextStatus(){
+ const line=$('#linkedTextStatus'),owner=me;if(!line)return;
+ const state=await window.arevLinkedText?.status().catch(()=>null);
+ if(!line.isConnected||me!==owner)return;
+ line.textContent=state?.confirmed?arevCaptchaWord('Синхронизация текста: устройства связаны.','Text sync: devices are linked.'):
+  state?.waiting?arevCaptchaWord('Синхронизация текста: ждём другое устройство.','Text sync: waiting for the other device.'):
+  arevCaptchaWord('Синхронизация текста: нет связанных устройств. Войди свежим кодом с обновлённого телефона.','Text sync: no linked devices. Sign in with a fresh code from the updated phone.');
+}
+document.addEventListener('arevLinkedTextState',()=>{void paintLinkedTextStatus()});
 function devicesSheet(){devAnnounce();const d=devList(),my=devId(),main=devMainId(),isMain=main===my;const ids=Object.keys(d).sort((a,b)=>(a===my?-1:b===my?1:0)||d[a].since-d[b].since);
-openSheet(`<div class="bar" style="justify-content:space-between"><b>${t('devT')}</b><button class="ibtn" data-act="close">${ic('close')}</button></div><div class="sub">${t('devNote')}</div><div class="grp">${ids.map(id=>`<div class="r2"><div class="ico" style="background:#2f9bff">${ic('phone')}</div><div class="grow"><b>${esc(devClean(d[id].name))}${id===my?t('devThis'):''}</b><small>${id===my?t('devOnline'):t('devSeen')+new Date(d[id].ts).toLocaleString()}${t('devConn')}${new Date(d[id].since).toLocaleDateString()}</small></div>${id!==my?`<button class="ibtn" data-act="devKick" data-id="${id}">${ic('trash')}</button>`:''}</div>`).join('')}</div>`)}
+openSheet(`<div class="bar" style="justify-content:space-between"><b>${t('devT')}</b><button class="ibtn" data-act="close">${ic('close')}</button></div><div class="sub">${t('devNote')}</div><div id="linkedTextStatus" class="sub" role="status"></div><div class="grp">${ids.map(id=>`<div class="r2"><div class="ico" style="background:#2f9bff">${ic('phone')}</div><div class="grow"><b>${esc(devClean(d[id].name))}${id===my?t('devThis'):''}</b><small>${id===my?t('devOnline'):t('devSeen')+new Date(d[id].ts).toLocaleString()}${t('devConn')}${new Date(d[id].since).toLocaleDateString()}</small></div>${id!==my?`<button class="ibtn" data-act="devKick" data-id="${id}">${ic('trash')}</button>`:''}</div>`).join('')}</div>`);void paintLinkedTextStatus()}
 function kickQ(){try{return JSON.parse(localStorage.gKickQ||'[]')}catch(e){return[]}}
 async function kickSend(did){const ts=Date.now(),o={t:'kick',user:me,did,by:devId(),ts};let ok=false,err='';try{await sbPost('kick_'+did,String(ts));ok=true}catch(e){err=String(e&&e.message||e)}try{await pub(o)}catch(e){}try{await pubP(o)}catch(e){}return ok?'':(err||'error')}
 async function kickCheck(){try{if(!me)return;const r=await sbGet('kick_'+devId(),0,true),e=r[0];if(e&&(+e.message||0)>(+localStorage.gKickSeen||0)){localStorage.gKickSeen=e.message;logout()}}catch(x){}}
@@ -4512,7 +4523,7 @@ html body .bubble.me:not(.sysm){background:linear-gradient(135deg,rgba(0,229,255
 <script>
 
 (function(){
-const APP_VER=(()=>{try{const v=window.AndroidHost?.appVersion?.();if(typeof v==='string'&&/^\d+\.\d+\.\d+$/.test(v))return v}catch(e){}return '1.4.7'})();
+const APP_VER=(()=>{try{const v=window.AndroidHost?.appVersion?.();if(typeof v==='string'&&/^\d+\.\d+\.\d+$/.test(v))return v}catch(e){}return window.arevBuild?.version||''})();
 const BIO_MAX=50;
 const VERIF_API='';/* адрес сервера приёма заявок на верификацию */
 const ORG_REG={};/* username:{n:'Название организации',i:'эмодзи или https/data:image'} */
@@ -4732,7 +4743,7 @@ const last=sc.querySelectorAll('.grp');const lastG=last[last.length-1];
 const frag=document.createElement('div');frag.innerHTML=`<div class="sub" style="margin:14px 6px 6px">${esc(t('orgT'))}</div><div class="grp" id="arevFeatures">${rwS('linear-gradient(135deg,#2f9bff,#00e5ff)',VER_SVG,esc(t('verT')),'','verOpen')}${rwS('linear-gradient(135deg,#8b5cf6,#00b8d4)',ORG_SVG,esc(t('orgOwn')),'','orgown')}</div>`;
 if(lastG)lastG.before(...frag.childNodes);else sc.append(...frag.childNodes);
 sc.querySelectorAll('.r2').forEach(r=>{if(r.dataset.act==='langOpen'||r.style.cursor==='default')return;r.querySelectorAll('small').forEach(x=>x.remove())});
-const f=document.createElement('div');f.className='appVer';f.textContent='ArevChat v'+APP_VER;sc.appendChild(f)}catch(e){}};
+const f=document.createElement('div');f.className='appVer';f.textContent=APP_VER?'ArevChat v'+APP_VER:'ArevChat';sc.appendChild(f)}catch(e){}};
 function privSheetNew(){openSheet(`<div class="bar" style="justify-content:space-between"><b>${t('privT')}</b><button class="ibtn" data-act="close">${ic('close')}</button></div><div class="grp">${row('chat','#34c759',t('privMsg'),PLN(privOf().msg),'privMsg')}${row('radar','#2f9bff',t('privSeen'),PLN(privOf().seen),'privSeen')}</div>`)}
 privSet=function(kind,v){const pv=privOf();pv[kind]=v;localStorage['psPriv_'+me]=JSON.stringify(pv);privSheetNew();if(view==='profile')renderProfile();if(fam){const go=()=>{try{pubHello();pingSeen.h=0;pingSeen(true)}catch(e){}};go();setTimeout(go,4000);setTimeout(go,15000)}};
 const _ps=privacySheet;privacySheet=function(){_ps();try{const b=document.querySelector('#sheetBox .bar b');if(b)b.textContent=L('Security');const gs=document.querySelectorAll('#sheetBox .grp');if(gs.length)gs[0].insertAdjacentHTML('beforeend',row('phone','#00b8d4',t('turnT'),localStorage['psTurn_'+me]?t('on'):t('turnSub'),'turnSet'))}catch(e){}};
