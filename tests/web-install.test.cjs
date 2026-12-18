@@ -3,7 +3,7 @@ const fs=require('node:fs'),assert=require('node:assert/strict'),vm=require('nod
 const html=fs.readFileSync('index.html','utf8'),manifest=JSON.parse(fs.readFileSync('manifest.webmanifest','utf8'));
 const workflow=fs.readFileSync('.github/workflows/arevchat-pages.yml','utf8');
 assert.equal(manifest.display,'standalone');assert.equal(manifest.id,'./');
-assert.match(html,/<link rel="manifest" href="manifest\.webmanifest\?/);
+assert.ok(html.includes('<link rel="manifest" href="manifest.webmanifest?v=2">'), "preserve installed Chrome manifest URL");
 for(const host of ['https://web.arevchat.com/','https://vikhrs.github.io/my-digital-garden/']){
  const root=new URL('manifest.webmanifest',host);
  assert.equal(new URL(manifest.start_url,root).href,host);

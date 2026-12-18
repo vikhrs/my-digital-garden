@@ -72,7 +72,7 @@ return of(b+path,o2).then(function(r){clearTimeout(tm);if(r.status>=502&&i<bases
 </script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
 <title>ArevChat</title>
-<link rel="manifest" href="manifest.webmanifest?v=3">
+<link rel="manifest" href="manifest.webmanifest?v=2">
 <link rel="icon" type="image/png" href="assets/icons/arevchat-launch-round.png">
 <link rel="apple-touch-icon" href="assets/icons/arevchat-launch-round.png">
 <meta name="theme-color" content="#05030f">
@@ -681,11 +681,11 @@ html.arev-pip #call.arev-camera-off video#lv{visibility:hidden!important}
 <script src="js/supabase.js?v=144-web1"></script>
 <script src="js/peerjs.js?v=144-web1"></script>
 <script src="js/chat-history.js?v=146-sync-wake"></script>
-<script src="js/media-target.js?v=153"></script>
+<script src="js/media-target.js?v=155"></script>
 <script src="js/history-transfer.js?v=148-sync-media"></script>
 <script src="js/account-status.js?v=144-web1"></script>
 <script src="js/account-reuse.js?v=144-web1"></script>
-<script src="js/app-release.js?build=154"></script>
+<script src="js/app-release.js?build=155"></script>
 <script src="js/sent-sound.js?v=153"></script>
 <script src="js/linked-text.js?v=148-sync-media"></script>
 <script src="js/device-auth.js?v=148-sync-media"></script>
@@ -2860,8 +2860,8 @@ const schedList=()=>J(schedKey(),[]);
 const saveSchedList=a=>localStorage[schedKey()]=JSON.stringify(a);
 const pad2=n=>String(n).padStart(2,'0');
 const voiceAC=()=>({echoCancellation:false,noiseSuppression:false,autoGainControl:false,channelCount:1,sampleRate:48000});
-async function camGet(facing,sq,audio){return navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:facing},width:{ideal:sq?960:1920},height:{ideal:sq?720:1080},...(sq?{aspectRatio:{ideal:4/3},resizeMode:{ideal:'none'}}:{}),frameRate:(sq||audio)?{ideal:30,max:30}:{ideal:30}},audio:audio||false})}
-async function camGetExact(facing,sq,audio){return navigator.mediaDevices.getUserMedia({video:{facingMode:{exact:facing},width:{ideal:sq?960:1920},height:{ideal:sq?720:1080},...(sq?{aspectRatio:{ideal:4/3},resizeMode:{ideal:'none'}}:{}),frameRate:(sq||audio)?{ideal:30,max:30}:{ideal:30}},audio:audio||false})}
+async function camGet(facing,sq,audio){return navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:facing},width:{ideal:sq?640:1920},height:{ideal:sq?480:1080},...(sq?{aspectRatio:{ideal:4/3},resizeMode:{ideal:'none'}}:{}),frameRate:(sq||audio)?{ideal:30,max:30}:{ideal:30}},audio:audio||false})}
+async function camGetExact(facing,sq,audio){return navigator.mediaDevices.getUserMedia({video:{facingMode:{exact:facing},width:{ideal:sq?640:1920},height:{ideal:sq?480:1080},...(sq?{aspectRatio:{ideal:4/3},resizeMode:{ideal:'none'}}:{}),frameRate:(sq||audio)?{ideal:30,max:30}:{ideal:30}},audio:audio||false})}
 window.zoomBarRm=function(){const d=document.getElementById('zoomBar');if(d)d.remove()};
 window.zoomBar=function(min,max,step,val,cb){window.zoomBarRm();const d=document.createElement('div');d.id='zoomBar';d.style.cssText='position:fixed;left:50%;transform:translateX(-50%);bottom:calc(150px + env(safe-area-inset-bottom));width:min(78vw,320px);z-index:2147483000;display:flex;align-items:center;gap:10px;padding:8px 14px;border-radius:22px;background:rgba(0,0,0,.45);color:#fff;font:700 12px system-ui,sans-serif;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)';d.innerHTML='<span>−</span><input type="range" style="flex:1;min-width:0;accent-color:#fff"><span>+</span><b id="zbv" style="min-width:34px;text-align:right"></b>';const r=d.querySelector('input'),l=d.querySelector('#zbv');r.min=min;r.max=max;r.step=step||0.05;r.value=val;l.textContent=(+val).toFixed(1)+'×';r.addEventListener('input',()=>{const v=parseFloat(r.value);l.textContent=v.toFixed(1)+'×';try{cb(v)}catch(e){}});document.body.appendChild(d)};
 async function circleStart(prevEl,valid=()=>true,opt){const p=await circleStart0(prevEl,valid,opt);if(!valid()){p.stop();throw Error('capture closed')}window.__cz=1;try{window.zoomBar(1,4,0.05,1,v=>{window.__cz=v})}catch(e){p.stop();throw e}const st=p.stop,zoom=$('#zoomBar');p.stop=function(){if(zoom&&$('#zoomBar')===zoom){window.zoomBarRm();window.__cz=1}return st&&st.apply(this,arguments)};return p}
@@ -2929,7 +2929,19 @@ async function circleStart0(prevEl,valid,opt){
  }catch(e){release();vid.remove();throw e}
 let out;try{
 const S=Math.min(CIRCLE_PROFILE.side,vid.videoWidth,vid.videoHeight),cv=document.createElement('canvas');cv.width=cv.height=S;const cx=cv.getContext('2d');if(!S||!cx)throw Error('camera canvas unavailable');cx.imageSmoothingEnabled=true;cx.imageSmoothingQuality='medium';
-const draw=()=>{if(!alive)return;if(vid.readyState>=2&&vid.videoWidth&&vid.videoHeight)drawCircleFrame(cx,vid,S,window.__cz,facing==='user')};
+// When supported, capture exactly the canvas updates selected from real camera frames.
+let videoTrack=null,manualFrame=false;
+try{
+ videoTrack=cv.captureStream(0).getVideoTracks()[0];
+ manualFrame=typeof videoTrack?.requestFrame==='function'
+}catch(e){}
+if(!manualFrame){videoTrack?.stop();videoTrack=cv.captureStream(CIRCLE_PROFILE.fps).getVideoTracks()[0]}
+if(!videoTrack)throw Error('camera canvas track unavailable');
+const draw=()=>{
+ if(!alive||vid.readyState<2||!vid.videoWidth||!vid.videoHeight)return;
+ drawCircleFrame(cx,vid,S,window.__cz,facing==='user');
+ if(manualFrame)videoTrack.requestFrame()
+};
 let frame=0,last=NaN,lastDraw=-Infinity;
 const cadence=1000/CIRCLE_PROFILE.fps;
 const nativeFrame=typeof vid.requestVideoFrameCallback==='function'&&typeof vid.cancelVideoFrameCallback==='function';
@@ -2937,14 +2949,15 @@ const next=()=>{frame=nativeFrame?vid.requestVideoFrameCallback(onFrame):request
 function onFrame(now,detail){
  if(!alive)return;
  const time=detail?.mediaTime??vid.currentTime;
- if(vid.readyState>=2&&time!==last&&now-lastDraw+1>=cadence){
-  const elapsed=now-lastDraw;
-  last=time;lastDraw=Number.isFinite(elapsed)&&elapsed<cadence*3?lastDraw+cadence:now;draw()
+ // The camera is already constrained to at most 30 fps. Avoid thinning those
+ // frame callbacks a second time; only cap draws on the display-timed fallback.
+ if(vid.readyState>=2&&time!==last&&(nativeFrame||now-lastDraw+1>=cadence)){
+  last=time;lastDraw=now;draw()
  }
  next();
 }
 const cancelFrame=()=>{if(nativeFrame)vid.cancelVideoFrameCallback(frame);else cancelAnimationFrame(frame)};
-out=new MediaStream([...cv.captureStream(CIRCLE_PROFILE.fps).getVideoTracks(),...mic.getAudioTracks()]);draw();next();
+out=new MediaStream([videoTrack,...mic.getAudioTracks()]);draw();next();
 const show=()=>{if(prevEl){prevEl.srcObject=new MediaStream(out.getVideoTracks());prevEl.classList.remove('mir');try{const p=prevEl.play();if(p&&p.catch)p.catch(()=>{})}catch(e){}}};show();
 return {out,getTrack(){return cam&&cam.getVideoTracks()[0]},getFacing(){return facing},attach(el){prevEl=el;show()},async flip(){
  if(!alive||flipping)return;flipping=true;const nf=facing==='user'?'environment':'user';

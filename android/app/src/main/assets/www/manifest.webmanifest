@@ -5,14 +5,14 @@
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#0b0705",
-  "theme_color": "#0b0705",
+  "background_color": "#0b0c0f",
+  "theme_color": "#0b0c0f",
   "icons": [
     {
-      "src": "assets/icons/arevchat-icon.jpg?v=e9667017",
-      "sizes": "1254x1254",
-      "type": "image/jpeg",
-      "purpose": "any maskable"
+      "src": "assets/icons/arevchat-launch-round.png",
+      "sizes": "288x288",
+      "type": "image/png",
+      "purpose": "any"
     }
   ]
 }

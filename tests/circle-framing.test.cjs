@@ -6,7 +6,7 @@ const frag=h.match(/^async function camGet.*$/gm).join('\n')+'\n'+h.slice(h.inde
 vm.runInContext(frag,ctx);
 (async()=>{
  await vm.runInContext("camGet('user',true,true)",ctx);await vm.runInContext("camGetExact('environment',true)",ctx);await vm.runInContext("camGet('user',false,true)",ctx);
- a.equal(cfg[0].video.aspectRatio.ideal,4/3);a.equal(cfg[0].video.resizeMode.ideal,'none');a.equal(cfg[0].video.width.ideal,960);a.equal(cfg[0].audio,true);
+ a.equal(cfg[0].video.aspectRatio.ideal,4/3);a.equal(cfg[0].video.resizeMode.ideal,'none');a.equal(cfg[0].video.width.ideal,640);a.equal(cfg[0].video.height.ideal,480);a.equal(cfg[0].audio,true);
  a.equal(cfg[1].video.facingMode.exact,'environment');a.equal(cfg[2].video.width.ideal,1920);a.equal(cfg[2].video.aspectRatio,undefined);
  const f=vm.runInContext('drawCircleFrame',ctx);
  for(const [w,h,z,m,expect] of [[720,960,1,true,[0,-80,480,640]],[960,720,1,false,[-80,0,640,480]],[720,1280,1,false,[0,-186.66666666666663,480,853.3333333333333]],[720,720,1,true,[0,0,480,480]],[960,720,2,false,[-400,-240,1280,960]]]){
