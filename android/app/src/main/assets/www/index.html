@@ -136,6 +136,11 @@ nav{display:flex;justify-content:space-around;background:var(--card);border-top:
 #call .ctl button{width:62px;height:62px;border-radius:50%;border:0;background:#333;color:#fff;display:grid;place-items:center}
 #call .ctl .end{background:#e5384f}
 #webSpkB[hidden]{display:none}
+#callOutputSheet{width:min(380px,calc(100vw - 32px));box-sizing:border-box;margin:auto auto max(18px,env(safe-area-inset-bottom));padding:20px;border:1px solid #ffffff20;border-radius:22px;background:#171926;color:#f5f4ff}
+#callOutputSheet::backdrop{background:#0008}
+#callOutputSheet h2{margin:0 0 10px;font-size:19px}
+#callOutputSheet p{margin:0 0 16px;color:#c7c8db;line-height:1.45}
+#callOutputSheet select,#callOutputClose{width:100%;margin-top:8px;padding:12px;border-radius:11px;border:1px solid #ffffff25;background:#272a3b;color:#f5f4ff;font:inherit}
 #webSpkB{align-self:center;max-width:min(100px,calc(100vw - 266px));height:44px;padding:0 6px;border:0;border-radius:12px;background:#333;color:#fff;text-overflow:ellipsis}
 #toast{position:fixed;left:50%;top:70px;transform:translateX(-50%);background:var(--card);color:var(--text);border:1px solid var(--line);padding:10px 16px;border-radius:14px;z-index:90;display:none;max-width:86vw}
 textarea.code{min-height:90px;font-size:11px;font-family:monospace}
@@ -680,7 +685,7 @@ html.arev-pip #call video#lv{top:auto!important;bottom:5%!important;right:4%!imp
  width:27%!important;height:53%!important;border-radius:6px!important;border:1px solid #ffffff65!important;object-fit:cover!important}
 html.arev-pip #call:not(.arev-remote-frame) video#lv{inset:0!important;width:100%!important;height:100%!important;object-fit:contain!important;border:0!important;border-radius:0!important;background:#000!important}
 html.arev-pip #call.arev-camera-off video#lv{visibility:hidden!important}
-</style><div id="call"><button type="button" id="arevCallGrip" hidden></button><video id="rv" autoplay playsinline style="display:none"></video><div id="callAv"></div><video id="lv" autoplay playsinline muted style="display:none;visibility:hidden"></video><div class="ctl"><button id="spkB" data-act="spk" hidden style="display:none;font-size:26px"></button><select id="webSpkB" hidden></select><button id="muteB" data-act="mute"></button><button id="camB" data-act="camOff"></button><button class="end" data-act="hang" id="hangB"></button></div></div>
+</style><dialog id="callOutputSheet" aria-labelledby="callOutputTitle"><h2 id="callOutputTitle"></h2><p id="callOutputHint" hidden></p><select id="callOutputSelect" hidden></select><form method="dialog"><button id="callOutputClose" autofocus></button></form></dialog><div id="call"><button type="button" id="arevCallGrip" hidden></button><video id="rv" autoplay playsinline style="display:none"></video><div id="callAv"></div><video id="lv" autoplay playsinline muted style="display:none;visibility:hidden"></video><div class="ctl"><button id="spkB" data-act="spk" hidden style="display:none;font-size:26px"></button><select id="webSpkB" hidden></select><button id="muteB" data-act="mute"></button><button id="camB" data-act="camOff"></button><button class="end" data-act="hang" id="hangB"></button></div></div>
 <div id="rec"><div id="recCircleHead"><b id="recCircleTitle"></b></div><canvas id="recPrev" aria-hidden="true"></canvas><div class="rrow"><span class="dot"></span><b id="recT">0:00</b><button class="ibtn" id="recF" data-act="recFlip" style="display:none;font-size:20px">🔄</button><button class="ibtn" id="recX" data-act="recCancel"></button><button class="ibtn accent" id="recS" data-act="recSend"></button></div></div><div id="nbn"></div><div id="toast"></div>
 <div id="stv"><div id="stBars"></div><div id="stHead"></div><div id="stBody"></div></div>
 <div id="viewer"><button class="ibtn vx" data-act="vClose">✕</button><img id="vImg" alt=""></div>
@@ -692,7 +697,7 @@ html.arev-pip #call.arev-camera-off video#lv{visibility:hidden!important}
 <script src="js/history-transfer.js?v=148-sync-media"></script>
 <script src="js/account-status.js"></script>
 <script src="js/account-reuse.js"></script>
-<script src="js/app-release.js?build=163"></script>
+<script src="js/app-release.js?build=164"></script>
 <script src="js/sent-sound.js?v=153"></script>
 <script src="js/linked-text.js?v=148-sync-media"></script>
 <script src="js/device-auth.js?v=148-sync-media"></script>
@@ -2620,17 +2625,19 @@ function canSwitchCallSpeaker(c){return !!(c&&(window.AndroidCall?.setRoute||win
 function callSpeakerOn(c){return c.speaker??c.video}
 function applyCallOutput(c){if(c&&call===c)callRoute(callSpeakerOn(c)?'speaker':'ear')}
 function canPickWebCallOutput(c){
- return !!(c?.video&&!canSwitchCallSpeaker(c)&&typeof $('#rv').setSinkId==='function');
+ return !!(c&&!canSwitchCallSpeaker(c)&&typeof $('#rv').setSinkId==='function');
 }
 function hasSystemOutputPicker(c){return canPickWebCallOutput(c)&&typeof navigator.mediaDevices?.selectAudioOutput==='function'}
 function spkUi(c){
  const b=$('#spkB'),native=canSwitchCallSpeaker(c),picker=!native&&hasSystemOutputPicker(c);
- b.hidden=!(native||picker);b.style.display=b.hidden?'none':'grid';
+ b.hidden=!(native||picker||(c&&!c.video));b.style.display=b.hidden?'none':'grid';
  if(b.hidden)return;
  const speaker=native&&callSpeakerOn(c);
- b.textContent=picker||speaker?'🔊':'🔈';b.style.background=speaker?'#2f9bff':'#333';
+ if(native)b.textContent=speaker?'🔊':'🔈';
+ else b.innerHTML='<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9h4l5-4v14l-5-4H3zM16 9a4 4 0 0 1 0 6m2-8a7 7 0 0 1 0 10"/></svg>';
+ b.style.background=speaker?'#2f9bff':'#333';
  if(native)b.setAttribute('aria-pressed',String(speaker));else b.removeAttribute('aria-pressed');
- b.setAttribute('aria-label',picker?arevCallLabel('Выход звука','Audio output'):arevCallLabel('Громкая связь','Speaker'));
+ b.setAttribute('aria-label',native?arevCallLabel('Громкая связь','Speaker'):arevCallLabel('Выход звука','Audio output'));
 }
 let webCallSinkTask=Promise.resolve();
 function setWebCallOutput(c,id){
@@ -2647,10 +2654,39 @@ function webCallOutputError(){toast(arevCallLabel('Не удалось пере�
 function toggleSpk(){
  const c=call;
  if(canSwitchCallSpeaker(c)){c.speaker=!callSpeakerOn(c);applyCallOutput(c);spkUi(c);return}
- if(!hasSystemOutputPicker(c))return;
+ if(!hasSystemOutputPicker(c)){if(c&&!c.video)openAudioCallOutput(c);return}
  void navigator.mediaDevices.selectAudioOutput().then(d=>setWebCallOutput(c,d.deviceId)).catch(e=>{
   if(call===c&&e?.name!=='NotAllowedError'&&e?.name!=='AbortError')webCallOutputError();
  });
+}
+function renderCallOutputOptions(picker,options,c){
+ picker.replaceChildren();picker.disabled=false;
+ const title=arevCallLabel('Выход звука','Audio output');
+ picker.setAttribute('aria-label',title);
+ picker.append(new Option(arevCallLabel('По умолчанию','Default output'),''));
+ for(const [id,d] of options)picker.append(new Option(d.label,id));
+ picker.value=$('#rv').sinkId||'';
+ picker.onchange=async()=>{
+  if(call!==c)return;
+  const previous=$('#rv').sinkId||'';
+  picker.disabled=true;
+  try{await setWebCallOutput(c,picker.value)}
+  catch(e){if(call===c){picker.value=previous;webCallOutputError()}}
+  finally{if(call===c)picker.disabled=false}
+ };
+}
+function openAudioCallOutput(c){
+ if(call!==c)return;
+ const dialog=$('#callOutputSheet'),hint=$('#callOutputHint'),picker=$('#callOutputSelect');
+ const noChoice=arevCallLabel('Браузер не предоставляет другие выходы звука. Звонок продолжает использовать выход, выбранный телефоном.','The browser provides no other outputs. The call keeps using the output selected by your device.');
+ if(typeof dialog?.showModal!=='function'){toast(noChoice);return}
+ $('#callOutputTitle').textContent=arevCallLabel('Выход звука','Audio output');
+ $('#callOutputClose').textContent=arevCallLabel('Готово','Done');
+ hint.textContent=noChoice;
+ const options=c.webOutputs;
+ picker.hidden=!options?.size;hint.hidden=!picker.hidden;
+ if(options?.size)renderCallOutputOptions(picker,options,c);
+ if(!dialog.open)dialog.showModal();
 }
 async function showWebCallOutputs(c){
  const picker=$('#webSpkB');picker.hidden=true;picker.disabled=false;picker.replaceChildren();picker.onchange=null;
@@ -2662,18 +2698,9 @@ async function showWebCallOutputs(c){
    .map(d=>[d.deviceId,d]));
   const defaultGroup=outputs.find(d=>d.deviceId==='default')?.groupId;
   if(options.size<2&&!(defaultGroup&&[...options.values()].some(d=>d.groupId&&d.groupId!==defaultGroup)))return;
-  picker.setAttribute('aria-label',arevCallLabel('Выход звука','Audio output'));
-  picker.append(new Option(arevCallLabel('По умолчанию','Default output'),''));
-  for(const [id,d] of options)picker.append(new Option(d.label,id));
-  picker.hidden=false;
-  picker.onchange=async()=>{
-   if(call!==c)return;
-   const previous=$('#rv').sinkId;
-   picker.disabled=true;
-   try{await setWebCallOutput(c,picker.value)}
-   catch(e){if(call===c){picker.value=previous;webCallOutputError()}}
-   finally{if(call===c)picker.disabled=false}
-  };
+  c.webOutputs=options;
+  if(c.video){renderCallOutputOptions(picker,options,c);picker.hidden=false}
+  else if($('#callOutputSheet').open)openAudioCallOutput(c);
  }catch(e){}
 }
 function callRoute(m){try{if(m===true)m='ear';else if(m===false||!m)m='off';if(window.AndroidCall&&AndroidCall.setRoute){AndroidCall.setRoute(m);return}const P=window.Capacitor&&Capacitor.Plugins&&Capacitor.Plugins.CallAudio;if(P&&P.setEarpiece){const r=P.setEarpiece({on:m==='ear',route:m});if(r&&r.catch)r.catch(()=>{})}else if(window.webkit&&webkit.messageHandlers&&webkit.messageHandlers.CallAudio)webkit.messageHandlers.CallAudio.postMessage({route:m,on:m==='ear'})}catch(e){}}
@@ -2924,7 +2951,7 @@ function declineCall(expired=false){
  }catch(e){}
  closeSheet()
 }
-function endCall(){ringStop();clearTimeout(callTimer);
+function endCall(){ringStop();clearTimeout(callTimer);$('#callOutputSheet').close?.();
 const wasAnswered=!!(call?.remoteAnswered||call?.up||cs?.answered);
 if(cs){const x=cs;cs=null;const dur=x.answered?Math.max(1,Math.round((Date.now()-x.t1)/1000)):0,st=x.answered?'done':'missed',k=ckey(me,x.u);
 addMsg(k,{id:'c'+x.id,from:me,kind:'call',dir:'out',outcome:x.outcome,st,dur,video:x.video,t:x.t0,s:true,ok:true});const i=chatIdx();if(!i.includes(k)){i.push(k);saveIdx(i)}

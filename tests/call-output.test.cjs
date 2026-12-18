@@ -4,10 +4,10 @@ const fs = require('node:fs'), vm = require('node:vm'), assert = require('node:a
 for (const file of ['index.html', 'android/app/src/main/assets/www/index.html']) {
  const html = fs.readFileSync(file, 'utf8');
  const block = (start, end) => html.slice(html.indexOf(start), html.indexOf(end, html.indexOf(start)));
- const routes = [], control = {style:{}, setAttribute(){}};
+ const routes = [], outputNotes = [], control = {style:{}, setAttribute(){}, removeAttribute(){}};
  const bridge = {setRoute: mode => routes.push(mode), active(){}};
  const ctx = vm.createContext({window:{AndroidCall:bridge}, AndroidCall:bridge, $:()=>control,
-   arevCallLabel: (ru)=>ru, localStream:{getAudioTracks:()=>[{readyState:'live'}]}});
+   arevCallLabel: (ru)=>ru, toast:m=>outputNotes.push(m), localStream:{getAudioTracks:()=>[{readyState:'live'}]}});
  const run = script => vm.runInContext(script, ctx);
  run('let call=null;'+block('function canSwitchCallSpeaker','function showCall')+
      block('window.__arevRestoreActiveCall=','async function monitorVideoLink'));
@@ -29,7 +29,9 @@ for (const file of ['index.html', 'android/app/src/main/assets/www/index.html'])
  assert.deepEqual(routes, []);
 
  run('delete window.AndroidCall;call={cid:"web",video:false};spkUi(call);toggleSpk()');
- assert.equal(control.hidden, true);
+ assert.equal(control.hidden, false);
+ assert.equal(outputNotes.length, 1);
+ assert.match(outputNotes[0],/Браузер не предоставляет/);
  assert.deepEqual(routes, []);
 
  const listeners = {}, minimized = [], pip = [];
@@ -78,6 +80,9 @@ async function verifyBrowserOutput(html) {
  const rv={sinkId:'', async setSinkId(id){if(id==='failed')throw Error('output gone');chosen.push(id);this.sinkId=id}};
  const select={children:[],value:'',replaceChildren(){this.children=[]},append(o){this.children.push(o)},setAttribute(){}};
  const button={style:{},setAttribute(){},removeAttribute(){}};
+ const dialog={open:false,showModal(){this.open=true}};
+ const hint={},title={},done={};
+ const audioSelect={...select,children:[]};
  const sys={enumerateDevices:async()=>[
   {kind:'audiooutput',deviceId:'default',label:'Default',groupId:'one'},
   {kind:'audiooutput',deviceId:'one',label:'Speaker',groupId:'one'},
@@ -86,7 +91,7 @@ async function verifyBrowserOutput(html) {
   {kind:'audioinput',deviceId:'mic',label:'Microphone'}
  ]};
  const ctx=vm.createContext({window:{},navigator:{mediaDevices:sys},
-  $:s=>({'#rv':rv,'#spkB':button,'#webSpkB':select}[s]),arevCallLabel:ru=>ru,
+  $:s=>({'#rv':rv,'#spkB':button,'#webSpkB':select,'#callOutputSheet':dialog,'#callOutputHint':hint,'#callOutputTitle':title,'#callOutputClose':done,'#callOutputSelect':audioSelect}[s]),arevCallLabel:ru=>ru,
   toast:m=>errors.push(m), Option:function(label,value){Object.assign(this,{label,value})}});
  const run=script=>vm.runInContext(script,ctx);
  run('let call={video:true};'+ui);
@@ -102,6 +107,15 @@ async function verifyBrowserOutput(html) {
  await pending;
  assert.equal(rv.sinkId,'');assert.deepEqual(chosen,['two','']);
  await run('call={video:false};showWebCallOutputs(call)');assert.equal(select.hidden,true);
+ run('spkUi(call);toggleSpk()');
+ assert.equal(button.hidden,false);assert.equal(dialog.open,true);assert.equal(audioSelect.hidden,false);
+ assert.equal(hint.hidden,true);assert.equal(title.textContent,'Выход звука');
+ audioSelect.value='two';await audioSelect.onchange();assert.equal(rv.sinkId,'two');
+ delete rv.setSinkId;
+ run('call={video:false};spkUi(call);toggleSpk()');
+ assert.equal(button.hidden,false);assert.equal(audioSelect.hidden,true);assert.equal(hint.hidden,false);
+ rv.setSinkId=async id=>{rv.sinkId=id};
+
  await run('call={video:true};showWebCallOutputs(call)');
  sys.enumerateDevices=async()=>[{kind:'audiooutput',deviceId:'default'}];
  await run('showWebCallOutputs(call)');assert.equal(select.hidden,true);
