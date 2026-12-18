@@ -13,8 +13,9 @@ for(const host of ['https://web.arevchat.com/','https://vikhrs.github.io/my-digi
  for(const {src,sizes,type,purpose} of manifest.icons){
   assert.ok(new URL(src,root).href.startsWith(host));
   assert.equal(type,'image/png');assert.equal(purpose,'any');
-  const png=fs.readFileSync(src);
+  const png=fs.readFileSync(new URL(src,root).pathname.split('/').slice(-3).join('/'));
   assert.equal(png.subarray(0,8).toString('hex'),'89504e470d0a1a0a');
+  assert.equal(png[25],6,'splash icon supports transparent corners');
   assert.equal(png.readUInt32BE(16)+'x'+png.readUInt32BE(20),sizes);
  }
 }

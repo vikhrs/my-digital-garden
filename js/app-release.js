@@ -1,3 +1,3 @@
 'use strict';
 // The settings label in both clients and the Android release build use this metadata.
-window.arevBuild=Object.freeze({serial:153,version:'1.6.3'});
+window.arevBuild=Object.freeze({serial:154,version:'1.6.4'});

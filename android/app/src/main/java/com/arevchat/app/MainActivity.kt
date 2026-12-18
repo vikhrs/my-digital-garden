@@ -233,6 +233,12 @@ class MainActivity : Activity() {
         val cover = FrameLayout(this).apply { setBackgroundColor(bg); isClickable = true }
         val icon = ImageView(this).apply {
             setImageResource(R.drawable.arev_launch_round)
+            outlineProvider = object : android.view.ViewOutlineProvider() {
+                override fun getOutline(view: View, outline: android.graphics.Outline) {
+                    outline.setOval(0, 0, view.width, view.height)
+                }
+            }
+            clipToOutline = true
             scaleType = ImageView.ScaleType.FIT_CENTER
             contentDescription = "ArevChat"
         }
