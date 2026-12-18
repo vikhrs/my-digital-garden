@@ -174,3 +174,67 @@ function fixture(){
  }
  console.log('PASS one-code transfer, prior contact promotion, peer identity and generation isolation, write failure status, empty and legacy codes');
 })().catch(e=>{console.error(e);process.exitCode=1});
+
+// A slow account lookup must not serialize the read-only code preflight;
+// speedups must not move any writes ahead of identity, history or revocation checks.
+(async()=>{
+ const pause=()=>{let resolve;const promise=new Promise(r=>resolve=r);return {resolve,promise}};
+ const spin=async test=>{
+  for(let i=0;i<100&&!test();i++)await new Promise(r=>setTimeout(r,5));
+  assert(test(),'expected stage not reached');
+ };
+ function issueFixture(){
+  const network={account:pause(),history:pause(),link:pause(),confirmation:pause()};
+  const trace=[],posts=[];
+  let reads=0,derivations=0;
+  const data={alice:fresh()};
+  const subtle={
+   digest:crypto.subtle.digest.bind(crypto.subtle), importKey:crypto.subtle.importKey.bind(crypto.subtle),
+   encrypt:crypto.subtle.encrypt.bind(crypto.subtle),decrypt:crypto.subtle.decrypt.bind(crypto.subtle),
+   deriveKey(...args){derivations++;return crypto.subtle.deriveKey(...args)}
+  };
+  const ctx=vm.createContext({
+   document:{addEventListener(){}},me:owner,users:()=>data,crypto:{subtle,getRandomValues:crypto.getRandomValues.bind(crypto)},TextEncoder,TextDecoder,
+   b64u:x=>Buffer.from(x).toString('base64'),unb64u:x=>Buffer.from(x,'base64'),arevGenerationSince:()=>0,
+   window:{
+    arevAccount:{state:()=>{trace.push('account');return network.account.promise}},
+    arevHistoryTransfer:{pack:()=>{trace.push('history');return network.history.promise},publishMedia:()=>trace.push('media')},
+    arevLinkedText:{issue:()=>{trace.push('link');return network.link.promise}}
+   },
+   sbGet:async()=>{
+    reads++;trace.push('read'+reads);
+    if(reads===3)await network.confirmation.promise;
+    return posts.map(x=>({message:x.msg}));
+   },
+   hedgedPost:async body=>{trace.push('write');posts.push(...JSON.parse(body).rows)}
+  });
+  vm.runInContext(codeSource,ctx);
+  return {network, trace, posts, derives:()=>derivations,run:()=>vm.runInContext('codeSheetPrepare(me,users()[me],codeSheetKey(me,users()[me]))',ctx)};
+ }
+ const f=issueFixture();let finished=false;
+ const run=f.run().then(r=>{finished=true;return r});
+ await spin(()=>f.trace.includes('read1'));
+ assert.deepEqual(f.trace,['account','read1']);
+ assert.equal(f.posts.length,0);
+ f.network.account.resolve('ok');
+ await spin(()=>f.trace.includes('link'));
+ assert(f.trace.includes('history'));
+ f.network.link.resolve(null);
+ assert.equal(f.posts.length,0);
+ f.network.history.resolve({topic:'verified-history',key:'snapshot'});
+ await spin(()=>f.trace.includes('read3'));
+ assert.equal(f.posts.length,1);
+ assert.equal(finished,false);
+ assert.equal(f.derives(),1);
+ f.network.confirmation.resolve();
+ assert.equal(await run,'ready');
+ assert.deepEqual(f.trace,['account','read1','history','link','read2','write','read3','media']);
+
+ const denied=issueFixture(),blocked=denied.run();
+ await spin(()=>denied.trace.includes('read1'));
+ denied.network.account.resolve('blocked');
+ assert.equal(await blocked,'blocked');
+ assert.deepEqual(denied.trace,['account','read1']);
+ assert.equal(denied.posts.length,0);
+ console.log('PASS faster issuance: parallel read-only preflight and transfer prep, one derivation, verified write still required');
+})().catch(err=>{console.error(err);process.exitCode=1});

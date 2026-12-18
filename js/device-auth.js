@@ -27,10 +27,10 @@ function codeLeft(a){return a?.lc&&a.lcT?Math.max(0,a.lcT+CODE_TTL-Date.now()):0
 function codeMin(ms){return Math.max(1,Math.ceil(ms/60000))}
 async function codeTopic(c){const h=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('arevchat-code-v2:'+c));return 'impc_'+[...new Uint8Array(h)].map(b=>b.toString(16).padStart(2,'0')).join('').slice(0,40)}
 async function codeKey(c){const b=new TextEncoder(),base=await crypto.subtle.importKey('raw',b.encode(c),'PBKDF2',false,['deriveKey']);return crypto.subtle.deriveKey({name:'PBKDF2',salt:b.encode('arevchat-code-v2'),iterations:300000,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['encrypt','decrypt'])}
-async function codeDec(c,msg){const p=String(msg).split('.');if(p.length!==2)throw Error('invalid code record');const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:unb64u(p[0])},await codeKey(c),unb64u(p[1]));return JSON.parse(new TextDecoder().decode(pt))}
+async function codeDec(c,msg,key){const p=String(msg).split('.');if(p.length!==2)throw Error('invalid code record');const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:unb64u(p[0])},key||await codeKey(c),unb64u(p[1]));return JSON.parse(new TextDecoder().decode(pt))}
 async function codeFetch(c,row){return row?codeDec(c,row.msg):null}
-async function codeLast(c,topic){const [ev]=await sbGet(topic||await codeTopic(c),0,true,1,6500);return ev?codeDec(c,ev.message):null}
-async function codeWrite(c,record,topic){const iv=crypto.getRandomValues(new Uint8Array(12)),ct=await crypto.subtle.encrypt({name:'AES-GCM',iv},await codeKey(c),new TextEncoder().encode(JSON.stringify(record)));
+async function codeLast(c,topic,key){const [ev]=await sbGet(topic||await codeTopic(c),0,true,1,6500);return ev?codeDec(c,ev.message,key):null}
+async function codeWrite(c,record,topic,key){const iv=crypto.getRandomValues(new Uint8Array(12)),ct=await crypto.subtle.encrypt({name:'AES-GCM',iv},key||await codeKey(c),new TextEncoder().encode(JSON.stringify(record)));
  await hedgedPost(JSON.stringify({action:'post',rows:[{topic:topic||await codeTopic(c),msg:b64u(iv)+'.'+b64u(ct)}]}),9500,[0])}
 async function codePush(strict,prepareHistory){
  // A code already shown to the user names an immutable history snapshot.
@@ -40,24 +40,35 @@ async function codePush(strict,prepareHistory){
  let run=codeFlights.get(c);
  if(!run){
   run=(async()=>{
-   const account=await window.arevAccount.state(owner,a,{fresh:true});
+   // The preflight is read-only. Overlap it with account verification and
+   // use one ephemeral derived key for all reads and the write in this flight.
+   const accountCheck=window.arevAccount.state(owner,a,{fresh:true});
+   const keyTask=codeKey(c);
+   const lookup=codeTopic(c).then(async topic=>{
+    const rowTask=sbGet(topic,0,true,1,6500);
+    const [key,[row]]=await Promise.all([keyTask,rowTask]);
+    return {topic,key,last:row?await codeDec(c,row.message,key):null};
+   });
+   void keyTask.catch(()=>{});void lookup.catch(()=>{});
+   const account=await accountCheck;
    if(account!=='ok')return account;
-   const topic=await codeTopic(c),last=await codeLast(c,topic);
+   const {topic,key,last}=await lookup;
    const still=()=>codeSheetCurrent(owner,codeSheetKey(owner,a));
    if(!still()||last?.rev)return false;
    if(last&&(last.u!==owner||last.t!==a.lcT||last.r!==a.ruid))return false;
    if(last?.history||last?.historyReady===1){void window.arevHistoryTransfer.publishMedia(last.history);return {ready:true,mediaTopic:last.history?.media?.topic}}
-   const history=await prepareHistory();
+   const [history,link]=await Promise.all([
+    prepareHistory(),
+    window.arevLinkedText?.issue(owner,a.ruid||'',a.lcT).catch(()=>null)
+   ]);
    if(!still())return false;
    const current=users()[owner];
-   const link=await window.arevLinkedText?.issue(owner,a.ruid||'',a.lcT).catch(()=>null);
-   if(!still())return false;
    const rec={u:owner,n:current.nick||owner,f:current.fam||'',b:String(current.bio||'').slice(0,200),t:a.lcT,r:a.ruid||'',rt:current.rt||0,pid:current.publicId||'',pn:current.publicName||owner,gs:arevGenerationSince(owner)||undefined,historyReady:1,history:history||null,...(link?{link}:{})};
-   const beforeWrite=await codeLast(c,topic);
+   const beforeWrite=await codeLast(c,topic,key);
    if(!still()||beforeWrite?.rev||beforeWrite?.history||beforeWrite?.historyReady===1)return false;
    if(beforeWrite&&(beforeWrite.u!==owner||beforeWrite.r!==a.ruid||beforeWrite.t!==a.lcT))return false;
-   await codeWrite(c,rec,topic);
-   const confirmed=await codeLast(c,topic);
+   await codeWrite(c,rec,topic,key);
+   const confirmed=await codeLast(c,topic,key);
    const ready=still()&&confirmed?.u===owner&&confirmed.r===a.ruid&&confirmed.t===a.lcT&&!confirmed.rev&&confirmed.historyReady===1&&confirmed.history?.topic===rec.history?.topic&&confirmed.history?.key===rec.history?.key;
    if(ready)void window.arevHistoryTransfer.publishMedia(history);
    return ready?{ready:true,mediaTopic:history?.media?.topic}:false;
@@ -119,7 +130,7 @@ async function codeWatch(){
   if(r?.rev&&me===owner&&users()[owner]?.lc===c){await codeRotate()}
  }catch(e){}finally{codeWatch.busy=false}
 }
-async function codeRevoke(c){if(c){await codeFlights.get(c)?.catch(()=>{});const old=await codeLast(c).catch(()=>null);await codeWrite(c,{u:me,rev:1,t:Date.now()});if(old?.link)void window.arevLinkedText?.discard(old.link).catch(()=>{})}}
+async function codeRevoke(c){if(c){await codeFlights.get(c)?.catch(()=>{});const [topic,key]=await Promise.all([codeTopic(c),codeKey(c)]);const old=await codeLast(c,topic,key).catch(()=>null);await codeWrite(c,{u:me,rev:1,t:Date.now()},topic,key);if(old?.link)void window.arevLinkedText?.discard(old.link).catch(()=>{})}}
 async function codeReissue(){
  const owner=me,a=users()[owner],box=$('#codeBox');if(!a||codeNewBusy)return;
  codeNewBusy=true;codeSheetReady=null;if(box){box.__ready=null;$('#codeBig').hidden=true;$('#codeBig').textContent='';$('#codeCopyBtn').hidden=true;$('#codeCopyBtn').style.display='none';$('#codeCopyBtn').disabled=true;$('#codeState').textContent=codeWord('Меняем код…','Replacing code…')}
