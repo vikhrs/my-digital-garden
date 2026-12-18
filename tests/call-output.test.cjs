@@ -52,9 +52,22 @@ for (const file of ['index.html', 'android/app/src/main/assets/www/index.html'])
  assert.match(html,/id="arevCallGrip" hidden/);
  assert.doesNotMatch(html,/data-act="minCall"|id="arevCallMin"/);
 
+ assert.match(html, /showCall\(u,'out'\);ringStart\('out'\)/);
+ assert.match(html, /function showCall[^\n]*applyCallOutput\(call\)/);
+ assert.match(html, /function ringStart\(kind\)\{ringStop\(\);if\(window.AndroidHost\)\{AndroidHost.tone\(kind\)/);
  assert.match(html, /if\(e\.track\.kind==='audio'\)applyCallOutput\(c\)/);
  assert.match(html, /clearTimeout\(callTimer\);ringStop\(\);applyCallOutput\(c\)/);
  assert.match(html, /if\(!stream\|\|call!==c\)return;\s+applyCallOutput\(c\)/);
  assert.match(html, /restoreCallAudioSession\(\);callRoute\('off'\)/);
 }
 console.log('PASS audio speaker toggle, video fixed output, and swipe-to-minimize for audio, native PiP, and web video');
+
+const kt=fs.readFileSync('android/app/src/main/java/com/arevchat/app/MainActivity.kt','utf8');
+const native=kt.slice(kt.indexOf('private class CallSound'));
+assert.match(native,/val type = if \(speaker\) AudioDeviceInfo.TYPE_BUILTIN_SPEAKER else AudioDeviceInfo.TYPE_BUILTIN_EARPIECE/);
+assert.match(native,/if \(outgoingTone\) track\?\.let \{ routeRingback\(it, type\) \}/);
+assert.match(native,/getDevices\(AudioManager.GET_DEVICES_OUTPUTS\).firstOrNull \{ it.type == type \}/);
+assert.match(native,/t.setPreferredDevice\(target\)/);
+assert.match(native,/outgoingTone = value == "out"\s+if \(outgoingTone\) applyRoute\(\)[\s\S]*?t.play\(\)/);
+assert.match(native,/track = null\s+outgoingTone = false\s+if \(value == "off"/);
+console.log('PASS outgoing ringback pins the selected built-in output before playback; incoming tone unchanged');

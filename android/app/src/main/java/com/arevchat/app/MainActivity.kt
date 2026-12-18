@@ -900,6 +900,7 @@ private class CallSound(private val context: Context, private val audio: AudioMa
     private var current = "off"
     val isActive: Boolean get() = current != "off"
     private var track: AudioTrack? = null
+    private var outgoingTone = false
     private val routeHandler = Handler(Looper.getMainLooper())
     private val settleRoute = Runnable { if (isActive) applyRoute() }
     // WebView can change audio mode as its microphone/output streams come up.
@@ -925,10 +926,10 @@ private class CallSound(private val context: Context, private val audio: AudioMa
 
     private fun applyRoute() {
         val speaker = current == "speaker"
+        val type = if (speaker) AudioDeviceInfo.TYPE_BUILTIN_SPEAKER else AudioDeviceInfo.TYPE_BUILTIN_EARPIECE
         runCatching {
             if (audio.mode != AudioManager.MODE_IN_COMMUNICATION) audio.mode = AudioManager.MODE_IN_COMMUNICATION
             if (Build.VERSION.SDK_INT >= 31) {
-                val type = if (speaker) AudioDeviceInfo.TYPE_BUILTIN_SPEAKER else AudioDeviceInfo.TYPE_BUILTIN_EARPIECE
                 val target = audio.availableCommunicationDevices.firstOrNull { it.type == type }
                 if (target != null && audio.communicationDevice?.id != target.id) {
                     audio.setCommunicationDevice(target)
@@ -937,11 +938,21 @@ private class CallSound(private val context: Context, private val audio: AudioMa
                 audio.isSpeakerphoneOn = speaker
             }
         }
+        if (outgoingTone) track?.let { routeRingback(it, type) }
+    }
+
+    // Ringback is a separate AudioTrack, not the WebView's call stream.
+    private fun routeRingback(t: AudioTrack, type: Int) {
+        runCatching {
+            val target = audio.getDevices(AudioManager.GET_DEVICES_OUTPUTS).firstOrNull { it.type == type }
+            if (t.preferredDevice?.id != target?.id) t.setPreferredDevice(target)
+        }
     }
 
     fun tone(value: String) {
         track?.let { old -> runCatching { old.stop() }; old.release() }
         track = null
+        outgoingTone = false
         if (value == "off" || current == "off") return
         val rate = 16000
         val pcm = runCatching {
@@ -957,12 +968,15 @@ private class CallSound(private val context: Context, private val audio: AudioMa
                     .setChannelMask(AudioFormat.CHANNEL_OUT_MONO).setSampleRate(rate).build())
                 .setTransferMode(AudioTrack.MODE_STATIC).setBufferSizeInBytes(pcm.size * 2).build()
             track = t
+            outgoingTone = value == "out"
+            if (outgoingTone) applyRoute()
             check(t.write(pcm, 0, pcm.size) == pcm.size)
             check(t.setLoopPoints(0, pcm.size, -1) == AudioTrack.SUCCESS)
             t.play()
         } catch (_: Exception) {
             track?.release()
             track = null
+            outgoingTone = false
         }
     }
 }
