@@ -40,6 +40,8 @@ async function mediaCommit(d,blob,info){
  if(!addMsg(d.k,{...info,size:blob.size,id,from:d.owner,to:d.peer,text:'',mid,rp:d.rp||undefined,t:Date.now(),ok:false},false)){
   void mediaDiscard(mid);return false
  }
+ window.arevSentSound?.arm(d.owner,d.peer,id,'media');
+ if(d.peer===d.owner)window.arevSentSound?.confirmed(d.owner,d.peer,id);
  if(view==='chat'&&chat===d.k){
   if(d.rp&&replyTo===d.rp)setReply(null);
   drawMsgs()

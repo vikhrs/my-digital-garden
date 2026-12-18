@@ -8,7 +8,7 @@ for(const root of roots){
  assert.deepEqual(profile,{side:480,fps:24,videoBitsPerSecond:1100000,audioBitsPerSecond:64000});
  assert.deepEqual(opts,{videoBitsPerSecond:1100000,audioBitsPerSecond:64000});
  const html=fs.readFileSync(root+'index.html','utf8');
- assert.match(html,/js\/media-target\.js\?v=152/);
+ assert.match(html,/js\/media-target\.js\?v=153/);
  assert.match(html,/captureStream\(CIRCLE_PROFILE\.fps\)/);
  assert.match(html,/Math\.min\(CIRCLE_PROFILE\.side,vid\.videoWidth,vid\.videoHeight\)/);
  assert.match(html,/kind==='circle'\?circleRecorderOptions\(\):\{audioBitsPerSecond:32000\}/);
