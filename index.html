@@ -426,6 +426,16 @@ html body .bubble.me:not(.sysm):not([data-mid]){background:linear-gradient(180de
 #composer{align-items:flex-end!important}
 #composer textarea#cIn{flex:1;min-width:0;margin:0;resize:none;overflow-y:auto;height:44px;min-height:44px;max-height:128px;line-height:20px;padding:12px 14px;box-sizing:border-box;font:inherit;font-size:16px;color:var(--text);background:transparent!important;border:0!important;border-radius:22px!important;outline:0!important;box-shadow:none!important;-webkit-appearance:none;appearance:none;scrollbar-width:none}
 #composer textarea#cIn::-webkit-scrollbar{display:none}
+
+/* Camera permission and the first frame are asynchronous; acknowledge the tap immediately. */
+#composer #recCB,#recCameraStatus button{touch-action:manipulation}
+#recCameraStatus:not([hidden]){
+ position:fixed;right:12px;bottom:calc(74px + env(safe-area-inset-bottom));z-index:110;
+ display:flex;align-items:center;gap:8px;max-width:calc(100vw - 24px);
+ border:1px solid var(--ar-line,var(--line));border-radius:16px;padding:2px 6px 2px 14px;
+ background:var(--ar-card,var(--card));color:var(--ar-text,var(--text));box-shadow:0 6px 18px #0003;
+}
+#recCameraStatus button{min-height:44px;padding-inline:10px;width:auto;color:var(--ar-accent,var(--a))}
 #composer.hasT #recCB,#composer.hasT #recVB{display:none!important}
 #composer:not(.hasT) #sendB{display:none!important}
 .mtx{white-space:pre-wrap}
@@ -674,6 +684,7 @@ html.arev-pip #call video#lv{top:auto!important;bottom:5%!important;right:4%!imp
 html.arev-pip #call:not(.arev-remote-frame) video#lv{inset:0!important;width:100%!important;height:100%!important;object-fit:contain!important;border:0!important;border-radius:0!important;background:#000!important}
 html.arev-pip #call.arev-camera-off video#lv{visibility:hidden!important}
 </style><div id="call"><button type="button" id="arevCallMin" data-act="minCall" hidden></button><video id="rv" autoplay playsinline style="display:none"></video><div id="callAv"></div><video id="lv" autoplay playsinline muted style="display:none;visibility:hidden"></video><div class="ctl"><button id="spkB" data-act="spk" style="font-size:26px"></button><button id="muteB" data-act="mute"></button><button id="camB" data-act="camOff"></button><button class="end" data-act="hang" id="hangB"></button></div></div>
+<div id="recCameraStatus" hidden><span role="status"></span><button type="button" class="ibtn" data-act="recCancel"></button></div>
 <div id="rec"><div id="recCircleHead"><b id="recCircleTitle"></b></div><video id="recPrev" muted playsinline></video><div class="rrow"><span class="dot"></span><b id="recT">0:00</b><button class="ibtn" id="recF" data-act="recFlip" style="display:none;font-size:20px">🔄</button><button class="ibtn" id="recX" data-act="recCancel"></button><button class="ibtn accent" id="recS" data-act="recSend"></button></div></div><div id="nbn"></div><div id="toast"></div>
 <div id="stv"><div id="stBars"></div><div id="stHead"></div><div id="stBody"></div></div>
 <div id="viewer"><button class="ibtn vx" data-act="vClose">✕</button><img id="vImg" alt=""></div>
@@ -685,7 +696,7 @@ html.arev-pip #call.arev-camera-off video#lv{visibility:hidden!important}
 <script src="js/history-transfer.js?v=148-sync-media"></script>
 <script src="js/account-status.js?v=144-web1"></script>
 <script src="js/account-reuse.js?v=144-web1"></script>
-<script src="js/app-release.js?build=155"></script>
+<script src="js/app-release.js?build=156"></script>
 <script src="js/sent-sound.js?v=153"></script>
 <script src="js/linked-text.js?v=148-sync-media"></script>
 <script src="js/device-auth.js?v=148-sync-media"></script>
@@ -974,7 +985,7 @@ chatIdx().filter(k=>k.split('::').includes(me)&&(msgs(k).some(x=>!x.del)||sysC(k
 let snip=last?preview(last):'';if(ql){const hit=m.slice().reverse().find(x=>(x.text||'').toLowerCase().includes(ql));const nameHit=peer.includes(ql)||nickOf(peer).toLowerCase().includes(ql);if(!hit&&!nameHit)return;if(hit)snip=hit.text}
 items.push({k,peer,snip,t:last?last.t:0,n:unreadOf(k)})});
 items.sort((a,b)=>(sysC(b.k)-sysC(a.k))||(pinnedC(b.k)-pinnedC(a.k))||(b.t-a.t));
-items.forEach(it=>{const html=`${it.peer===me?favAv(46):av(it.peer,46)}<div><b>${pinnedC(it.k)&&!sysC(it.k)?'📌 ':''}${it.peer===me?t('favT'):esc(nickOf(it.peer))}${it.peer===me?'':vb(it.peer)}${(it.peer!==me&&muted.has(it.peer))?' <span class="mutei">🔕</span>':''}</b> <span class="sub${it.peer===me||it.peer===SYSU?' subfull':''}">${it.peer===me?t('favSub'):it.peer===SYSU?t('sysSub'):''}</span><small>${(()=>{const dv=drafts[it.k];return dv?'<span class="drfw"><span class="drf">'+esc(AT('Черновик','Draft'))+':</span> '+esc(String(dv).slice(0,40))+'</span>':((it.peer===SYSU&&it.snip===t('sysW'))?'':esc(it.snip))})()}</small></div>${it.n?`<span class="bdg${(it.peer!==me&&muted.has(it.peer))?' mt':''}">${it.n>99?'99+':it.n}</span>`:''}`;rows.push({key:'chat:'+it.k,chat:it.k,cls:'chat'+(it.n?' unr':''),html})});
+items.forEach(it=>{const html=`${it.peer===me?favAv(46):av(it.peer,46)}<div><b>${pinnedC(it.k)&&!sysC(it.k)?'📌 ':''}${it.peer===me?t('favT'):esc(nickOf(it.peer))}${it.peer===me?'':vb(it.peer)}${(it.peer!==me&&muted.has(it.peer))?' <span class="mutei">🔕</span>':''}</b> <span class="sub${it.peer===me||it.peer===SYSU?' subfull':''}">${it.peer===me?t('favSub'):it.peer===SYSU?t('sysSub'):''}</span><small>${(()=>{const dv=drafts[it.k];return dv?'<span class="drfw"><span class="drf">'+esc(AT('Черновик','Draft'))+':</span> '+esc(String(dv).slice(0,40))+'</span>':((it.peer===SYSU&&it.snip===t('sysW'))?'':esc(it.snip))})()}</small></div>${it.n?`<span class="bdg${(it.peer!==me&&muted.has(it.peer))?' mt':''}">${it.n>99?'99+':it.n}</span>`:''}`;rows.push({key:(window.__arch?'archived-chat:':'chat:')+it.k,chat:it.k,cls:'chat'+(it.n?' unr':''),html})});
 if(!ql){const AK=archKeys();
 if(window.__arch){const html='<div class="av" style="width:46px;height:46px">←</div><div><b>'+AT('Архив','Archive')+'</b><small>'+AT('Проведите или выберите «Архив» в меню, чтобы вернуть чат','Swipe or use “Archive” in the menu to restore the chat')+'</small></div>';rows.unshift({key:'archive:back',act:'archBack',cls:'chat archrow',html});if(!items.length)rows.push({key:'archive:empty',cls:'sub',style:'text-align:center;padding:24px',html:esc(AT('Архив пуст','The archive is empty'))})}
 else if(AK.length&&localStorage['psArchHide_'+me]!=='1'){let n=0;AK.forEach(k=>n+=unreadOf(k));const cls='chat archrow'+(n?' unr':'')+(window.__archReveal?' reveal':'');window.__archReveal=false;const html='<div class="av" style="width:46px;height:46px">📦</div><div><b>'+AT('Архив','Archive')+'</b><small>'+AK.length+' '+(lang!=='en'?(AK.length%10===1&&AK.length%100!==11?'чат':(AK.length%10>=2&&AK.length%10<=4&&(AK.length%100<10||AK.length%100>=20)?'чата':'чатов')):(AK.length===1?'chat':'chats'))+'</small></div>'+(n?'<span class="bdg">'+(n>99?'99+':n)+'</span>':'');rows.unshift({key:'archive:open',act:'archOpen',cls,html})}}
@@ -2266,10 +2277,17 @@ if(view==='chat'&&chat===k&&!document.hidden){drawMsgs();markRead(k)}else{if(!ol
 /* ---- voice messages & video circles ---- */
 let rec=null,recPending=null;
 function recCircleRequest(on){
- const b=$('#recCB');if(!b)return;
- b.classList.toggle('rec-requested',on);
- if(on)b.setAttribute('aria-busy','true');else b.removeAttribute('aria-busy');
- b.setAttribute('aria-label',on?AT('Отменить открытие камеры','Cancel opening camera'):AT('Записать кружок','Record video message'));
+ const b=$('#recCB'),status=$('#recCameraStatus');
+ if(b){
+  b.classList.toggle('rec-requested',on);
+  if(on)b.setAttribute('aria-busy','true');else b.removeAttribute('aria-busy');
+  b.setAttribute('aria-label',on?AT('Отменить открытие камеры','Cancel opening camera'):AT('Записать кружок','Record video message'));
+ }
+ if(status){
+  status.hidden=!on;
+  status.querySelector('[role=status]').textContent=on?AT('Открываю камеру…','Opening camera…'):'';
+  status.querySelector('button').textContent=AT('Отмена','Cancel');
+ }
 }
 function cancelCircleRequest(){
  const pending=recPending;if(!pending?.circle)return;
@@ -3183,8 +3201,15 @@ const apply=()=>{raf=0;if(!el||mode!==1)return;el.style.transform='translate3d('
 const release=()=>{window.__swp=false;if(window.__swpPending){window.__swpPending=false;try{drawChatList()}catch(x){}}};
 document.addEventListener('touchstart',e=>{el=null;mode=0;dx=0;if(view!=='chats'||e.touches.length!==1)return;const c=e.target.closest&&e.target.closest('.chat[data-chat]');if(!c)return;const k=c.dataset.chat;let pe='';try{pe=peerOf(k)}catch(x){}if(pe===SYSU||pe===me)return;const p=e.touches[0];sx=p.clientX;sy=p.clientY;el=c;window.__swp=true},{passive:true});
 document.addEventListener('touchmove',e=>{if(!el)return;const p=e.touches[0],x=p.clientX-sx,y=p.clientY-sy;if(!mode){const ax=Math.abs(x),ay=Math.abs(y);if(ax>8&&ax>ay*0.8){mode=1;dir=x>0?1:-1;el.classList.remove('swpback');el.classList.add('swp')}else if(ay>14&&ay>ax*1.5){el=null;release();return}else return}dx=Math.abs(x);if(x*dir<0)dx=0;if(!raf)raf=requestAnimationFrame(apply)},{passive:true});
-const end=()=>{if(!el){if(window.__swp&&!mode)release();return}const c=el;el=null;if(mode!==1){release();return}window.__sw=Date.now();if(raf){cancelAnimationFrame(raf);raf=0}c.classList.remove('swp');c.classList.add('swpback');if(dx>45){const k=c.dataset.chat;c.style.transform='translate3d('+(dir*window.innerWidth)+'px,0,0)';setTimeout(()=>{window.__swp=false;window.__swpPending=false;try{window.swipeAct?window.swipeAct(k):toggleArch(k,true)}catch(x){}},170)}else{c.style.transform='';setTimeout(()=>{c.classList.remove('swpback');release()},210)}mode=0;dx=0};
-document.addEventListener('touchend',end,{passive:true});document.addEventListener('touchcancel',end,{passive:true});
+const end=()=>{if(!el){if(window.__swp&&!mode)release();return}const c=el;el=null;if(mode!==1){release();return}window.__sw=Date.now();if(raf){cancelAnimationFrame(raf);raf=0}c.classList.remove('swp');c.classList.add('swpback');if(dx>45){const k=c.dataset.chat;c.style.transform='translate3d('+(dir*window.innerWidth)+'px,0,0)';setTimeout(()=>{
+ // Keyed rendering can reuse the swiped row (archive return, pin, mute).
+ // Clear the gesture transform before committing the new list.
+ c.classList.remove('swpback');c.style.removeProperty('transform');
+ window.__swp=false;window.__swpPending=false;
+ if(view!=='chats'||!c.isConnected)return;
+ try{window.swipeAct?window.swipeAct(k):toggleArch(k,true)}catch(x){}
+ },170)}else{c.style.transform='';setTimeout(()=>{c.classList.remove('swpback');release()},210)}mode=0;dx=0};
+document.addEventListener('touchend',end,{passive:true});document.addEventListener('touchcancel',()=>{if(!el)return;dx=0;end()},{passive:true});
 document.addEventListener('click',e=>{if(Date.now()-(window.__sw||0)<400&&e.target.closest&&e.target.closest('.chat')){e.stopPropagation();e.preventDefault()}},true)})();
 /* decor */
 const DK={snow:'psSnow',palm:'psPalm',garl:'psGarl',spark:'psSpark'};
