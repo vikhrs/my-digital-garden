@@ -696,7 +696,7 @@ html.arev-pip #call.arev-camera-off video#lv{visibility:hidden!important}
 <script src="js/history-transfer.js?v=148-sync-media"></script>
 <script src="js/account-status.js?v=144-web1"></script>
 <script src="js/account-reuse.js?v=144-web1"></script>
-<script src="js/app-release.js?build=164"></script>
+<script src="js/app-release.js?build=165"></script>
 <script src="js/sent-sound.js?v=153"></script>
 <script src="js/linked-text.js?v=148-sync-media"></script>
 <script src="js/device-auth.js?v=148-sync-media"></script>
@@ -2652,6 +2652,9 @@ function setWebCallOutput(c,id){
  const task=webCallSinkTask.then(async()=>{
   if(c&&call!==c)return;
   if(rv.sinkId!==id)await rv.setSinkId(id);
+  // During dialing the audible stream is the ringback player, not the remote video.
+  const tone=c?.outgoing&&call===c&&!c.remoteAnswered&&!c.up?rbEl:null;
+  if(tone&&typeof tone.setSinkId==='function'&&tone.sinkId!==id)try{await tone.setSinkId(id)}catch(e){}
  });
  webCallSinkTask=task.catch(()=>{});
  return task;
@@ -2660,7 +2663,7 @@ function webCallOutputError(){toast(arevCallLabel('Не удалось пере�
 function toggleSpk(){
  const c=call;
  if(canSwitchCallSpeaker(c)){c.speaker=!callSpeakerOn(c);applyCallOutput(c);spkUi(c);return}
- if(!hasSystemOutputPicker(c)){if(c&&!c.video)openAudioCallOutput(c);return}
+ if(!hasSystemOutputPicker(c)){if(c&&!c.video){openAudioCallOutput(c);if(canPickWebCallOutput(c))void showWebCallOutputs(c)}return}
  void navigator.mediaDevices.selectAudioOutput().then(d=>setWebCallOutput(c,d.deviceId)).catch(e=>{
   if(call===c&&e?.name!=='NotAllowedError'&&e?.name!=='AbortError')webCallOutputError();
  });
@@ -2670,7 +2673,12 @@ function renderCallOutputOptions(picker,options,c){
  const title=arevCallLabel('Выход звука','Audio output');
  picker.setAttribute('aria-label',title);
  picker.append(new Option(arevCallLabel('По умолчанию','Default output'),''));
- for(const [id,d] of options)picker.append(new Option(d.label,id));
+ let number=0;
+ for(const [id,d] of options){
+  number++;
+  const label=d.label|| (id==='communications'?arevCallLabel('Системный выход для звонков','System communications output'):arevCallLabel('Выход','Output')+' '+number);
+  picker.append(new Option(label,id));
+ }
  picker.value=$('#rv').sinkId||'';
  picker.onchange=async()=>{
   if(call!==c)return;
@@ -2700,12 +2708,9 @@ async function showWebCallOutputs(c){
  try{
   const outputs=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='audiooutput');
   if(call!==c)return;
-  const options=new Map(outputs.filter(d=>d.deviceId&&d.deviceId!=='default'&&d.deviceId!=='communications'&&d.label)
-   .map(d=>[d.deviceId,d]));
-  const defaultGroup=outputs.find(d=>d.deviceId==='default')?.groupId;
-  if(options.size<2&&!(defaultGroup&&[...options.values()].some(d=>d.groupId&&d.groupId!==defaultGroup)))return;
+  const options=new Map(outputs.filter(d=>d.deviceId&&d.deviceId!=='default').map(d=>[d.deviceId,d]));
   c.webOutputs=options;
-  if(c.video){renderCallOutputOptions(picker,options,c);picker.hidden=false}
+  if(c.video&&options.size){renderCallOutputOptions(picker,options,c);picker.hidden=false}
   else if($('#callOutputSheet').open)openAudioCallOutput(c);
  }catch(e){}
 }

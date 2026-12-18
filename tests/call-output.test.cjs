@@ -76,7 +76,8 @@ console.log('PASS outgoing ringback pins the selected built-in output before pla
 
 async function verifyBrowserOutput(html) {
  const ui=html.slice(html.indexOf('function canSwitchCallSpeaker'),html.indexOf('function showCall'));
- const chosen=[],errors=[];
+ const chosen=[],ringRoutes=[],errors=[];
+ const tone={sinkId:'',setSinkId:async id=>ringRoutes.push(id)};
  const rv={sinkId:'', async setSinkId(id){if(id==='failed')throw Error('output gone');chosen.push(id);this.sinkId=id}};
  const select={children:[],value:'',replaceChildren(){this.children=[]},append(o){this.children.push(o)},setAttribute(){}};
  const button={style:{},setAttribute(){},removeAttribute(){}};
@@ -92,14 +93,14 @@ async function verifyBrowserOutput(html) {
  ]};
  const ctx=vm.createContext({window:{},navigator:{mediaDevices:sys},
   $:s=>({'#rv':rv,'#spkB':button,'#webSpkB':select,'#callOutputSheet':dialog,'#callOutputHint':hint,'#callOutputTitle':title,'#callOutputClose':done,'#callOutputSelect':audioSelect}[s]),arevCallLabel:ru=>ru,
-  toast:m=>errors.push(m), Option:function(label,value){Object.assign(this,{label,value})}});
+  toast:m=>errors.push(m), ring:tone, Option:function(label,value){Object.assign(this,{label,value})}});
  const run=script=>vm.runInContext(script,ctx);
- run('let call={video:true};'+ui);
+ run('let call={video:true,outgoing:true},rbEl=ring;'+ui);
  await run('showWebCallOutputs(call)');
  assert.equal(select.hidden,false);
  assert.deepEqual(select.children.map(x=>x.value),['','one','two','failed']);
  select.value='two';await select.onchange();
- assert.equal(rv.sinkId,'two');assert.deepEqual(chosen,['two']);
+ assert.equal(rv.sinkId,'two');assert.deepEqual(chosen,['two']);assert.deepEqual(ringRoutes,['two']);
  select.value='failed';await select.onchange();
  assert.equal(select.value,'two');assert.equal(select.disabled,false);assert.equal(errors.length,1);
  const pending=run("setWebCallOutput(call,'one');");
@@ -117,6 +118,21 @@ async function verifyBrowserOutput(html) {
  rv.setSinkId=async id=>{rv.sinkId=id};
 
  await run('call={video:true};showWebCallOutputs(call)');
+ sys.enumerateDevices=async()=>[
+  {kind:'audiooutput',deviceId:'default',groupId:''},
+  {kind:'audiooutput',deviceId:'communications',label:'',groupId:''}
+ ];
+ await run('showWebCallOutputs(call)');
+ assert.equal(select.hidden,false);
+ assert.deepEqual(select.children.map(x=>x.value),['','communications']);
+ assert.equal(select.children[1].label,'Системный выход для звонков');
+ sys.enumerateDevices=async()=>[
+  {kind:'audiooutput',deviceId:'default'},
+  {kind:'audiooutput',deviceId:'anonymous-real-output',label:''}
+ ];
+ await run('showWebCallOutputs(call)');
+ assert.equal(select.hidden,false);
+ assert.equal(select.children[1].label,'Выход 1');
  sys.enumerateDevices=async()=>[{kind:'audiooutput',deviceId:'default'}];
  await run('showWebCallOutputs(call)');assert.equal(select.hidden,true);
  sys.selectAudioOutput=async()=>({deviceId:'two'});
