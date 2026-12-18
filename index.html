@@ -659,23 +659,25 @@ if(typeof window.AndroidHost?.launchShellRendered==='function'){
   </nav>
 </div>
 <style id="arevVideoPip">
-#arevAudioDock[hidden],#arevCallMin[hidden]{display:none!important}
+#arevAudioDock[hidden],#arevCallGrip[hidden]{display:none!important}
 #arevAudioDock{flex:none;padding:4px 10px 2px;background:var(--ar-header,var(--bg))}
 #arevAudioPill{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:32px;padding:0 12px;border:0;border-radius:20px;background:#128348;color:#fff;font-size:13px;font-weight:720;font-variant-numeric:tabular-nums;touch-action:manipulation}
 #arevAudioGlyph,#arevAudioGlyph .i{display:block;width:15px;height:15px}
-#arevCallMin{position:absolute;z-index:7;left:12px;top:12px;display:grid;place-items:center;width:44px;height:44px;background:#202733;color:#fff;border:1px solid #ffffff24;border-radius:14px;touch-action:manipulation}
-#arevCallMin .i{width:20px;height:20px;transform:rotate(-90deg)}
+#arevCallGrip{position:absolute;z-index:7;inset:0 0 auto;display:grid;place-items:start center;padding:calc(env(safe-area-inset-top,0px) + 10px) 0 0;height:calc(env(safe-area-inset-top,0px) + 65px);width:100%;border:0;background:transparent;color:#fff;touch-action:none;user-select:none;cursor:grab}
+#arevCallGrip::before{content:"";width:38px;height:4px;border-radius:4px;background:#ffffffc9;box-shadow:0 1px 3px #0009}
+#arevCallGrip:active{cursor:grabbing}
+#arevCallGrip:focus-visible{outline:2px solid currentColor;outline-offset:-3px}
 #call.arev-call-min{visibility:hidden!important;pointer-events:none}
 html.arev-pip body{background:#000!important}
 html.arev-pip body>*:not(#call){visibility:hidden!important;opacity:0!important;pointer-events:none!important}
 html.arev-pip #call{inset:0!important;overflow:hidden!important;background:#000!important}
-html.arev-pip #call :is(.ctl,#callAv,#arevCallMin){display:none!important}
+html.arev-pip #call :is(.ctl,#callAv,#arevCallGrip){display:none!important}
 html.arev-pip #call video#rv{width:100%!important;height:100%!important;object-fit:contain!important}
 html.arev-pip #call video#lv{top:auto!important;bottom:5%!important;right:4%!important;
  width:27%!important;height:53%!important;border-radius:6px!important;border:1px solid #ffffff65!important;object-fit:cover!important}
 html.arev-pip #call:not(.arev-remote-frame) video#lv{inset:0!important;width:100%!important;height:100%!important;object-fit:contain!important;border:0!important;border-radius:0!important;background:#000!important}
 html.arev-pip #call.arev-camera-off video#lv{visibility:hidden!important}
-</style><div id="call"><button type="button" id="arevCallMin" data-act="minCall" hidden></button><video id="rv" autoplay playsinline style="display:none"></video><div id="callAv"></div><video id="lv" autoplay playsinline muted style="display:none;visibility:hidden"></video><div class="ctl"><button id="spkB" data-act="spk" hidden style="display:none;font-size:26px"></button><button id="muteB" data-act="mute"></button><button id="camB" data-act="camOff"></button><button class="end" data-act="hang" id="hangB"></button></div></div>
+</style><div id="call"><button type="button" id="arevCallGrip" hidden></button><video id="rv" autoplay playsinline style="display:none"></video><div id="callAv"></div><video id="lv" autoplay playsinline muted style="display:none;visibility:hidden"></video><div class="ctl"><button id="spkB" data-act="spk" hidden style="display:none;font-size:26px"></button><button id="muteB" data-act="mute"></button><button id="camB" data-act="camOff"></button><button class="end" data-act="hang" id="hangB"></button></div></div>
 <div id="rec"><div id="recCircleHead"><b id="recCircleTitle"></b></div><canvas id="recPrev" aria-hidden="true"></canvas><div class="rrow"><span class="dot"></span><b id="recT">0:00</b><button class="ibtn" id="recF" data-act="recFlip" style="display:none;font-size:20px">🔄</button><button class="ibtn" id="recX" data-act="recCancel"></button><button class="ibtn accent" id="recS" data-act="recSend"></button></div></div><div id="nbn"></div><div id="toast"></div>
 <div id="stv"><div id="stBars"></div><div id="stHead"></div><div id="stBody"></div></div>
 <div id="viewer"><button class="ibtn vx" data-act="vClose">✕</button><img id="vImg" alt=""></div>
@@ -683,11 +685,11 @@ html.arev-pip #call.arev-camera-off video#lv{visibility:hidden!important}
 <script src="js/supabase.js?v=144-web1"></script>
 <script src="js/peerjs.js?v=144-web1"></script>
 <script src="js/chat-history.js?v=146-sync-wake"></script>
-<script src="js/media-target.js?v=160"></script>
+<script src="js/media-target.js?v=161"></script>
 <script src="js/history-transfer.js?v=148-sync-media"></script>
 <script src="js/account-status.js?v=144-web1"></script>
 <script src="js/account-reuse.js?v=144-web1"></script>
-<script src="js/app-release.js?build=160"></script>
+<script src="js/app-release.js?build=161"></script>
 <script src="js/sent-sound.js?v=153"></script>
 <script src="js/linked-text.js?v=148-sync-media"></script>
 <script src="js/device-auth.js?v=148-sync-media"></script>
@@ -2603,12 +2605,12 @@ function attachSelfPreview(stream,video){
 }
 async function getMedia(video,expected){if(!video||window.AndroidCall){try{const a=navigator.audioSession;if(a&&callAudioSessionPrev===undefined){const prev=a.type;a.type="play-and-record";callAudioSessionPrev=prev}}catch(e){}}try{const stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true},video:video?{width:{ideal:1920},height:{ideal:1080},frameRate:{ideal:30},facingMode:'user'}:false});if(expected&&call!==expected){stream.getTracks().forEach(x=>x.stop());return null}localStream=stream;attachSelfPreview(stream,video);return stream}catch(e){if(!expected||call===expected)restoreCallAudioSession();throw e}}
 let isMuted=false,camOff=false;
-function canSwitchCallSpeaker(c){return !!(c?.video&&(window.AndroidCall?.setRoute||window.Capacitor?.Plugins?.CallAudio?.setEarpiece||window.webkit?.messageHandlers?.CallAudio))}
-function applyCallOutput(c){if(c&&call===c)callRoute(c.video&&c.speaker!==false?'speaker':'ear')}
-function spkUi(c){const b=$('#spkB');const enabled=canSwitchCallSpeaker(c);b.hidden=!enabled;b.style.display=enabled?'grid':'none';if(!enabled)return;const speaker=c.speaker!==false;b.textContent=speaker?'🔊':'🔈';b.style.background=speaker?'#2f9bff':'#333';b.setAttribute('aria-pressed',String(speaker));b.setAttribute('aria-label',arevCallLabel('Громкая связь','Speaker'))}
-function toggleSpk(){const c=call;if(!canSwitchCallSpeaker(c))return;c.speaker=c.speaker===false;applyCallOutput(c);spkUi(c)}
+function canSwitchCallSpeaker(c){return !!(c&&!c.video&&(window.AndroidCall?.setRoute||window.Capacitor?.Plugins?.CallAudio?.setEarpiece||window.webkit?.messageHandlers?.CallAudio))}
+function applyCallOutput(c){if(c&&call===c)callRoute(c.video||c.speaker===true?'speaker':'ear')}
+function spkUi(c){const b=$('#spkB');const enabled=canSwitchCallSpeaker(c);b.hidden=!enabled;b.style.display=enabled?'grid':'none';if(!enabled)return;const speaker=c.speaker===true;b.textContent=speaker?'🔊':'🔈';b.style.background=speaker?'#2f9bff':'#333';b.setAttribute('aria-pressed',String(speaker));b.setAttribute('aria-label',arevCallLabel('Громкая связь','Speaker'))}
+function toggleSpk(){const c=call;if(!canSwitchCallSpeaker(c))return;c.speaker=c.speaker!==true;applyCallOutput(c);spkUi(c)}
 function callRoute(m){try{if(m===true)m='ear';else if(m===false||!m)m='off';if(window.AndroidCall&&AndroidCall.setRoute){AndroidCall.setRoute(m);return}const P=window.Capacitor&&Capacitor.Plugins&&Capacitor.Plugins.CallAudio;if(P&&P.setEarpiece){const r=P.setEarpiece({on:m==='ear',route:m});if(r&&r.catch)r.catch(()=>{})}else if(window.webkit&&webkit.messageHandlers&&webkit.messageHandlers.CallAudio)webkit.messageHandlers.CallAudio.postMessage({route:m,on:m==='ear'})}catch(e){}}
-function showCall(u,dir){$('#call').classList.remove('arev-call-min','arev-camera-off');window.__arevPip(false);arevAudioDockSync();$('#arevCallMin').innerHTML=ic('back');applyCallOutput(call);spkUi(call);isMuted=false;camOff=false;$('#call').style.display='block';$('#muteB').innerHTML=ic('mic');$('#muteB').style.background='#333';$('#camB').innerHTML=ic('cam');$('#camB').style.background='#333';$('#camB').style.display=localStream&&localStream.getVideoTracks().length?'grid':'none';$('#hangB').innerHTML=ic('hang');
+function showCall(u,dir){$('#call').classList.remove('arev-call-min','arev-camera-off');window.__arevPip(false);arevAudioDockSync();applyCallOutput(call);spkUi(call);isMuted=false;camOff=false;$('#call').style.display='block';$('#muteB').innerHTML=ic('mic');$('#muteB').style.background='#333';$('#camB').innerHTML=ic('cam');$('#camB').style.background='#333';$('#camB').style.display=localStream&&localStream.getVideoTracks().length?'grid':'none';$('#hangB').innerHTML=ic('hang');
 $('#callAv').innerHTML=`${av(u,128)}<div class="cn">${esc(nickOf(u))}${vb(u)}</div><div class="cst" id="cSt">${dir==='out'?t('calling'):t('connecting')}</div>`;showRemote(false)}
 function showRemote(v){$('#call').classList.toggle('arev-remote-frame',v);const rv=$('#rv');rv.style.display='block';rv.style.visibility=v?'visible':'hidden';$('#callAv').style.display=v?'none':'flex'}
 function limitBitrate(c){
@@ -2659,11 +2661,11 @@ localStream.getTracks().forEach(tr=>{if(tr.kind==='video'&&'contentHint' in tr)t
 let arevCallClock=null;
 function arevCallLabel(ru,en){return lang==='ru'?ru:en}
 function arevAudioDockSync(){
- const c=call,d=$('#arevAudioDock'),min=$('#arevCallMin'),pane=$('#call');
- const active=!!(c&&!c.video),collapsed=active&&pane.classList.contains('arev-call-min');
- const video=!!(c?.video&&window.AndroidCall?.videoPip&&localStream?.getVideoTracks().some(tr=>tr.readyState==='live'));
- min.hidden=!(active||video);d.hidden=!collapsed;
- min.setAttribute('aria-label',video?arevCallLabel('Картинка в картинке','Picture-in-picture'):arevCallLabel('Свернуть звонок','Minimize call'));
+ const c=call,d=$('#arevAudioDock'),grip=$('#arevCallGrip'),pane=$('#call');
+ const collapsed=!!c&&pane.classList.contains('arev-call-min');
+ const video=!!(c?.video&&canCallVideoPip());
+ grip.hidden=!c||collapsed;d.hidden=!collapsed;
+ grip.setAttribute('aria-label',video?arevCallLabel('Картинка в картинке','Picture-in-picture'):arevCallLabel('Свернуть звонок','Minimize call'));
  if(!collapsed){clearInterval(arevCallClock);arevCallClock=null;return}
  const show=()=>{
   if(call!==c||!pane.classList.contains('arev-call-min'))return;
@@ -2675,11 +2677,12 @@ function arevAudioDockSync(){
  if(!$('#arevAudioGlyph').childElementCount)$('#arevAudioGlyph').innerHTML=ic('phone');
  show();if(c.up&&!arevCallClock)arevCallClock=setInterval(show,250);
 }
-window.__arevMinimizeAudio=(focus=true)=>{
- if(!call||call.video||$('#call').classList.contains('arev-call-min'))return false;
+function minimizeCallToDock(focus=true){
+ if(!call||$('#call').classList.contains('arev-call-min'))return false;
  $('#call').classList.add('arev-call-min');arevAudioDockSync();
  if(focus)$('#arevAudioPill').focus({preventScroll:true});return true;
-};
+}
+window.__arevMinimizeAudio=(focus=true)=>!!(call&&!call.video&&minimizeCallToDock(focus));
 window.__arevHangupActive=cid=>{
  if(!call||call.cid!==cid)return false;
  endCall();return true;
@@ -2687,13 +2690,34 @@ window.__arevHangupActive=cid=>{
 window.__arevExpandCall=()=>{
  if(!call||!$('#call').classList.contains('arev-call-min'))return false;
  $('#call').classList.remove('arev-call-min');arevAudioDockSync();
- $('#arevCallMin').focus({preventScroll:true});return true;
+ $('#arevCallGrip').focus({preventScroll:true});return true;
 };
 window.__arevPip=on=>document.documentElement.classList.toggle('arev-pip',!!(on&&call?.video));
-function arevMinCall(){
- if(call?.video){window.AndroidCall?.videoPip?.(call.cid);return}
- window.__arevMinimizeAudio();
+function canCallVideoPip(){return !!(window.AndroidCall?.videoPip&&localStream?.getVideoTracks().some(tr=>tr.readyState==='live'))}
+function arevMinCall(c=call){
+ if(!c||call!==c)return;
+ if(c.video&&canCallVideoPip()){window.AndroidCall.videoPip(c.cid);return}
+ minimizeCallToDock();
 }
+function bindCallSwipe(grip){
+ let swipe=null;
+ const cancel=e=>{if(swipe?.id===e.pointerId)swipe=null};
+ grip.addEventListener('pointerdown',e=>{
+  if(!call||grip.hidden||!e.isPrimary||e.button!==0)return;
+  swipe={id:e.pointerId,x:e.clientX,y:e.clientY,at:e.timeStamp,c:call};
+  try{grip.setPointerCapture(e.pointerId)}catch(_){}
+ });
+ grip.addEventListener('pointercancel',cancel);
+ grip.addEventListener('lostpointercapture',cancel);
+ grip.addEventListener('pointerup',e=>{
+  const start=swipe;if(!start||start.id!==e.pointerId)return;swipe=null;
+  const dy=e.clientY-start.y,dx=Math.abs(e.clientX-start.x);
+  if(!grip.hidden&&dy>=56&&dy>=dx*1.35&&e.timeStamp-start.at<=1200)arevMinCall(start.c);
+ });
+ // Keyboard and assistive activation keep the same action without making a touch tap collapse.
+ grip.addEventListener('click',e=>{if(e.detail===0&&!grip.hidden)arevMinCall()});
+}
+bindCallSwipe($('#arevCallGrip'));
 window.__arevRestoreActiveCall=()=>{const c=call;if(c?.cid&&localStream?.getAudioTracks()?.some(x=>x.readyState==='live')){applyCallOutput(c);window.AndroidCall?.active?.(c.cid,!!c.video,!!c.up)}};
 
 async function monitorVideoLink(c){
@@ -2863,8 +2887,8 @@ const schedList=()=>J(schedKey(),[]);
 const saveSchedList=a=>localStorage[schedKey()]=JSON.stringify(a);
 const pad2=n=>String(n).padStart(2,'0');
 const voiceAC=()=>({echoCancellation:false,noiseSuppression:false,autoGainControl:false,channelCount:1,sampleRate:48000});
-async function camGet(facing,sq,audio){return navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:facing},width:{ideal:sq?960:1920},height:{ideal:sq?720:1080},...(sq?{aspectRatio:{ideal:4/3},resizeMode:{ideal:'none'}}:{}),frameRate:(sq||audio)?{ideal:30,max:30}:{ideal:30}},audio:audio||false})}
-async function camGetExact(facing,sq,audio){return navigator.mediaDevices.getUserMedia({video:{facingMode:{exact:facing},width:{ideal:sq?960:1920},height:{ideal:sq?720:1080},...(sq?{aspectRatio:{ideal:4/3},resizeMode:{ideal:'none'}}:{}),frameRate:(sq||audio)?{ideal:30,max:30}:{ideal:30}},audio:audio||false})}
+async function camGet(facing,sq,audio){return navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:facing},width:{ideal:sq?1280:1920},height:{ideal:sq?960:1080},...(sq?{aspectRatio:{ideal:4/3},resizeMode:{ideal:'none'}}:{}),frameRate:(sq||audio)?{ideal:30,max:30}:{ideal:30}},audio:audio||false})}
+async function camGetExact(facing,sq,audio){return navigator.mediaDevices.getUserMedia({video:{facingMode:{exact:facing},width:{ideal:sq?1280:1920},height:{ideal:sq?960:1080},...(sq?{aspectRatio:{ideal:4/3},resizeMode:{ideal:'none'}}:{}),frameRate:(sq||audio)?{ideal:30,max:30}:{ideal:30}},audio:audio||false})}
 window.zoomBarRm=function(){const d=document.getElementById('zoomBar');if(d)d.remove()};
 window.zoomBar=function(min,max,step,val,cb){window.zoomBarRm();const d=document.createElement('div');d.id='zoomBar';d.style.cssText='position:fixed;left:50%;transform:translateX(-50%);bottom:calc(150px + env(safe-area-inset-bottom));width:min(78vw,320px);z-index:2147483000;display:flex;align-items:center;gap:10px;padding:8px 14px;border-radius:22px;background:rgba(0,0,0,.45);color:#fff;font:700 12px system-ui,sans-serif;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)';d.innerHTML='<span>−</span><input type="range" style="flex:1;min-width:0;accent-color:#fff"><span>+</span><b id="zbv" style="min-width:34px;text-align:right"></b>';const r=d.querySelector('input'),l=d.querySelector('#zbv');r.min=min;r.max=max;r.step=step||0.05;r.value=val;l.textContent=(+val).toFixed(1)+'×';r.addEventListener('input',()=>{const v=parseFloat(r.value);l.textContent=v.toFixed(1)+'×';try{cb(v)}catch(e){}});document.body.appendChild(d)};
 async function circleStart(prevEl,valid=()=>true,opt){const p=await circleStart0(prevEl,valid,opt);if(!valid()){p.stop();throw Error('capture closed')}window.__cz=1;try{window.zoomBar(1,4,0.05,1,v=>{window.__cz=v})}catch(e){p.stop();throw e}const st=p.stop,zoom=$('#zoomBar');p.stop=function(){if(zoom&&$('#zoomBar')===zoom){window.zoomBarRm();window.__cz=1}return st&&st.apply(this,arguments)};return p}
@@ -3960,7 +3984,7 @@ else if(a==='saveProfile')saveProfile();
 
 else if(a==='exportData'){deviceGate().then(ok=>{if(!ok)return;const o={};Object.keys(localStorage).filter(k=>k.startsWith('ps')).forEach(k=>o[k]=localStorage[k]);const l=document.createElement('a');l.href=URL.createObjectURL(new Blob([JSON.stringify(o)],{type:'application/json'}));l.download='arevchat-backup.json';l.click()})}
 else if(a==='logout'){uiAsk(t('lgAsk').replace('{u}',me),t('logout'),undefined,'logout').then(ok=>{if(ok)logout()})}
-else if(a==='callA'){closeSheet();startCall(false)}else if(a==='callV'){closeSheet();startCall(true)}else if(a==='rx')toggleRx(id,v);else if(a==='pinMsg')togglePin(id);else if(a==='delMsg')deleteMsg(id);else if(a==='copyMsg')copyMsg(id);else if(a==='contact')contactSheet(id);else if(a==='saveAlias')saveAlias(id);else if(a==='gotoPin'){window.__gotoPin(id)}else if(a==='copyTopic'){const tp=$('#tpIn').value;if(navigator.clipboard)navigator.clipboard.writeText(tp).then(()=>toast(t('copied')));}else if(a==='callYes')acceptCall();else if(a==='callNo')declineCall();else if(a==='minCall')arevMinCall();else if(a==='expandCall')window.__arevExpandCall();else if(a==='hang')endCall();else if(a==='spk')toggleSpk();else if(a==='mute')toggleMute();else if(a==='camOff')toggleCam();else if(a==='recVoice')recStart('voice');else if(a==='recCircle')recStart('circle');else if(a==='recCancel')recStop(false);else if(a==='recSend')recStop(true);else if(a==='chPass2')passStart();else if(a==='privMsg')privSheet('msg');else if(a==='privSeen')privSheet('seen');else if(a==='privSet')privSet(id,v);else if(a==='langOpen')langSheet();else if(a==='langSet')setLang(v);else if(a==='storyAdd'){stTab='photo';storySheet()}else if(a==='storyView')storyOpen(id);else if(a==='stTab'){stTab=v;storySheet()}else if(a==='stBg'){const tx=($('#stText')||{}).value||'';stBg=+v;storySheet();$('#stText').value=tx}else if(a==='stPublish')stPublish();else if(a==='stClose')storyClose();else if(a==='stDel')storyDel();else if(a==='vClose')closeViewer();else if(a==='chPass')passStart();else if(a==='savePass')savePass();else if(a==='pushText'){localStorage.psPushText=localStorage.psPushText==='0'?'1':'0';toast(localStorage.psPushText==='0'?t('pushTextOff'):t('pushTextOn'));renderSettings()}else if(a==='chatProtection')guardOpen(id);else if(a==='notifOn')enableNotif();else if(a==='notifAllow')notifAllow();else if(a==='pushInfo')pushSheet();else if(a==='install')installApp();
+else if(a==='callA'){closeSheet();startCall(false)}else if(a==='callV'){closeSheet();startCall(true)}else if(a==='rx')toggleRx(id,v);else if(a==='pinMsg')togglePin(id);else if(a==='delMsg')deleteMsg(id);else if(a==='copyMsg')copyMsg(id);else if(a==='contact')contactSheet(id);else if(a==='saveAlias')saveAlias(id);else if(a==='gotoPin'){window.__gotoPin(id)}else if(a==='copyTopic'){const tp=$('#tpIn').value;if(navigator.clipboard)navigator.clipboard.writeText(tp).then(()=>toast(t('copied')));}else if(a==='callYes')acceptCall();else if(a==='callNo')declineCall();else if(a==='expandCall')window.__arevExpandCall();else if(a==='hang')endCall();else if(a==='spk')toggleSpk();else if(a==='mute')toggleMute();else if(a==='camOff')toggleCam();else if(a==='recVoice')recStart('voice');else if(a==='recCircle')recStart('circle');else if(a==='recCancel')recStop(false);else if(a==='recSend')recStop(true);else if(a==='chPass2')passStart();else if(a==='privMsg')privSheet('msg');else if(a==='privSeen')privSheet('seen');else if(a==='privSet')privSet(id,v);else if(a==='langOpen')langSheet();else if(a==='langSet')setLang(v);else if(a==='storyAdd'){stTab='photo';storySheet()}else if(a==='storyView')storyOpen(id);else if(a==='stTab'){stTab=v;storySheet()}else if(a==='stBg'){const tx=($('#stText')||{}).value||'';stBg=+v;storySheet();$('#stText').value=tx}else if(a==='stPublish')stPublish();else if(a==='stClose')storyClose();else if(a==='stDel')storyDel();else if(a==='vClose')closeViewer();else if(a==='chPass')passStart();else if(a==='savePass')savePass();else if(a==='pushText'){localStorage.psPushText=localStorage.psPushText==='0'?'1':'0';toast(localStorage.psPushText==='0'?t('pushTextOff'):t('pushTextOn'));renderSettings()}else if(a==='chatProtection')guardOpen(id);else if(a==='notifOn')enableNotif();else if(a==='notifAllow')notifAllow();else if(a==='pushInfo')pushSheet();else if(a==='install')installApp();
 else if(a==='theme'){if(v==='custom'&&!localStorage.psCustom){themeSheet();return}theme=v;localStorage.psTheme=v;applyAll();render()}else if(a==='themeEdit')themeSheet();else if(a==='themeSave')themeSave();else if(a==='themeReset'){delete localStorage.psCustom;themeSheet()}else if(a==='turnSet')turnSheet();else if(a==='turnSave')turnSave()
 else if(a==='lang'){lang=v;localStorage.psLang2=v;applyAll();render()}});
 document.addEventListener('input',e=>{if(e.target.id==='schedWhen'||e.target.id==='schedText')updateSchedGo()});
