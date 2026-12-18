@@ -20,11 +20,11 @@ for (const file of ['index.html', 'android/app/src/main/assets/www/index.html'])
  assert.deepEqual(routes.splice(0), ['speaker', 'speaker', 'ear']);
 
  run('const old=call; call={cid:"b",video:true}; applyCallOutput(old);applyCallOutput(call);spkUi(call);toggleSpk()');
- assert.deepEqual(routes.splice(0), ['speaker']);
- assert.equal(control.hidden, true);
- assert.equal(control.style.display, 'none');
- run('window.__arevRestoreActiveCall()');
- assert.deepEqual(routes.splice(0), ['speaker']);
+ assert.deepEqual(routes.splice(0), ['speaker','ear']);
+ assert.equal(control.hidden, false);
+ assert.equal(control.style.display, 'grid');
+ run('window.__arevRestoreActiveCall();toggleSpk()');
+ assert.deepEqual(routes.splice(0), ['ear','speaker']);
  run('call=null;window.__arevRestoreActiveCall();toggleSpk()');
  assert.deepEqual(routes, []);
 
@@ -60,7 +60,7 @@ for (const file of ['index.html', 'android/app/src/main/assets/www/index.html'])
  assert.match(html, /if\(!stream\|\|call!==c\)return;\s+applyCallOutput\(c\)/);
  assert.match(html, /restoreCallAudioSession\(\);callRoute\('off'\)/);
 }
-console.log('PASS audio speaker toggle, video fixed output, and swipe-to-minimize for audio, native PiP, and web video');
+console.log('PASS audio speaker toggle, video speaker default and toggle, and swipe-to-minimize for audio, native PiP, and web video');
 
 const kt=fs.readFileSync('android/app/src/main/java/com/arevchat/app/MainActivity.kt','utf8');
 const native=kt.slice(kt.indexOf('private class CallSound'));
@@ -71,3 +71,48 @@ assert.match(native,/t.setPreferredDevice\(target\)/);
 assert.match(native,/outgoingTone = value == "out"\s+if \(outgoingTone\) applyRoute\(\)[\s\S]*?t.play\(\)/);
 assert.match(native,/track = null\s+outgoingTone = false\s+if \(value == "off"/);
 console.log('PASS outgoing ringback pins the selected built-in output before playback; incoming tone unchanged');
+
+async function verifyBrowserOutput(html) {
+ const ui=html.slice(html.indexOf('function canSwitchCallSpeaker'),html.indexOf('function showCall'));
+ const chosen=[],errors=[];
+ const rv={sinkId:'', async setSinkId(id){if(id==='failed')throw Error('output gone');chosen.push(id);this.sinkId=id}};
+ const select={children:[],value:'',replaceChildren(){this.children=[]},append(o){this.children.push(o)},setAttribute(){}};
+ const button={style:{},setAttribute(){},removeAttribute(){}};
+ const sys={enumerateDevices:async()=>[
+  {kind:'audiooutput',deviceId:'default',label:'Default',groupId:'one'},
+  {kind:'audiooutput',deviceId:'one',label:'Speaker',groupId:'one'},
+  {kind:'audiooutput',deviceId:'two',label:'Headphones',groupId:'two'},
+  {kind:'audiooutput',deviceId:'failed',label:'Disconnected',groupId:'three'},
+  {kind:'audioinput',deviceId:'mic',label:'Microphone'}
+ ]};
+ const ctx=vm.createContext({window:{},navigator:{mediaDevices:sys},
+  $:s=>({'#rv':rv,'#spkB':button,'#webSpkB':select}[s]),arevCallLabel:ru=>ru,
+  toast:m=>errors.push(m), Option:function(label,value){Object.assign(this,{label,value})}});
+ const run=script=>vm.runInContext(script,ctx);
+ run('let call={video:true};'+ui);
+ await run('showWebCallOutputs(call)');
+ assert.equal(select.hidden,false);
+ assert.deepEqual(select.children.map(x=>x.value),['','one','two','failed']);
+ select.value='two';await select.onchange();
+ assert.equal(rv.sinkId,'two');assert.deepEqual(chosen,['two']);
+ select.value='failed';await select.onchange();
+ assert.equal(select.value,'two');assert.equal(select.disabled,false);assert.equal(errors.length,1);
+ const pending=run("setWebCallOutput(call,'one');");
+ await run("call=null;setWebCallOutput(null,'')");
+ await pending;
+ assert.equal(rv.sinkId,'');assert.deepEqual(chosen,['two','']);
+ await run('call={video:false};showWebCallOutputs(call)');assert.equal(select.hidden,true);
+ await run('call={video:true};showWebCallOutputs(call)');
+ sys.enumerateDevices=async()=>[{kind:'audiooutput',deviceId:'default'}];
+ await run('showWebCallOutputs(call)');assert.equal(select.hidden,true);
+ sys.selectAudioOutput=async()=>({deviceId:'two'});
+ run('spkUi(call);toggleSpk()');
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(button.hidden,false);assert.equal(rv.sinkId,'two');
+ delete rv.setSinkId;
+ run('spkUi(call)');assert.equal(button.hidden,true);
+}
+Promise.all(['index.html','android/app/src/main/assets/www/index.html']
+ .map(path=>verifyBrowserOutput(fs.readFileSync(path,'utf8'))))
+ .then(()=>console.log('PASS browser output selection, no silent toggle on unsupported browsers, and default restoration'),
+ err=>{console.error(err);process.exitCode=1});
