@@ -428,15 +428,11 @@ html body .bubble.me:not(.sysm):not([data-mid]){background:linear-gradient(180de
 #composer textarea#cIn{flex:1;min-width:0;margin:0;resize:none;overflow-y:auto;height:44px;min-height:44px;max-height:128px;line-height:20px;padding:12px 14px;box-sizing:border-box;font:inherit;font-size:16px;color:var(--text);background:transparent!important;border:0!important;border-radius:22px!important;outline:0!important;box-shadow:none!important;-webkit-appearance:none;appearance:none;scrollbar-width:none}
 #composer textarea#cIn::-webkit-scrollbar{display:none}
 
-/* Camera permission and the first frame are asynchronous; acknowledge the tap immediately. */
-#composer #recCB,#recCameraStatus button{touch-action:manipulation}
-#recCameraStatus:not([hidden]){
- position:fixed;right:12px;bottom:calc(74px + env(safe-area-inset-bottom));z-index:110;
- display:flex;align-items:center;gap:8px;max-width:calc(100vw - 24px);
- border:1px solid var(--ar-line,var(--line));border-radius:16px;padding:2px 6px 2px 14px;
- background:var(--ar-card,var(--card));color:var(--ar-text,var(--text));box-shadow:0 6px 18px #0003;
-}
-#recCameraStatus button{min-height:44px;padding-inline:10px;width:auto;color:var(--ar-accent,var(--a))}
+/* Open the real viewfinder while waiting for the camera's first frame. */
+#composer #recCB{touch-action:manipulation}
+html body #rec.rec-opening{animation:none!important}
+html body #rec.rec-opening :is(#recPill,#recF,#recFl,#recS,#zoomBar){display:none!important}
+html body #rec.rec-opening #recPrev{visibility:hidden}
 #composer.hasT #recCB,#composer.hasT #recVB{display:none!important}
 #composer:not(.hasT) #sendB{display:none!important}
 .mtx{white-space:pre-wrap}
@@ -685,7 +681,6 @@ html.arev-pip #call video#lv{top:auto!important;bottom:5%!important;right:4%!imp
 html.arev-pip #call:not(.arev-remote-frame) video#lv{inset:0!important;width:100%!important;height:100%!important;object-fit:contain!important;border:0!important;border-radius:0!important;background:#000!important}
 html.arev-pip #call.arev-camera-off video#lv{visibility:hidden!important}
 </style><div id="call"><button type="button" id="arevCallMin" data-act="minCall" hidden></button><video id="rv" autoplay playsinline style="display:none"></video><div id="callAv"></div><video id="lv" autoplay playsinline muted style="display:none;visibility:hidden"></video><div class="ctl"><button id="spkB" data-act="spk" style="font-size:26px"></button><button id="muteB" data-act="mute"></button><button id="camB" data-act="camOff"></button><button class="end" data-act="hang" id="hangB"></button></div></div>
-<div id="recCameraStatus" hidden><span role="status"></span><button type="button" class="ibtn" data-act="recCancel"></button></div>
 <div id="rec"><div id="recCircleHead"><b id="recCircleTitle"></b></div><video id="recPrev" muted playsinline></video><div class="rrow"><span class="dot"></span><b id="recT">0:00</b><button class="ibtn" id="recF" data-act="recFlip" style="display:none;font-size:20px">🔄</button><button class="ibtn" id="recX" data-act="recCancel"></button><button class="ibtn accent" id="recS" data-act="recSend"></button></div></div><div id="nbn"></div><div id="toast"></div>
 <div id="stv"><div id="stBars"></div><div id="stHead"></div><div id="stBody"></div></div>
 <div id="viewer"><button class="ibtn vx" data-act="vClose">✕</button><img id="vImg" alt=""></div>
@@ -697,7 +692,7 @@ html.arev-pip #call.arev-camera-off video#lv{visibility:hidden!important}
 <script src="js/history-transfer.js?v=148-sync-media"></script>
 <script src="js/account-status.js"></script>
 <script src="js/account-reuse.js"></script>
-<script src="js/app-release.js?build=156"></script>
+<script src="js/app-release.js?build=157"></script>
 <script src="js/sent-sound.js?v=153"></script>
 <script src="js/linked-text.js?v=148-sync-media"></script>
 <script src="js/device-auth.js?v=148-sync-media"></script>
@@ -2272,17 +2267,16 @@ if(view==='chat'&&chat===k&&!document.hidden){drawMsgs();markRead(k)}else{if(!ol
 }else notifyLocal(nickOf(u),preview({kind:o.kind,mid:1}),msgNotificationTag(u,o.id))}if(view==='chats')drawChatList();updateNavBadge()}}}catch(e){if(evId)delete seen[evId];if(!String(url).startsWith('rtc:')&&owner===me&&relay===fam&&attempt<3&&mediaReadRetries<12){mediaReadRetries++;setTimeout(()=>{mediaReadRetries--;if(owner===me&&relay===fam)void recvMedia(o,url,evId,old,arrival,attempt+1,peerIdentity)},[900,2400,6000][attempt])}}finally{mediaReceiving.delete(incomingKey)}}
 /* ---- voice messages & video circles ---- */
 let rec=null,recPending=null;
-function recCircleRequest(on){
- const b=$('#recCB'),status=$('#recCameraStatus');
- if(b){
-  b.classList.toggle('rec-requested',on);
-  if(on)b.setAttribute('aria-busy','true');else b.removeAttribute('aria-busy');
-  b.setAttribute('aria-label',on?AT('Отменить открытие камеры','Cancel opening camera'):AT('Записать кружок','Record video message'));
- }
- if(status){
-  status.hidden=!on;
-  status.querySelector('[role=status]').textContent=on?AT('Открываю камеру…','Opening camera…'):'';
-  status.querySelector('button').textContent=AT('Отмена','Cancel');
+function recCircleRequest(on,ready=false){
+ const panel=$('#rec'),preview=$('#recPrev');
+ panel.classList.toggle('rec-opening',on);
+ if(on){
+  panel.classList.remove('voice');panel.style.display='flex';
+  $('#recX').textContent=AT('Отмена','Cancel');
+  try{window.__recViz&&window.__recViz(null,'circle',true)}catch(e){}
+ }else if(!ready){
+  try{window.__recStopViz&&window.__recStopViz()}catch(e){}
+  panel.style.display='none';preview.srcObject=null;
  }
 }
 function cancelCircleRequest(){
@@ -2320,7 +2314,7 @@ const dur=Math.round((Date.now()-r.t0)/1000);if(dur<1){toast(t('recShort'));retu
 sendRec(r.target,kind,new Blob(r.chunks,{type:mr.mimeType||mime||(kind==='circle'?'video/webm':'audio/webm')}),dur,p)};
 try{mr.start(500)}catch(e){stopCapture(st);if(pipe)pipe.stop();if(circle)recCircleRequest(false);toast(t('noMedia'));return}
 r.t0=Date.now();rec=r;
-if(circle){document.body.classList.add('arev-recording-circle');recCircleRequest(false);$('#recX').textContent=AT('Отмена','Cancel')}
+if(circle){document.body.classList.add('arev-recording-circle');recCircleRequest(false,true);$('#recX').textContent=AT('Отмена','Cancel')}
 $('#rec').style.display='flex';$('#rec').classList.toggle('voice',kind!=='circle');try{window.__recViz&&window.__recViz(st,kind)}catch(e){}$('#recPrev').style.display=kind==='circle'?'block':'none';$('#recT').textContent='0:00';
 $('#recF').style.display=kind==='circle'?'':'none';if(kind==='circle'&&pipe)pipe.attach($('#recPrev'));
 r.iv=setInterval(()=>{const x=Math.round((Date.now()-r.t0)/1000);$('#recT').textContent=fmtDur(x);if(x>=(kind==='circle'?40:300))recStop(true)},300)}
@@ -6381,7 +6375,7 @@ html body #rec.voice #recW{display:flex}
 function home(){var row=document.querySelector('#rec .rrow');if(!row)return;var t=document.getElementById('recT'),d=row.parentNode&&document.querySelector('#rec .dot');var pill=document.getElementById('recPill');if(pill){if(t&&t.parentNode===pill)row.insertBefore(t,row.firstChild);var dd=pill.querySelector('.dot');if(dd)row.insertBefore(dd,row.firstChild);document.getElementById('recCircleHead').appendChild(pill)}var c=document.getElementById('recCirc');if(c){var pv=document.getElementById('recPrev');if(pv&&pv.parentNode===c)document.getElementById('rec').insertBefore(pv,row)}}
 window.__recStopViz=function(){clearInterval(iv);iv=0;cancelAnimationFrame(raf);raf=0;try{ac&&ac.close()}catch(e){}ac=null;var w=document.getElementById('recW');if(w)w.innerHTML='';var c=document.getElementById('recCirc');if(c)c.classList.remove('on')};
 function ring(t0){var p=document.getElementById('recRingP');if(!p)return;var f=Math.min(1,(Date.now()-t0)/40000);p.style.strokeDashoffset=String(C2*(1-f));raf=requestAnimationFrame(function(){ring(t0)})}
-window.__recViz=function(st,kind){window.__recStopViz();var rec=document.getElementById('rec'),row=rec&&rec.querySelector('.rrow');if(!row)return;home();
+window.__recViz=function(st,kind,opening=false){window.__recStopViz();var rec=document.getElementById('rec'),row=rec&&rec.querySelector('.rrow');if(!row)return;home();
 if(kind==='circle'){var c=document.getElementById('recCirc');var pv=document.getElementById('recPrev');
  var zoom=document.getElementById('zoomBar');
  if(zoom&&!zoom.querySelector('.recZoomOptions')){
@@ -6398,7 +6392,7 @@ if(kind==='circle'){var c=document.getElementById('recCirc');var pv=document.get
  var title=document.getElementById('recCircleTitle');title.textContent=AT('Запись кружка','Video message');
  var flip=document.getElementById('recF');flip.innerHTML='<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 8h4l2-2h3l2 2h3v11H5z"/><path d="M9 13a3 3 0 0 1 4.7-2.5L15 12m0 0h-2m2 0v-2m0 4a3 3 0 0 1-4.7 2.5L9 15m0 0h2m-2 0v2"/></svg>';
  [['recF','Переключить камеру','Switch camera'],['recX','Отменить запись','Cancel recording'],['recS','Отправить кружок','Send video message']].forEach(([id,ru,en])=>document.getElementById(id).setAttribute('aria-label',AT(ru,en)));if(!c){c=document.createElement('div');c.id='recCirc';c.innerHTML='<svg id="recRing" viewBox="0 0 100 100"><circle cx="50" cy="50" r="46" fill="none" stroke="rgba(255,255,255,.2)" stroke-width="2.4"/><circle id="recRingP" cx="50" cy="50" r="46" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-dasharray="'+C2+'" stroke-dashoffset="'+C2+'" transform="rotate(-90 50 50)"/></svg><div id="recPill"></div>';rec.insertBefore(c,row)}
-c.insertBefore(pv,c.firstChild);if(zoom)rec.insertBefore(zoom,row);var pill=document.getElementById('recPill'),t=document.getElementById('recT'),d=rec.querySelector('.dot');row.insertBefore(pill,row.firstChild);pill.appendChild(d);pill.appendChild(t);c.classList.add('on');var p=document.getElementById('recRingP');p.style.strokeDashoffset=String(C2);ring(Date.now());return}
+c.insertBefore(pv,c.firstChild);if(zoom)rec.insertBefore(zoom,row);var pill=document.getElementById('recPill'),t=document.getElementById('recT'),d=rec.querySelector('.dot');row.insertBefore(pill,row.firstChild);pill.appendChild(d);pill.appendChild(t);c.classList.add('on');var p=document.getElementById('recRingP');p.style.strokeDashoffset=String(C2);if(!opening)ring(Date.now());return}
 document.getElementById('recX').innerHTML=ic('close');
 document.getElementById('recX').setAttribute('aria-label',AT('Отменить запись','Cancel recording'));
 document.getElementById('recS').setAttribute('aria-label',AT('Отправить голосовое','Send voice message'));

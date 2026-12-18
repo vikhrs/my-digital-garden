@@ -9,12 +9,12 @@ async function run(file) {
  const classes = new Set();
  const row = {dataset:{chat:'me::peer'},isConnected:true,style:{removeProperty(key){delete this[key]}},
    classList:{add:k=>classes.add(k),remove:k=>classes.delete(k)}};
- const label = {}, cancel = {}, status = {hidden:true,querySelector:s=>s==='button'?cancel:label};
- const button = {classList:{toggle:(k,on)=>on?classes.add(k):classes.delete(k)},setAttribute(){},removeAttribute(){}};
+ const panel={style:{display:'none'},classList:{toggle:(k,on)=>on?classes.add(k):classes.delete(k),remove:k=>classes.delete(k)}};
+ const preview = {},cancel={};
  let called = 0,requestCamera,showError = 0;
  const ctx = vm.createContext({window:{},view:'chats',me:'me',SYSU:'system',AT:s=>s,t:s=>s,AbortController,
    fam:{},peerOf:()=> 'peer',mediaTarget:()=>({}),mediaAllowed:()=>true,mediaCancelled(){},
-   $:s=>s==='#recCB'?button:s==='#recCameraStatus'?status:null,
+   $:s=>({'#rec':panel,'#recPrev':preview,'#recX':cancel}[s]),
    document:{addEventListener:(name,f)=>events[name]=f},
    setTimeout:f=>timers.push(f),requestAnimationFrame:()=>1,cancelAnimationFrame(){},
    stopCapture(){},toast(){showError++},circleStart:()=>new Promise((resolve,reject)=>{requestCamera={resolve,reject}})});
@@ -28,21 +28,22 @@ async function run(file) {
  assert.match(html,/key:\(window\.__arch\?'archived-chat:':'chat:'\)\+it\.k/);
 
  const first = vm.runInContext("recStart('circle')",ctx);
- assert.equal(status.hidden,false);assert.equal(label.textContent,'Открываю камеру…');assert(requestCamera);
+ assert.equal(panel.style.display,'flex');assert(classes.has('rec-opening'));assert(requestCamera);
+ assert(!html.includes('id="recCameraStatus"'));
  vm.runInContext('recStop(false)',ctx);
- assert.equal(status.hidden,true);
+ assert.equal(panel.style.display,'none');assert(!classes.has('rec-opening'));
  let stopped = 0;
  requestCamera.resolve({out:{},stop(){stopped++}});
  await first;
  assert.equal(stopped,1);
  assert.equal(showError,0);
  const second = vm.runInContext("recStart('circle')",ctx);
- assert.equal(status.hidden,false);
+ assert.equal(panel.style.display,'flex');
  requestCamera.reject(new Error('permission denied'));
  await second;
- assert.equal(status.hidden,true);
+ assert.equal(panel.style.display,'none');assert(!classes.has('rec-opening'));
  assert.equal(showError,1);
 }
 Promise.all(['index.html','android/app/src/main/assets/www/index.html'].map(run)).then(
- ()=>console.log('PASS swipe cleanup, cancelled gesture, archive row scope, immediate camera status and cancel on both clients'),
+ ()=>console.log('PASS swipe cleanup, cancelled gesture, archive row scope, immediate viewfinder and cancel on both clients'),
  err=>{console.error(err);process.exitCode=1});
