@@ -900,11 +900,15 @@ private class CallSound(private val context: Context, private val audio: AudioMa
     private var current = "off"
     val isActive: Boolean get() = current != "off"
     private var track: AudioTrack? = null
-    // Do not touch the system communication route until ArevChat owns an active call.
+    private val routeHandler = Handler(Looper.getMainLooper())
+    private val settleRoute = Runnable { if (isActive) applyRoute() }
+    // WebView can change audio mode as its microphone/output streams come up.
+    // Recheck the requested route during startup, never after hangup.
     fun setRoute(value: String) {
+        routeHandler.removeCallbacks(settleRoute)
         if (value == "off") {
             tone("off")
-            if (current == "off") return
+            if (!isActive) return
             current = "off"
             runCatching {
                 if (Build.VERSION.SDK_INT >= 31) audio.clearCommunicationDevice()
@@ -914,14 +918,27 @@ private class CallSound(private val context: Context, private val audio: AudioMa
             return
         }
         current = value
-        runCatching { audio.mode = AudioManager.MODE_IN_COMMUNICATION }
-        val type = if (value == "ear") AudioDeviceInfo.TYPE_BUILTIN_EARPIECE else AudioDeviceInfo.TYPE_BUILTIN_SPEAKER
-        val selected = if (Build.VERSION.SDK_INT >= 31) {
-            runCatching { audio.availableCommunicationDevices.firstOrNull { it.type == type }
-                ?.let(audio::setCommunicationDevice) ?: false }.getOrDefault(false)
-        } else false
-        if (!selected) runCatching { audio.isSpeakerphoneOn = value == "speaker" }
+        applyRoute()
+        routeHandler.postDelayed(settleRoute, 150L)
+        routeHandler.postDelayed(settleRoute, 550L)
     }
+
+    private fun applyRoute() {
+        val speaker = current == "speaker"
+        runCatching {
+            if (audio.mode != AudioManager.MODE_IN_COMMUNICATION) audio.mode = AudioManager.MODE_IN_COMMUNICATION
+            if (Build.VERSION.SDK_INT >= 31) {
+                val type = if (speaker) AudioDeviceInfo.TYPE_BUILTIN_SPEAKER else AudioDeviceInfo.TYPE_BUILTIN_EARPIECE
+                val target = audio.availableCommunicationDevices.firstOrNull { it.type == type }
+                if (target != null && audio.communicationDevice?.id != target.id) {
+                    audio.setCommunicationDevice(target)
+                }
+            } else if (audio.isSpeakerphoneOn != speaker) {
+                audio.isSpeakerphoneOn = speaker
+            }
+        }
+    }
+
     fun tone(value: String) {
         track?.let { old -> runCatching { old.stop() }; old.release() }
         track = null

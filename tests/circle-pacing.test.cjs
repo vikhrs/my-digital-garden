@@ -18,6 +18,6 @@ async function scenario(manual){
  a.equal(out.out.getAudioTracks()[0],audio);a.equal(preview.srcObject.getVideoTracks()[0],out.out.getVideoTracks()[0]);a.equal(capture.width,540);
  if(manual){a.deepEqual(sent,paint);a.deepEqual(calls,[0])}else{a.deepEqual(calls,[0,30]);a(tracks[0].stopped)}
  out.stop();a.equal(callbacks.size,0);a(audio.stopped&&camera.stopped&&tracks.every(t=>t.stopped));a.equal(removed,1);
- a.deepEqual(JSON.parse(vm.runInContext('JSON.stringify(circleRecorderOptions())',c)),{videoBitsPerSecond:1100000,audioBitsPerSecond:64000});
+ a.deepEqual(JSON.parse(vm.runInContext('JSON.stringify(circleRecorderOptions())',c)),{videoBitsPerSecond:1350000,audioBitsPerSecond:64000});
 }
 Promise.all([scenario(true),scenario(false)]).then(()=>console.log('PASS mocked 30fps camera: one frame every 33ms, manual + legacy fallback, same preview and recorder, audio and cleanup preserved')).catch(e=>{console.error(e);process.exit(1)});
