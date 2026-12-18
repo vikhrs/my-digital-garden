@@ -1,7 +1,7 @@
 // Video notes are viewed in a small circle. Encode for that display size
 // instead of uploading a standard high-bitrate 720p video.
 const CIRCLE_PROFILE=Object.freeze({
- side:480,fps:30,videoBitsPerSecond:1100000,audioBitsPerSecond:64000
+ side:540,fps:30,videoBitsPerSecond:1100000,audioBitsPerSecond:64000
 });
 const circleRecorderOptions=()=>({
  videoBitsPerSecond:CIRCLE_PROFILE.videoBitsPerSecond,

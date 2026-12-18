@@ -684,11 +684,11 @@ html.arev-pip #call.arev-camera-off video#lv{visibility:hidden!important}
 <script src="js/supabase.js"></script>
 <script src="js/peerjs.js"></script>
 <script src="js/chat-history.js"></script>
-<script src="js/media-target.js?v=155"></script>
+<script src="js/media-target.js?v=159"></script>
 <script src="js/history-transfer.js?v=148-sync-media"></script>
 <script src="js/account-status.js"></script>
 <script src="js/account-reuse.js"></script>
-<script src="js/app-release.js?build=158"></script>
+<script src="js/app-release.js?build=159"></script>
 <script src="js/sent-sound.js?v=153"></script>
 <script src="js/linked-text.js?v=148-sync-media"></script>
 <script src="js/device-auth.js?v=148-sync-media"></script>
@@ -2847,8 +2847,8 @@ const schedList=()=>J(schedKey(),[]);
 const saveSchedList=a=>localStorage[schedKey()]=JSON.stringify(a);
 const pad2=n=>String(n).padStart(2,'0');
 const voiceAC=()=>({echoCancellation:false,noiseSuppression:false,autoGainControl:false,channelCount:1,sampleRate:48000});
-async function camGet(facing,sq,audio){return navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:facing},width:{ideal:sq?640:1920},height:{ideal:sq?480:1080},...(sq?{aspectRatio:{ideal:4/3},resizeMode:{ideal:'none'}}:{}),frameRate:(sq||audio)?{ideal:30,max:30}:{ideal:30}},audio:audio||false})}
-async function camGetExact(facing,sq,audio){return navigator.mediaDevices.getUserMedia({video:{facingMode:{exact:facing},width:{ideal:sq?640:1920},height:{ideal:sq?480:1080},...(sq?{aspectRatio:{ideal:4/3},resizeMode:{ideal:'none'}}:{}),frameRate:(sq||audio)?{ideal:30,max:30}:{ideal:30}},audio:audio||false})}
+async function camGet(facing,sq,audio){return navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:facing},width:{ideal:sq?960:1920},height:{ideal:sq?720:1080},...(sq?{aspectRatio:{ideal:4/3},resizeMode:{ideal:'none'}}:{}),frameRate:(sq||audio)?{ideal:30,max:30}:{ideal:30}},audio:audio||false})}
+async function camGetExact(facing,sq,audio){return navigator.mediaDevices.getUserMedia({video:{facingMode:{exact:facing},width:{ideal:sq?960:1920},height:{ideal:sq?720:1080},...(sq?{aspectRatio:{ideal:4/3},resizeMode:{ideal:'none'}}:{}),frameRate:(sq||audio)?{ideal:30,max:30}:{ideal:30}},audio:audio||false})}
 window.zoomBarRm=function(){const d=document.getElementById('zoomBar');if(d)d.remove()};
 window.zoomBar=function(min,max,step,val,cb){window.zoomBarRm();const d=document.createElement('div');d.id='zoomBar';d.style.cssText='position:fixed;left:50%;transform:translateX(-50%);bottom:calc(150px + env(safe-area-inset-bottom));width:min(78vw,320px);z-index:2147483000;display:flex;align-items:center;gap:10px;padding:8px 14px;border-radius:22px;background:rgba(0,0,0,.45);color:#fff;font:700 12px system-ui,sans-serif;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)';d.innerHTML='<span>−</span><input type="range" style="flex:1;min-width:0;accent-color:#fff"><span>+</span><b id="zbv" style="min-width:34px;text-align:right"></b>';const r=d.querySelector('input'),l=d.querySelector('#zbv');r.min=min;r.max=max;r.step=step||0.05;r.value=val;l.textContent=(+val).toFixed(1)+'×';r.addEventListener('input',()=>{const v=parseFloat(r.value);l.textContent=v.toFixed(1)+'×';try{cb(v)}catch(e){}});document.body.appendChild(d)};
 async function circleStart(prevEl,valid=()=>true,opt){const p=await circleStart0(prevEl,valid,opt);if(!valid()){p.stop();throw Error('capture closed')}window.__cz=1;try{window.zoomBar(1,4,0.05,1,v=>{window.__cz=v})}catch(e){p.stop();throw e}const st=p.stop,zoom=$('#zoomBar');p.stop=function(){if(zoom&&$('#zoomBar')===zoom){window.zoomBarRm();window.__cz=1}return st&&st.apply(this,arguments)};return p}

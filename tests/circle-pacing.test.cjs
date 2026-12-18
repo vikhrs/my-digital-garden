@@ -15,7 +15,7 @@ async function scenario(manual){
  const out=await vm.runInContext('circleStart0(preview,()=>true,{combined:true})',c);
  for(let i=1;i<=30;i++){now=i*1000/30;const [k,fn]=callbacks.entries().next().value;callbacks.delete(k);fn(now,{mediaTime:i/30})}
  a.equal(paint.length,31);a.equal(Math.round(Math.max(...paint.slice(1).map((t,i)=>t-paint[i]))),33);
- a.equal(out.out.getAudioTracks()[0],audio);a.equal(preview.srcObject.getVideoTracks()[0],out.out.getVideoTracks()[0]);a.equal(capture.width,480);
+ a.equal(out.out.getAudioTracks()[0],audio);a.equal(preview.srcObject.getVideoTracks()[0],out.out.getVideoTracks()[0]);a.equal(capture.width,540);
  if(manual){a.deepEqual(sent,paint);a.deepEqual(calls,[0])}else{a.deepEqual(calls,[0,30]);a(tracks[0].stopped)}
  out.stop();a.equal(callbacks.size,0);a(audio.stopped&&camera.stopped&&tracks.every(t=>t.stopped));a.equal(removed,1);
  a.deepEqual(JSON.parse(vm.runInContext('JSON.stringify(circleRecorderOptions())',c)),{videoBitsPerSecond:1100000,audioBitsPerSecond:64000});
