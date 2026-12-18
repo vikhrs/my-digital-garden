@@ -201,9 +201,12 @@ async function login(cArg){
   const gen=Number(rec.gs)||0;
   const generationSince=Number.isSafeInteger(gen)&&gen>0&&gen<=Date.now()+120000&&claim.publicId?gen:(old.ruid===rec.r?old.generationSince||0:0);
   db[rec.u]=Object.assign(old.ruid===rec.r&&!old.peer&&!old.bot&&!old.sys?old:{},{publicId:claim.publicId,publicName:claim.publicName,nick:rec.n,salt:'',hash:'code:'+rec.u,fam:rec.f||'',bio:rec.b||'',ruid:rec.r,rt:claim.rt,generationSince,lc:'',lcT:0,t:Date.now()});
-  saveUsers(db);E.textContent='';localStorage.gLoginPend='1';await start(rec.u,history);
+  saveUsers(db);
+  let mediaJob;
+  if(history&&rec.history?.media)try{mediaJob=await rememberCodeMedia(rec.u,rec.r,rec.history,history)}catch(_){}
+  E.textContent='';localStorage.gLoginPend='1';await start(rec.u,history);
   if(rec.link)try{await window.arevLinkedText?.accept(rec.u,rec.r,rec.link)}catch(_){}
-  if(history&&rec.history?.media){try{await rememberCodeMedia(rec.u,rec.r,rec.history,history)}catch(_){}}
+  if(mediaJob)runCodeMedia(mediaJob,history);
  }catch(e){E.textContent=e?.message||w('Не удалось войти.','Sign-in failed.')}finally{arevAuthBusy=false}
 }
 
@@ -223,7 +226,7 @@ const codeMediaRefresh=(k,mid)=>{
 async function rememberCodeMedia(u,r,d,s){
  const job={u,r,d,rooms:s.rooms.map(a=>[a[0]]),until:Date.now()+CODE_TTL};
  if(d.media.v===2&&typeof guardWrite==='function')try{await guardWrite(codeMediaSlot(u,r),job)}catch(_){}
- return runCodeMedia(job,s)
+ return job
 }
 function runCodeMedia(job,s={rooms:job.rooms}){
  if(me!==job.u||users()[job.u]?.ruid!==job.r||job.until<=Date.now()||codeMediaJob===job.d?.media?.topic)return;
@@ -232,6 +235,18 @@ function runCodeMedia(job,s={rooms:job.rooms}){
  void window.arevHistoryTransfer.receiveMedia(job.u,job.r,job.d,s,undefined,undefined,codeMediaRefresh)
   .then(n=>{if(n&&me===job.u)codeMediaRefresh()})
   .catch(()=>{}).finally(()=>{if(codeMediaJob===topic)codeMediaJob=null})
+}
+async function retryCodeAttachment(k,id,from){
+ const owner=me,registration=users()[owner]?.ruid;
+ if(!owner||!registration)return false;
+ void resumeCodeMedia();
+ try{
+  if(await window.arevHistoryTransfer.recoverAvailable(owner,registration,k,id,from)){
+   if(me===owner&&users()[owner]?.ruid===registration)codeMediaRefresh(k);
+   return true
+  }
+ }catch(_){}
+ return false
 }
 async function resumeCodeMedia(){
  const u=me,r=users()[u]?.ruid;if(!u||!r||typeof guardRead!=='function')return;

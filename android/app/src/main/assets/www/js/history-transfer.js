@@ -202,6 +202,24 @@
   const raw=await guardDecryptMedia(bytes,m,peer);
   return raw?.byteLength?new Blob([raw],{type:safeMime(m.mime)}):null;
  }
+ // The snapshot's media ID authenticates the download. An existing message
+ // on this device may already use a different local cache ID for the same file.
+ function localMediaTarget(owner,k,id,from){
+  if(!own(owner,k))return null;
+  const x=msgs(k).find(v=>v.id===id&&v.from===from&&!v.del);
+  return x&&typeof x.mid==='string'&&mediaId.test(x.mid)?x:null;
+ }
+ async function recoverAvailable(owner,uid,k,id,from){
+  const live=()=>me===owner&&String(users()[owner]?.ruid||'')===uid;
+  if(!live())return false;
+  const item=localMediaTarget(owner,k,id,from);
+  if(!item||!item.url)return false;
+  if(await idbGet(item.mid))return live()&&localMediaTarget(owner,k,id,from)?.mid===item.mid;
+  const blob=await recoverSourceFile(owner,k,item);
+  if(!blob?.size||!live()||localMediaTarget(owner,k,id,from)?.mid!==item.mid)return false;
+  await idbPut(item.mid,blob);
+  return live();
+ }
  async function receiveStream(owner,uid,m,s,interval,attempts,onFile){
   const live=()=>me===owner&&String(users()[owner]?.ruid||'')===uid;
   const key=await loadKey(unb64u(m.key),'decrypt'),rooms=new Set(s.rooms.map(r=>r[0]).filter(k=>own(owner,k)));
@@ -227,15 +245,19 @@
    for(const [mid,v] of pending){
     if(!live())return saved;
     if(Date.now()<v.retryAt)continue;
-    const [k,id,,from,mime,size]=v.label,original={id,mid,from};
-    if(!mediaMessage(k,original)||total+size>transferLimit){pending.delete(mid);settled.add(mid);continue}
+    const [k,id,,from,mime,size]=v.label,target=localMediaTarget(owner,k,id,from);
+    if(!target||total+size>transferLimit){pending.delete(mid);settled.add(mid);continue}
     try{
-     if(!await idbGet(mid)){
+     if(!await idbGet(target.mid)){
       const r=await sbFileFetch(v.url);if(!r.ok)throw Error('Media unavailable');
       const buf=await r.arrayBuffer();if(buf.byteLength!==size+28)throw Error('Wrong file length');
       const clear=await crypto.subtle.decrypt({name:'AES-GCM',iv:buf.slice(0,12),additionalData:mediaAad(m.topic,v.label)},key,buf.slice(12));
       if(!live())return saved;
-      if(mediaMessage(k,original)){await idbPut(mid,new Blob([clear],{type:mime}));total+=size;saved++;onFile?.(k,mid)}
+      const latest=localMediaTarget(owner,k,id,from);
+      if(latest){
+       await idbPut(latest.mid,new Blob([clear],{type:mime}));
+       total+=size;saved++;onFile?.(k,latest.mid)
+      }
      }
      pending.delete(mid);settled.add(mid)
     }catch(_){v.tries++;v.retryAt=Date.now()+Math.min(15000,interval*2**Math.min(v.tries-1,4))}
@@ -350,5 +372,5 @@
   }
   return saved
  }
- window.arevHistoryTransfer=Object.freeze({pack,fetch:fetchHistory,apply,publishMedia,receiveMedia,resumePublishedMedia,sourceStatus});
+ window.arevHistoryTransfer=Object.freeze({pack,fetch:fetchHistory,apply,publishMedia,receiveMedia,resumePublishedMedia,sourceStatus,recoverAvailable});
 })();

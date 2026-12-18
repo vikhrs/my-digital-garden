@@ -172,6 +172,43 @@ function fixture(){
   assert.equal(await target.ctx.window.arevHistoryTransfer.receiveMedia(owner,generation,d,history,1,25),missing?0:1,firstFailure);
   if(!missing)assert.deepEqual(new Uint8Array(await target.media.get(id).arrayBuffer()),new Uint8Array([19,4,91]));
  }
+ // A previously shown placeholder keeps its own local ID through a history merge.
+ // The authenticated manifest must restore the file under that existing local ID.
+ const j=fixture(),sourceMid='source_media_id',targetMid='target_media_id',message='previous-placeholder';
+ const mediaMeta={id:message,from:other,mid:sourceMid,kind:'image',t:100};
+ const sender=j.device({alice:fresh()},{[room]:[mediaMeta]});
+ sender.media.set(sourceMid,new Blob([new Uint8Array([9,8,7])],{type:'image/png'}));
+ const senderTransfer=sender.ctx.window.arevHistoryTransfer;
+ const ref=await senderTransfer.pack(owner,c);
+ const receiver=j.device({alice:fresh()},{[room]:[{...mediaMeta,mid:targetMid}]});
+ const receiverTransfer=receiver.ctx.window.arevHistoryTransfer;
+ const oldHistory=await receiverTransfer.fetch(owner,generation,ref);
+ assert.equal(await receiverTransfer.apply(owner,oldHistory),true);
+ assert.equal(receiver.ctx.MEM[room][0].mid,targetMid);
+ await senderTransfer.publishMedia(ref);
+ const hydrated=[];
+ assert.equal(await receiverTransfer.receiveMedia(owner,generation,ref,oldHistory,1,25,(k,mid)=>hydrated.push([k,mid])),1);
+ assert.deepEqual(hydrated,[[room,targetMid]]);
+ assert.deepEqual([...new Uint8Array(await receiver.media.get(targetMid).arrayBuffer())],[9,8,7]);
+ assert.equal(receiver.media.has(sourceMid),false);
+ receiver.media.delete(targetMid);
+ receiver.ctx.MEM[room][0].del=1;
+ assert.equal(await receiverTransfer.receiveMedia(owner,generation,ref,oldHistory,1,25),0);
+ assert.equal(receiver.media.has(targetMid),false);
+ // If a valid original is still on the server and the current device can
+ // decrypt it normally, a direct retry also restores the local cache.
+ const directUrl='sbc:fc_0123456789abcdef01234567:1';
+ receiver.ctx.MEM[room][0]={...mediaMeta,mid:targetMid,url:directUrl,mime:'image/png'};
+ receiver.ctx.mediaDurableUrl=url=>url===directUrl;
+ receiver.ctx.sbFileFetch=async url=>{
+  assert.equal(url,directUrl);return {ok:true,arrayBuffer:async()=>new Uint8Array(32).buffer};
+ };
+ receiver.ctx.guardDecryptMedia=async()=>new Uint8Array([5,4,3]).buffer;
+ assert.equal(await receiverTransfer.recoverAvailable(owner,generation,room,message,other),true);
+ assert.deepEqual([...new Uint8Array(await receiver.media.get(targetMid).arrayBuffer())],[5,4,3]);
+ receiver.ctx.me='different';
+ assert.equal(await receiverTransfer.recoverAvailable(owner,generation,room,message,other),false);
+ console.log('PASS restored existing media placeholders with different cache IDs; no restoration to deleted or unrelated accounts');
  console.log('PASS one-code transfer, prior contact promotion, peer identity and generation isolation, write failure status, empty and legacy codes');
 })().catch(e=>{console.error(e);process.exitCode=1});
 
