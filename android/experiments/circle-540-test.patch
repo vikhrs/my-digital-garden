@@ -1,0 +1,59 @@
+diff --git a/android/app/build.gradle b/android/app/build.gradle
+index 54fbd2c..0713a14 100644
+--- a/android/app/build.gradle
++++ b/android/app/build.gradle
+@@ -40,7 +40,7 @@ android {
+         minSdk 23
+         targetSdk 34
+         versionCode (arevVersionCodeBase + arevReleaseSerial)
+-        versionName arevVersionName(arevReleaseSerial)
++        versionName (arevVersionName(arevReleaseSerial) + "-540-test")
+     }
+     signingConfigs { debug { storeFile file(System.getenv("AREV_SIGNING_FILE") ?: new File(System.getProperty("user.home"), ".android/debug.keystore")); storePassword "android"; keyAlias "androiddebugkey"; keyPassword "android" } }
+     // Keep the installed signer for upgrades; the release itself is not debuggable.
+diff --git a/android/app/src/main/assets/www/index.html b/android/app/src/main/assets/www/index.html
+index 8cff408..9e404ee 100644
+--- a/android/app/src/main/assets/www/index.html
++++ b/android/app/src/main/assets/www/index.html
+@@ -682,7 +682,7 @@ html.arev-pip #call.arev-camera-off video#lv{visibility:hidden!important}
+ <script src="js/supabase.js"></script>
+ <script src="js/peerjs.js"></script>
+ <script src="js/chat-history.js"></script>
+-<script src="js/media-target.js?v=155"></script>
++<script src="js/media-target.js?v=155-540test"></script>
+ <script src="js/history-transfer.js?v=148-sync-media"></script>
+ <script src="js/account-status.js"></script>
+ <script src="js/account-reuse.js"></script>
+@@ -2845,8 +2845,8 @@ const schedList=()=>J(schedKey(),[]);
+ const saveSchedList=a=>localStorage[schedKey()]=JSON.stringify(a);
+ const pad2=n=>String(n).padStart(2,'0');
+ const voiceAC=()=>({echoCancellation:false,noiseSuppression:false,autoGainControl:false,channelCount:1,sampleRate:48000});
+-async function camGet(facing,sq,audio){return navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:facing},width:{ideal:sq?640:1920},height:{ideal:sq?480:1080},...(sq?{aspectRatio:{ideal:4/3},resizeMode:{ideal:'none'}}:{}),frameRate:(sq||audio)?{ideal:30,max:30}:{ideal:30}},audio:audio||false})}
+-async function camGetExact(facing,sq,audio){return navigator.mediaDevices.getUserMedia({video:{facingMode:{exact:facing},width:{ideal:sq?640:1920},height:{ideal:sq?480:1080},...(sq?{aspectRatio:{ideal:4/3},resizeMode:{ideal:'none'}}:{}),frameRate:(sq||audio)?{ideal:30,max:30}:{ideal:30}},audio:audio||false})}
++async function camGet(facing,sq,audio){return navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:facing},width:{ideal:sq?960:1920},height:{ideal:sq?720:1080},...(sq?{aspectRatio:{ideal:4/3},resizeMode:{ideal:'none'}}:{}),frameRate:(sq||audio)?{ideal:30,max:30}:{ideal:30}},audio:audio||false})}
++async function camGetExact(facing,sq,audio){return navigator.mediaDevices.getUserMedia({video:{facingMode:{exact:facing},width:{ideal:sq?960:1920},height:{ideal:sq?720:1080},...(sq?{aspectRatio:{ideal:4/3},resizeMode:{ideal:'none'}}:{}),frameRate:(sq||audio)?{ideal:30,max:30}:{ideal:30}},audio:audio||false})}
+ window.zoomBarRm=function(){const d=document.getElementById('zoomBar');if(d)d.remove()};
+ window.zoomBar=function(min,max,step,val,cb){window.zoomBarRm();const d=document.createElement('div');d.id='zoomBar';d.style.cssText='position:fixed;left:50%;transform:translateX(-50%);bottom:calc(150px + env(safe-area-inset-bottom));width:min(78vw,320px);z-index:2147483000;display:flex;align-items:center;gap:10px;padding:8px 14px;border-radius:22px;background:rgba(0,0,0,.45);color:#fff;font:700 12px system-ui,sans-serif;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)';d.innerHTML='<span>−</span><input type="range" style="flex:1;min-width:0;accent-color:#fff"><span>+</span><b id="zbv" style="min-width:34px;text-align:right"></b>';const r=d.querySelector('input'),l=d.querySelector('#zbv');r.min=min;r.max=max;r.step=step||0.05;r.value=val;l.textContent=(+val).toFixed(1)+'×';r.addEventListener('input',()=>{const v=parseFloat(r.value);l.textContent=v.toFixed(1)+'×';try{cb(v)}catch(e){}});document.body.appendChild(d)};
+ async function circleStart(prevEl,valid=()=>true,opt){const p=await circleStart0(prevEl,valid,opt);if(!valid()){p.stop();throw Error('capture closed')}window.__cz=1;try{window.zoomBar(1,4,0.05,1,v=>{window.__cz=v})}catch(e){p.stop();throw e}const st=p.stop,zoom=$('#zoomBar');p.stop=function(){if(zoom&&$('#zoomBar')===zoom){window.zoomBarRm();window.__cz=1}return st&&st.apply(this,arguments)};return p}
+@@ -4584,7 +4584,7 @@ html body .bubble.me:not(.sysm){background:linear-gradient(135deg,rgba(0,229,255
+ <script>
+ 
+ (function(){
+-const APP_VER=(()=>{try{const v=window.AndroidHost?.appVersion?.();if(typeof v==='string'&&/^\d+\.\d+\.\d+$/.test(v))return v}catch(e){}return window.arevBuild?.version||''})();
++const APP_VER=(()=>{try{const v=window.AndroidHost?.appVersion?.();if(typeof v==='string'&&/^\d+\.\d+\.\d+$/.test(v))return v}catch(e){}return (window.arevBuild?.version||'')+' (540 test)'})();
+ const BIO_MAX=50;
+ const VERIF_API='';/* адрес сервера приёма заявок на верификацию */
+ const ORG_REG={};/* username:{n:'Название организации',i:'эмодзи или https/data:image'} */
+diff --git a/android/app/src/main/assets/www/js/media-target.js b/android/app/src/main/assets/www/js/media-target.js
+index 0d409d5..f7b3745 100644
+--- a/android/app/src/main/assets/www/js/media-target.js
++++ b/android/app/src/main/assets/www/js/media-target.js
+@@ -1,7 +1,7 @@
+ // Video notes are viewed in a small circle. Encode for that display size
+ // instead of uploading a standard high-bitrate 720p video.
+ const CIRCLE_PROFILE=Object.freeze({
+- side:480,fps:30,videoBitsPerSecond:1100000,audioBitsPerSecond:64000
++ side:540,fps:30,videoBitsPerSecond:1100000,audioBitsPerSecond:64000
+ });
+ const circleRecorderOptions=()=>({
+  videoBitsPerSecond:CIRCLE_PROFILE.videoBitsPerSecond,
