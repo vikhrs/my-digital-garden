@@ -691,7 +691,7 @@ html.arev-pip #call.arev-camera-off video#lv{visibility:hidden!important}
 <script src="js/history-transfer.js?v=148-sync-media"></script>
 <script src="js/account-status.js?v=144-web1"></script>
 <script src="js/account-reuse.js?v=144-web1"></script>
-<script src="js/app-release.js?build=162"></script>
+<script src="js/app-release.js?build=163"></script>
 <script src="js/sent-sound.js?v=153"></script>
 <script src="js/linked-text.js?v=148-sync-media"></script>
 <script src="js/device-auth.js?v=148-sync-media"></script>
@@ -2580,17 +2580,32 @@ else if(d.t==='ack'){const k=ckey(me,u),a=msgs(k),m=a.find(x=>x.id===d.id);if(m&
 
 /* ---- ringtones ---- */
 let ac=null,ringTimer=null;
-function audioCtx(){if(!ac){const C=window.AudioContext||window.webkitAudioContext;ac=new C()}if(ac.state==='suspended')ac.resume();return ac}
+function audioCtx(){if(!ac){const C=window.AudioContext||window.webkitAudioContext;ac=new C()}if(ac.state!=='running'&&ac.state!=='closed')void ac.resume().catch(()=>{});return ac}
 function ntfSnd(){try{const c=audioCtx();if(c.state==='suspended')c.resume();const t0=c.currentTime;[[880,0,.11],[1174.7,.13,.16]].forEach(([f,d,vl])=>{const o=c.createOscillator(),g=c.createGain();o.type='sine';o.frequency.value=f;g.gain.setValueAtTime(0,t0+d);g.gain.linearRampToValueAtTime(vl,t0+d+.015);g.gain.exponentialRampToValueAtTime(.0001,t0+d+.32);o.connect(g).connect(c.destination);o.start(t0+d);o.stop(t0+d+.34)})}catch(e){}}
-function beep(freq,dur,vol){try{const c=audioCtx(),o=c.createOscillator(),g=c.createGain(),n=c.currentTime;o.type='sine';o.frequency.value=freq;g.gain.setValueAtTime(0,n);g.gain.linearRampToValueAtTime(vol,n+.03);g.gain.setValueAtTime(vol,n+dur-.05);g.gain.linearRampToValueAtTime(0,n+dur);o.connect(g);g.connect(c.destination);o.start(n);o.stop(n+dur)}catch(e){}}
+function beep(freq,dur,vol){try{const c=audioCtx(),o=c.createOscillator(),g=c.createGain(),n=c.currentTime;o.type='sine';o.frequency.value=freq;g.gain.setValueAtTime(0,n);g.gain.linearRampToValueAtTime(vol,n+.03);g.gain.setValueAtTime(vol,n+dur-.05);g.gain.linearRampToValueAtTime(0,n+dur);o.connect(g);g.connect(c.destination);o.start(n);o.stop(n+dur);return o}catch(e){}}
 let rbEl=null,rbUrl=null;
 function rbWav(){if(rbUrl)return rbUrl;const sr=16000,tn=4.0,gp=0.2,n=Math.round(sr*(tn+gp)),b=new ArrayBuffer(44+n*2),v=new DataView(b),w=(o,t)=>{for(let i=0;i<t.length;i++)v.setUint8(o+i,t.charCodeAt(i))};w(0,'RIFF');v.setUint32(4,36+n*2,true);w(8,'WAVE');w(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,sr,true);v.setUint32(28,sr*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);w(36,'data');v.setUint32(40,n*2,true);const mel=[[523.25,0],[659.25,.18],[783.99,.36],[1046.5,.54],[783.99,.9],[1046.5,1.08],[1318.5,1.26],[1046.5,1.62],[783.99,2.0],[659.25,2.18],[783.99,2.36],[1046.5,2.54]];
 for(let i=0;i<n;i++){const t=i/sr;let x=0;for(const [f,s0] of mel){const lt=t-s0;if(lt>=0&&lt<1.2){x+=(Math.sin(2*Math.PI*f*lt)+.3*Math.sin(2*Math.PI*f*2*lt)*Math.exp(-lt*8))*Math.exp(-lt*5)*Math.min(1,lt/.004)*.26}}x=Math.max(-1,Math.min(1,x));v.setInt16(44+i*2,Math.round(x*32767),true)}rbUrl=URL.createObjectURL(new Blob([b],{type:'audio/wav'}));return rbUrl}
 function rbStop(){if(rbEl){try{rbEl.pause()}catch(e){}rbEl=null}}
 function rbStart(){rbStop();const fb=()=>{if(rbEl===el&&!ringTimer){const p=()=>beep(425,1,.5);p();ringTimer=setInterval(p,3500)}};let el;try{el=rbEl=new Audio(rbWav());el.loop=true;el.volume=1;const pr=el.play();if(pr&&pr.catch)pr.catch(fb)}catch(e){el=rbEl;fb()}}
-function ringStart(kind){ringStop();if(window.AndroidHost){AndroidHost.tone(kind);return;}if(kind==='out'){const pulse=()=>beep(425,1,.42);pulse();ringTimer=setInterval(pulse,4000);return}
+let outRingOsc=null;
+function startWebRingback(){
+ let el;
+ const fallback=()=>{
+  if(rbEl!==el||ringTimer)return;
+  rbStop();
+  const pulse=()=>{outRingOsc=beep(425,1,.42)};
+  pulse();ringTimer=setInterval(pulse,4000);
+ };
+ try{
+  el=new Audio('assets/audio/arev-ringback.mp3');rbEl=el;el.loop=true;el.volume=.85;
+  el.addEventListener('error',fallback,{once:true});
+  Promise.resolve(el.play()).catch(fallback);
+ }catch(e){el=rbEl;fallback()}
+}
+function ringStart(kind){ringStop();if(window.AndroidHost){AndroidHost.tone(kind);return;}if(kind==='out'){startWebRingback();return}
 rbStart();if(kind==='in'){try{if(navigator.vibrate)navigator.vibrate([400,200,400,900])}catch(e){}}}
-function ringStop(){if(window.AndroidHost)AndroidHost.tone('off');clearInterval(ringTimer);ringTimer=null;rbStop();try{if(navigator.vibrate)navigator.vibrate(0)}catch(e){}}
+function ringStop(){if(window.AndroidHost)AndroidHost.tone('off');clearInterval(ringTimer);ringTimer=null;rbStop();try{outRingOsc?.stop()}catch(e){}outRingOsc=null;try{if(navigator.vibrate)navigator.vibrate(0)}catch(e){}}
 addEventListener('pointerdown',()=>{try{audioCtx()}catch(e){}},{once:true});
 
 
@@ -2828,6 +2843,7 @@ function arevFinishOutgoing(cid,kind,remote=false){
   return true;
 }
 async function startCall(video){const u=peerOf(chat);if(call)return;if(u===SYSU){toast('You can’t call the ArevChat bot');return}if(!canMessage(u)){toast('You can’t call this user');return}if(!fam){toast(t('netNoLib'));return}if(users()[u]?.bot){toast(t('botNoCall'));return}
+if(!window.AndroidHost)try{audioCtx()}catch(e){}
 try{await getMedia(video)}catch(e){toast(window.AndroidHost?AndroidHost.captureError(video):t('noMedia'));return}
 if(call){return}const c=callObj(uid(),u,video);call=c;c.outgoing=true;window.AndroidCall?.active?.(c.cid,!!c.video,false);window.__pc={cid:c.cid,video:!!video};if(!window.AndroidPush)pushRemote(u,'ArevChat · '+t('callFrom')+' '+nickOf(me),t('openApp'),5);showCall(u,'out');ringStart('out');
 try{const pc=newPC(c),off=await pc.createOffer();await pc.setLocalDescription(off);const evt={t:'csig',from:me,to:u,cid:c.cid,k:'offer',d:await zipS(off.sdp),video:!!video,nick:nickOf(me),ts:Date.now()};
@@ -2967,6 +2983,29 @@ function arevAcquireCapture(start,valid,signal,ms=12000){
   catch(e){finish(e)}
  });
 }
+// Sample just one small frame per camera, away from the render loop.
+async function tuneCircleExposure(track,video,eligible){
+ if(!eligible()||video.readyState<2||!video.videoWidth||!video.videoHeight)return;
+ try{
+  const range=track.getCapabilities?.().exposureCompensation,settings=track.getSettings?.()||{};
+  if(!range||!(range.max>0)||settings.torch||settings.exposureMode==='manual')return;
+  const sample=document.createElement('canvas');sample.width=sample.height=16;
+  const ctx=sample.getContext('2d',{willReadFrequently:true});if(!ctx)return;
+  const w=video.videoWidth,h=video.videoHeight,side=Math.min(w,h);
+  ctx.drawImage(video,(w-side)/2,(h-side)/2,side,side,0,0,16,16);
+  const rgba=ctx.getImageData(0,0,16,16).data;let luma=0,bright=0;
+  for(let i=0;i<rgba.length;i+=4){const y=(rgba[i]*54+rgba[i+1]*183+rgba[i+2]*19)/256;luma+=y;if(y>=220)bright++}
+  if(luma/256>=72||bright>16||!eligible())return;
+  const value=Number(settings.exposureCompensation)||0, step=Number(range.step)||.1;
+  if(step>.55||value>=.35)return;
+  const headroom=Math.min(range.max,.55)-value;
+  const steps=Math.floor((Math.min(headroom,Math.max(step,.45))+1e-6)/step);
+  if(steps<1)return;
+  const target=value+step*steps;
+  const previous=track.getConstraints?.()||{};
+  await track.applyConstraints({...previous,advanced:[...(previous.advanced||[]),{exposureCompensation:+target.toFixed(3)}]});
+ }catch(e){}
+}
 // Cover the circle without stretching or adding any digital zoom at 1×.
 function drawCircleFrame(ctx,video,size,zoom,mirrored){
  const w=video.videoWidth,h=video.videoHeight;
@@ -2977,7 +3016,13 @@ function drawCircleFrame(ctx,video,size,zoom,mirrored){
  ctx.drawImage(video,(size-dw)/2,(size-dh)/2,dw,dh)
 }
 async function circleStart0(prevEl,valid,opt){
- let mic=null,cam=null,facing='user',alive=true,flipping=false;
+ let mic=null,cam=null,facing='user',alive=true,flipping=false,lightTimer=0;
+ const tuneLight=()=>{
+  const stream=cam,track=stream?.getVideoTracks()[0];
+  if(lightTimer)clearTimeout(lightTimer);lightTimer=0;
+  try{if(!track?.getCapabilities?.()?.exposureCompensation)return}catch(e){return}
+  lightTimer=setTimeout(()=>void tuneCircleExposure(track,vid,()=>alive&&valid()&&cam===stream&&!(opt?.canvas&&window.gfCircleFlashActive?.())),420);
+ };
  const signal=opt?.signal;
  const acquire=start=>signal?arevAcquireCapture(start,valid,signal):start();
  const vid=document.createElement('video');vid.muted=vid.defaultMuted=vid.playsInline=vid.autoplay=true;
@@ -3041,8 +3086,8 @@ function onFrame(now,detail){
  }
  next();
 }
-const cancelFrame=()=>{if(nativeFrame)vid.cancelVideoFrameCallback(frame);else cancelAnimationFrame(frame)};
-out=new MediaStream([videoTrack,...mic.getAudioTracks()]);draw();next();
+const cancelFrame=()=>{if(lightTimer)clearTimeout(lightTimer);if(nativeFrame)vid.cancelVideoFrameCallback(frame);else cancelAnimationFrame(frame)};
+out=new MediaStream([videoTrack,...mic.getAudioTracks()]);draw();next();tuneLight();
 const show=()=>{if(prevEl){prevEl.srcObject=new MediaStream(out.getVideoTracks());prevEl.classList.remove('mir');try{const p=prevEl.play();if(p&&p.catch)p.catch(()=>{})}catch(e){}}};show();
 return {out,getTrack(){return cam&&cam.getVideoTracks()[0]},getFacing(){return facing},attach(el){prevEl=el;show()},async flip(){
  if(!alive||flipping)return;flipping=true;const nf=facing==='user'?'environment':'user';
@@ -3054,7 +3099,7 @@ return {out,getTrack(){return cam&&cam.getVideoTracks()[0]},getFacing(){return f
   else{try{nc=await camGet(facing,true)}catch(e){}if(!alive){stopCapture(nc);return}toast('Could not switch the camera');if(!nc)return}
   cam=nc;last=NaN;lastDraw=-Infinity;vid.srcObject=nc;try{await vid.play()}catch(e){}
   if(!alive)return;
-  show();try{window.gfFlipHook&&window.gfFlipHook()}catch(e){}
+  show();tuneLight();try{window.gfFlipHook&&window.gfFlipHook()}catch(e){}
  }finally{flipping=false}
  },stop(){if(!alive)return;alive=false;cancelFrame();stopCapture(cam);stopCapture(mic);stopCapture(out);vid.remove()}}
 }catch(e){alive=false;stopCapture(out);stopCapture(cam);stopCapture(mic);vid.remove();throw e}}
@@ -4992,6 +5037,7 @@ function flReset(host){
 function flTorchOff(track){
  try{if(track?.getCapabilities?.()?.torch)track.applyConstraints({advanced:[{torch:false}]}).catch(()=>{})}catch(e){}
 }
+window.gfCircleFlashActive=()=>!!flashHosts.get(document.getElementById('rec'))?.on;
 window.gfFlipHook=()=>{const h=document.getElementById('rec');if(h&&flashHosts.get(h)?.on)void flRec()};
 const _co=camOvOpen;camOvOpen=async function(...args){const p=_co(...args);const h=document.getElementById('camOv');await p;try{const bar=document.getElementById('camOv')===h&&h?.querySelector('.cbar');if(bar&&!bar.querySelector('[data-gf="flashCam"]'))bar.insertAdjacentHTML('afterbegin',`<button type="button" aria-pressed="false" class="ibtn gfFb" data-gf="flashCam" aria-label="${arevDownloadWord('Вспышка','Flash')}" title="${L('Flash')}"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m13 2-8 12h6l-1 8 9-12h-6z"/></svg></button>`)}catch(e){}};
 const _cc=camOvClose;camOvClose=function(){flReset(document.getElementById('camOv'));flTorchOff(camOvS?.getVideoTracks()[0]);return _cc()};
