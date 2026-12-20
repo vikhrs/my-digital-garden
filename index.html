@@ -5351,6 +5351,30 @@ html body .bubble.agm::before,html body .bubble.agm::after{display:none!importan
 .agattr{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:12px 0;text-align:left}
 .agattr div{background:rgba(255,255,255,.07);border-radius:12px;padding:8px 10px;font-size:13px}.agattr small{display:block;opacity:.6;font-size:11px}
 .agattr em{font-style:normal;opacity:.6;font-size:11px;margin-left:4px}
+/* Keep all gift actions on screen. Only the information area can scroll on
+   exceptionally short displays or when the sender's note is very long. */
+.agov.det .agsh.agDetailSheet{box-sizing:border-box;display:flex;flex-direction:column;height:auto;max-height:96vh;max-height:96dvh;overflow:hidden;padding:10px 14px calc(12px + env(safe-area-inset-bottom))}
+.agov.det .agsh.agDetailSheet.agGesture{padding:0}
+.agDetailSheet.agGesture .agSwipePage{height:auto;min-height:0;flex:1 1 auto;display:flex;flex-direction:column;overflow:hidden;padding:10px 14px calc(12px + env(safe-area-inset-bottom))}
+.agDetailSheet.agGesture .agSwipeNeighbor{height:100%;max-height:100%}
+.agDetailSheet .agDetailLayout{display:flex;flex-direction:column;min-width:0;min-height:0;width:100%;height:auto;flex:1 1 auto}
+.agDetailLayout>.agh1{min-height:32px;flex:none;margin-bottom:3px}
+.agDetailLayout>.agh1 .agx{flex:none}
+.agDetailLayout>.agdet{flex:0 1 auto;min-height:0;min-width:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;padding:0 1px 6px}
+.agDetailLayout .agdet .agc.big{width:clamp(86px,18vh,154px);height:clamp(86px,18vh,154px);width:clamp(86px,18dvh,154px);height:clamp(86px,18dvh,154px);border-radius:22px;margin:0 auto 7px}
+.agDetailLayout .agdet .agc.big .agnum{font-size:12px;bottom:5px}
+.agDetailLayout .agdet h3{font-size:18px;line-height:1.2;margin:0 0 3px}
+.agDetailLayout .agdet .sub{font-size:12.5px;line-height:1.3}
+.agDetailLayout .agattr{grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;margin:9px 0 0}
+.agDetailLayout .agattr div{font-size:12.5px;line-height:1.2;padding:6px 8px;min-width:0;overflow-wrap:anywhere;border-radius:10px}
+.agDetailLayout .agattr small{font-size:10.5px;line-height:1.15;margin-bottom:2px}
+.agDetailLayout .agattr em{font-size:10.5px;margin-left:3px}
+.agDetailLayout .agdet .agcm2{margin:6px auto 0;padding:5px 9px;font-size:12px;line-height:1.3}
+.agDetailActions{flex:none;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;padding-top:7px}
+.agDetailActions .agbtn{margin:0;min-height:43px;padding:9px 7px;display:flex;align-items:center;justify-content:center;text-align:center;white-space:normal;overflow-wrap:anywhere;line-height:1.22;font-size:13px;border-radius:13px}
+@media(min-width:480px){.agDetailActions .agbtn{font-size:14px}}
+@media(max-height:500px){.agDetailLayout .agdet .agc.big{width:84px;height:84px}.agDetailLayout .agdet h3{font-size:16px}.agDetailActions .agbtn{min-height:39px;padding:7px;font-size:12px}.agDetailLayout .agattr div{padding:4px 6px}}
+
 .agtask{display:flex;gap:10px;align-items:center;background:rgba(255,255,255,.07);border-radius:16px;padding:12px;margin-bottom:8px}
 .agtask .ti{flex:1;min-width:0}.agtask b{display:block;font-size:14px}.agtask small{opacity:.7;font-size:12px}
 .agbar{height:6px;border-radius:3px;background:rgba(255,255,255,.14);margin-top:7px;overflow:hidden}.agbar i{display:block;height:100%;background:linear-gradient(90deg,#ffd34d,#ff8a3d);border-radius:3px}
@@ -6067,7 +6091,7 @@ function bindProfileGiftSwipes(b,seq){
   if(start){start=null;if(axis)settle(axis,0);return}
   if(e.touches.length!==1||!top()||e.target.closest?.('button,a,input,textarea,select,[contenteditable]'))return;
   const t=e.touches[0],now=performance.now();
-  start={id:t.identifier,x:t.clientX,y:t.clientY,atTop:b.scrollTop<=1,d:'',scale:scale(),last:[0,0,now],prev:[0,0,now]}
+  start={id:t.identifier,x:t.clientX,y:t.clientY,atTop:b.scrollTop<=1&&(e.target.closest?.('.agdet')?.scrollTop||0)<=1,d:'',scale:scale(),last:[0,0,now],prev:[0,0,now]}
  },{passive:true});
  b.addEventListener('touchmove',e=>{
   if(!start)return;if(e.touches.length!==1){start=null;if(axis)settle(axis,0);return}
@@ -6117,13 +6141,13 @@ function giftDetailMarkup(k,n,id,fromU,hid,cm,at){const g=ALL[k];if(!g)return ''
   tiles.push([tr('Выпущено','Minted'),act?fmtN(act.minted)+' / '+fmtN(cap):esc(tr('тираж закончился','sold out'))]);
   tiles.push([tr('Тираж','Edition'),fmtN(cap)+' '+esc(tr('шт.','pcs'))]);
   attrs=`<div class="agattr">${tiles.map(t2=>`<div><small>${esc(t2[0])}</small>${t2[1]}</div>`).join('')}</div>`}
- return `<div class="agh1"><span></span><button class="agx" data-ag="close">✕</button></div><div class="agdet">${pcard(k,n,'big','',at)}<h3>${esc(nm(g))}${g.lim&&n?' #'+n:''}</h3><div class="sub">${g.p?RI+' '+fmtN(g.p):''}${g.lim?esc(tr('Коллекционный подарок','Collectible gift')):''}${frm}</div>${cm?`<div class="agcm2">${esc(cm)}</div>`:''}${attrs}</div>
- ${item?`<button class="agbtn" data-ag="pinset" data-id="${esc(id)}">${c.pin===id?esc(tr('Открепить от имени','Unpin from name')):esc(tr('Закрепить у имени','Pin next to name'))}</button><button class="agbtn sec" data-ag="bgset" data-id="${esc(id)}">${onBg?esc(tr('Убрать с фона','Remove from background')):esc(tr('Добавить на фон','Add to background'))} (${(c.bg||[]).length}/10)</button><button class="agbtn sec" data-ag="hidset" data-id="${esc(id)}">${esc(item.hid?AT('Показать в профиле','Show on profile'):AT('Скрыть из профиля','Hide from profile'))}</button><button class="agbtn sec" data-ag="xfer" data-id="${esc(id)}">${esc(tr('Передать подарок','Transfer gift'))}</button>`:''}`}
+ return `<div class="agDetailLayout"><div class="agh1"><span></span><button class="agx" data-ag="close">✕</button></div><div class="agdet">${pcard(k,n,'big','',at)}<h3>${esc(nm(g))}${g.lim&&n?' #'+n:''}</h3><div class="sub">${g.p?RI+' '+fmtN(g.p):''}${g.lim?esc(tr('Коллекционный подарок','Collectible gift')):''}${frm}</div>${attrs}${cm?`<div class="agcm2">${esc(cm)}</div>`:''}</div>
+ ${item?`<div class="agDetailActions"><button class="agbtn" data-ag="pinset" data-id="${esc(id)}">${c.pin===id?esc(tr('Открепить от имени','Unpin from name')):esc(tr('Закрепить у имени','Pin next to name'))}</button><button class="agbtn sec" data-ag="bgset" data-id="${esc(id)}">${onBg?esc(tr('Убрать с фона','Remove from background')):esc(tr('Добавить на фон','Add to background'))} (${(c.bg||[]).length}/10)</button><button class="agbtn sec" data-ag="hidset" data-id="${esc(id)}">${esc(item.hid?AT('Показать в профиле','Show on profile'):AT('Скрыть из профиля','Hide from profile'))}</button><button class="agbtn sec" data-ag="xfer" data-id="${esc(id)}">${esc(tr('Передать подарок','Transfer gift'))}</button></div>`:''}</div>`}
 function detail(k,n,id,fromU,mineView,hid,cm,at,seq=null,body=null){
  if(!ALL[k])return;
  let b=body;if(!b){
   document.querySelector('.agov.det')?.remove();
-  b=ov(!!document.querySelector('.agov.mine'),'det');
+  b=ov(!!document.querySelector('.agov.mine'),'det');b.classList.add('agDetailSheet');
   if(seq){b.parentElement.__rayOpener=seq.opener;b.parentElement.classList.add('agSwipeShade');bindProfileGiftSwipes(b,seq)}
  }
  const html=giftDetailMarkup(k,n,id,fromU,hid,cm,at);
