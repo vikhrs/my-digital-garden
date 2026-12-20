@@ -64,7 +64,7 @@
   return {v:1,topic,key:secret,count,zip}
  }
  let previous=null;
- async function pack(owner,code){
+ function collect(owner){
   const accounts=users(),uid=String(accounts[owner]?.ruid||'');
   const rooms=[];
   for(const k of new Set(chatIdx())){
@@ -74,8 +74,13 @@
    rooms.push([k,String(accounts[peer]?.nick||peer).slice(0,40),a,identity(accounts[peer],peer)])
   }
   const cutoffs=Object.fromEntries(Object.entries(arevHistoryMarks(owner)).filter(([k,t])=>own(owner,k)&&Number.isSafeInteger(t)&&t>0));
-  if(!rooms.length&&!Object.keys(cutoffs).length)return null;
-  const snapshot={v:1,owner,uid,rooms,cutoffs};
+  return {v:1,owner,uid,rooms,cutoffs}
+ }
+ async function pack(owner,code){
+  const snapshot=collect(owner),{uid,rooms,cutoffs}=snapshot;
+  const account=window.arevAccountData?.capture(owner);
+  if(!rooms.length&&!Object.keys(cutoffs).length&&!account)return null;
+  if(account)snapshot.account=account;
   const encoded=await encode(snapshot);
   const sum=b64u(new Uint8Array(await crypto.subtle.digest('SHA-256',encoded.raw)));
   if(previous?.owner===owner&&previous.code===code&&previous.sum===sum)return previous.descriptor;
@@ -220,6 +225,44 @@
   await idbPut(item.mid,blob);
   return live();
  }
+ // Repair an attachment copied from another authenticated linked session.
+ // Only request a known message in our own chat; a pair key protects the
+ // file even when its original media key is unavailable on this device.
+ async function missingLinked(owner,uid,r){
+  if(me!==owner||String(users()[owner]?.ruid||'')!==uid||!r)return false;
+  const item=localMediaTarget(owner,r.k,r.id,r.from);if(!item)return false;
+  if(await idbGet(item.mid))return false;
+  try{if(await recoverAvailable(owner,uid,r.k,r.id,r.from))return false}catch(_){}
+  return true
+ }
+ async function shareLinked(owner,uid,p,r,live){
+  if(!live()||!r||!topicPattern.test(p.topic)||!keyPattern.test(p.key))return null;
+  const item=localMediaTarget(owner,r.k,r.id,r.from);if(!item)return null;
+  const active=()=>live()&&me===owner&&String(users()[owner]?.ruid||'')===uid&&mediaMessage(r.k,item);
+  const blob=await idbGet(item.mid)||await recoverSourceFile(owner,r.k,item);
+  if(!active()||!blob?.size||blob.size>fileLimit)return null;
+  const label=[r.k,item.id,item.mid,item.from,safeMime(blob.type||item.mime),blob.size];
+  const key=await loadKey(unb64u(p.key),'encrypt');
+  return {label,url:await publishMediaFile(blob,key,p.topic,label,active)}
+ }
+ async function acceptLinked(owner,uid,p,r,value,live){
+  if(!live()||me!==owner||String(users()[owner]?.ruid||'')!==uid||!value)return false;
+  const {label,url}=value;
+  if(!Array.isArray(label)||label.length!==6)return false;
+  const [k,id,mid,from,mime,size]=label;
+  if(k!==r.k||id!==r.id||from!==r.from||!mediaId.test(mid)||safeMime(mime)!==mime||!Number.isSafeInteger(size)||size<1||size>fileLimit||!/^sbc:fc_[a-f0-9]{24}:[1-9][0-9]{0,3}$/.test(url)||Number(url.split(':').pop())!==Math.ceil((size+28)/fileChunk))return false;
+  const item=localMediaTarget(owner,k,id,from);if(!item)return false;
+  if(await idbGet(item.mid))return true;
+  const response=await sbFileFetch(url);if(!response.ok)return false;
+  const buf=new Uint8Array(await response.arrayBuffer());if(buf.byteLength!==size+28)return false;
+  const key=await loadKey(unb64u(p.key),'decrypt');
+  const clear=await crypto.subtle.decrypt({name:'AES-GCM',iv:buf.slice(0,12),additionalData:mediaAad(p.topic,label)},key,buf.slice(12));
+  if(!live()||me!==owner||String(users()[owner]?.ruid||'')!==uid)return false;
+  const target=localMediaTarget(owner,k,id,from);if(!target)return false;
+  await idbPut(target.mid,new Blob([clear],{type:mime}));
+  try{codeMediaRefresh(k,target.mid)}catch(_){}
+  return true
+ }
  async function receiveStream(owner,uid,m,s,interval,attempts,onFile){
   const live=()=>me===owner&&String(users()[owner]?.ruid||'')===uid;
   const key=await loadKey(unb64u(m.key),'decrypt'),rooms=new Set(s.rooms.map(r=>r[0]).filter(k=>own(owner,k)));
@@ -316,6 +359,7 @@
  }
  async function apply(owner,s,report){
   if(me!==owner||s?.owner!==owner||String(users()[owner]?.ruid||'')!==s.uid)return;
+  if(s.account&&window.arevAccountData&&!window.arevAccountData.apply(owner,s.account))throw Error('Wrong account state');
   if(s.cutoffs&&typeof s.cutoffs==='object')for(const [k,t] of Object.entries(s.cutoffs))if(arevHistoryOwner(k,owner))wipeChat(k,t);
   const idx=new Set(chatIdx()),accounts=users(),touched=[];
   for(const r of s.rooms){
@@ -341,7 +385,14 @@
     const old=byId.get(m.id);if(!old){byId.set(m.id,m);continue}
     if(old.from!==m.from)continue;
     if((+m.del||0)>(+old.del||0))byId.set(m.id,{...old,del:m.del});
-    else if(!old.del&&!m.del&&(+m.ed||0)>(+old.ed||0))byId.set(m.id,{...old,text:m.text,ed:m.ed})
+    else if(!old.del&&!m.del){
+     const merged={...old};let changed=false;
+     if((+m.ed||0)>(+old.ed||0)){merged.text=m.text;merged.ed=m.ed;changed=true}
+     // Delivery/read flags are monotonic. Never replace a local media cache ID
+     // or introduce a different media locator for an already stored message.
+     for(const f of ['ok','dl','rd','r','s'])if(m[f]&&!old[f]){merged[f]=m[f];changed=true}
+     if(changed)byId.set(m.id,merged)
+    }
    }
    MEM[k]=[...byId.values()].sort((a,b)=>(a.t||0)-(b.t||0));idx.add(k);touched.push(k)
   }
@@ -372,5 +423,5 @@
   }
   return saved
  }
- window.arevHistoryTransfer=Object.freeze({pack,fetch:fetchHistory,apply,publishMedia,receiveMedia,resumePublishedMedia,sourceStatus,recoverAvailable});
+ window.arevHistoryTransfer=Object.freeze({pack,collect,fetch:fetchHistory,apply,publishMedia,receiveMedia,resumePublishedMedia,sourceStatus,recoverAvailable,missingLinked,shareLinked,acceptLinked});
 })();

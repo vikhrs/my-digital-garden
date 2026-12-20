@@ -60,7 +60,7 @@
   const ct=await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:aad(s.q,p)},key,enc.encode(JSON.stringify({...m,from:s.q[2],to:p.peer})));
   if(!active(s.q)||!s.v.pairs.includes(p)||!usable(s.q,p))return;
   await hedgedPost(JSON.stringify({action:'post',rows:[{topic:p.topic,msg:b64u(iv)+'.'+b64u(new Uint8Array(ct))}]}),9000,[0]);
-  if(m.kind==='text'&&active(s.q)&&s.v.pairs.includes(p)&&usable(s.q,p)){
+  if((m.kind==='text'||m.kind==='state-part'&&m.i===m.n-1||m.kind==='media-file')&&active(s.q)&&s.v.pairs.includes(p)&&usable(s.q,p)){
    try{window.__arevLinkedCommit?.()}catch(_){}
   }
   return true
@@ -82,11 +82,176 @@
      p.confirmed=true
      // Don't advance the durable cursor if local history cannot be written.
      if(!await apply(s,p,m))return
+    }else if(p.peer===m.from&&m.kind==='state-ready'&&m.v===1){
+     p.accountPeer=true;
+    }else if(p.peer===m.from&&m.kind==='state-part'&&p.accountPeer){
+     if(!await receiveState(s,p,m))return;
+    }else if(p.peer===m.from&&m.kind==='media-ask'&&p.accountPeer){
+     const r=m.request;if(validMediaRequest(s.q,r)){
+      p.mediaWanted=p.mediaWanted||{};
+      if(Object.keys(p.mediaWanted).length<20||p.mediaWanted[r.key])p.mediaWanted[r.key]=r;
+     }
+    }else if(p.peer===m.from&&m.kind==='media-file'&&p.accountPeer){
+     const req=p.mediaAsked?.[m.request?.key];
+     if(req&&validMediaRequest(s.q,m.request)&&JSON.stringify(req.request)===JSON.stringify(m.request)){
+      if(m.value){
+       // Save the descriptor before moving the cursor; the background
+       // receiver can retry a transient download without losing the offer.
+       req.value=m.value;
+      }else req.at=Date.now();
+     }
     }else if(p.peer===m.from&&m.kind==='unlink'){s.v.pairs=s.v.pairs.filter(y=>y!==p);await persist(s);return}
    }
    p.cursor=seq
   }
   if(rows.length)await persist(s)
+ }
+ // Own-device state frames are encrypted with the one-time-code pair key.
+ // Existing clients negotiate support; no profile/history is sent to an
+ // unrelated peer or a revoked session. Chunking keeps relay rows bounded.
+ const stateChunk=6000,stateMax=4*1024*1024;
+ const stamp=e=>e.t+':'+e.d;
+ function fingerprint(o){
+  const t=JSON.stringify(o);let a=2166136261,b=0x9e3779b9;
+  for(let i=0;i<t.length;i++){a=Math.imul(a^t.charCodeAt(i),16777619);b=Math.imul(b^t.charCodeAt(i),2246822519)}
+  return (a>>>0).toString(36)+':'+(b>>>0).toString(36)+':'+t.length
+ }
+ async function sendState(s,p){
+  if(!window.arevAccountData||!p.peer||p.join||!p.confirmed||!active(s.q))return;
+  if(!p.accountHello){
+   if(await post(s,p,{kind:'state-ready',v:1})){p.accountHello=true;await persist(s)}
+  }
+  if(!p.accountPeer||!active(s.q)||revoked(s.q,p))return;
+  const account=window.arevAccountData.capture(s.q[0]);if(!account)return;
+  const sent=p.accountSent||{},delta={};let size=0;
+  for(const [k,e] of Object.entries(account.entries)){
+   if(sent[k]===stamp(e))continue;
+   const l=enc.encode(JSON.stringify([k,e])).length;if(size&&size+l>350000)break;
+   delta[k]=e;size+=l
+  }
+  const h=window.arevHistoryTransfer?.collect(s.q[0]),hs=p.historySent||{},history={v:1,owner:s.q[0],uid:s.q[1],rooms:[],cutoffs:{}},next={};
+  if(h){
+   for(const [k,t] of Object.entries(h.cutoffs))if(hs['cut:'+k]!==String(t)){history.cutoffs[k]=t;next['cut:'+k]=String(t)}
+   for(const [k,n,ms,meta] of h.rooms){
+    const peer=k.split('::').find(u=>u!==s.q[0]);
+    // Keep the separate chat-guard policy intact, just as live text does.
+    if(peer&&peer!==SYSU&&await guardRecord(s.q[0],peer))continue;
+    const batch=[];
+    for(const m of ms){
+     const mk=k+'|'+m.id,sig=fingerprint(m);
+     if(hs[mk]===sig)continue;
+     const l=enc.encode(JSON.stringify(m)).length;if(l>stateMax/2)continue;
+     if(size+l>600000&&size)break;
+     next[mk]=sig;batch.push(m);size+=l
+    }
+    if(batch.length)history.rooms.push([k,n,batch,meta])
+   }
+  }
+  if(!Object.keys(delta).length&&!Object.keys(next).length)return;
+  const value={v:1,account:{...account,entries:delta},history},bytes=enc.encode(JSON.stringify(value));
+  // Avoid a giant upload blocking the linked-device channel. Existing
+  // history code still supports large full-history login snapshots.
+  if(bytes.length>stateMax)return;
+  const data=b64u(bytes),batch=b64u(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes))),n=Math.ceil(data.length/stateChunk);
+  for(let i=0;i<n;i++){
+   if(!await post(s,p,{kind:'state-part',v:1,batch,i,n,data:data.slice(i*stateChunk,(i+1)*stateChunk)}))return
+  }
+  p.accountSent={...sent,...Object.fromEntries(Object.entries(delta).map(([k,e])=>[k,stamp(e)]))};
+  p.historySent={...hs,...next};
+  await persist(s)
+ }
+ async function receiveState(s,p,m){
+  if(!window.arevAccountData||!active(s.q)||revoked(s.q,p))return true;
+  if(m.v!==1||!secretRx.test(m.batch||'')||!Number.isInteger(m.i)||!Number.isInteger(m.n)||m.i<0||m.i>=m.n||m.n>Math.ceil(stateMax*4/3/stateChunk)+1||typeof m.data!=='string'||m.data.length>stateChunk||!/^[A-Za-z0-9+/=]+$/.test(m.data))return true;
+  let part=p.accountReceiving;
+  if(!part||part.batch!==m.batch||part.n!==m.n)part=p.accountReceiving={batch:m.batch,n:m.n,pieces:{}};
+  part.pieces[m.i]=m.data;
+  if(Object.keys(part.pieces).length!==m.n)return true;
+  let v;
+  try{
+   const bytes=unb64u(Array.from({length:m.n},(_,i)=>part.pieces[i]).join(''));
+   if(bytes.length>stateMax||b64u(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)))!==m.batch){delete p.accountReceiving;return true}
+   v=JSON.parse(dec.decode(bytes))
+  }catch(_){delete p.accountReceiving;return true}
+  if(v?.v!==1||!active(s.q)||revoked(s.q,p))return true;
+  if(!window.arevAccountData.apply(s.q[0],v.account))return false;
+  p.accountSent={...(p.accountSent||{}),...Object.fromEntries(Object.entries(v.account.entries).filter(([,e])=>e&&Number.isSafeInteger(e.t)&&typeof e.d==='string').map(([k,e])=>[k,stamp(e)]))};
+  const h=v.history;
+  if(h&&h.owner===s.q[0]&&h.uid===s.q[1]&&Array.isArray(h.rooms)){
+   // A device can refuse guarded conversations even if its counterpart
+   // doesn't have the same chat guard configured.
+   const rooms=[];
+   for(const r of h.rooms){
+    if(!Array.isArray(r)||typeof r[0]!=='string')continue;
+    const peer=r[0].split('::').find(u=>u!==s.q[0]);
+    if(peer&&peer!==SYSU&&await guardRecord(s.q[0],peer))continue;
+    rooms.push(r)
+   }
+   const cutoffs={};
+   for(const [k,t] of Object.entries(h.cutoffs||{})){
+    const peer=k.split('::').find(u=>u!==s.q[0]);
+    if(peer&&peer!==SYSU&&await guardRecord(s.q[0],peer))continue;
+    cutoffs[k]=t
+   }
+   if(!active(s.q)||revoked(s.q,p))return true;
+   if(!await window.arevHistoryTransfer.apply(s.q[0],{...h,rooms,cutoffs}))return false;
+   p.historySent=p.historySent||{};
+   for(const [k,t] of Object.entries(cutoffs))p.historySent['cut:'+k]=String(t);
+   for(const [k,,ms] of rooms)if(Array.isArray(ms))for(const m of ms)if(m&&typeof m.id==='string')p.historySent[k+'|'+m.id]=fingerprint(m);
+   try{for(const k of new Set([...rooms.map(r=>r[0]),...Object.keys(cutoffs)]))mirrorRedraw(k);if(typeof updateNavBadge==='function')updateNavBadge()}catch(_){}
+  }
+  delete p.accountReceiving;return true
+ }
+ const mediaBusy=new WeakMap(),mediaScan=new WeakMap();
+ function validMediaRequest(q,r){
+  if(!r||typeof r.k!=='string'||!idRx.test(r.id||'')||!nameRx.test(r.from||'')&&r.from!==SYSU)return false;
+  const names=r.k.split('::');return names.length===2&&names.includes(q[0])&&names.includes(r.from)&&names.every(u=>nameRx.test(u)||u===SYSU)&&ckey(...names)===r.k&&r.key===JSON.stringify([r.k,r.id,r.from])
+ }
+ function mediaTick(s,p){
+  if(!window.arevHistoryTransfer?.missingLinked||!p.accountPeer||!p.peer||!p.confirmed||mediaBusy.has(p))return;
+  const live=()=>active(s.q)&&s.v.pairs.includes(p)&&usable(s.q,p)&&!revoked(s.q,p);
+  const allowed=async r=>{const peer=r.k.split('::').find(u=>u!==s.q[0]);return !peer||peer===SYSU||!await guardRecord(s.q[0],peer)};
+  const task=(async()=>{
+   if(!live())return;
+   // Only one transfer per pair at a time. Existing sign-in attachment
+   // streaming takes priority, so it doesn't upload the same file twice.
+   if(typeof codeMediaJob!=='undefined'&&codeMediaJob)return;
+   p.mediaWanted=p.mediaWanted||{};p.mediaAsked=p.mediaAsked||{};
+   const waiting=Object.values(p.mediaAsked).find(x=>x.value);
+   if(waiting&&(!await allowed(waiting.request)||Date.now()-waiting.at>600000)){
+    delete p.mediaAsked[waiting.request.key];await persist(s);return
+   }
+   if(waiting&&await allowed(waiting.request)){
+    try{if(await window.arevHistoryTransfer.acceptLinked(s.q[0],s.q[1],p,waiting.request,waiting.value,live)){
+     delete p.mediaAsked[waiting.request.key];await persist(s);return
+    }}catch(_){}
+    // Keep the offer for retry; don't request another upload.
+    return
+   }
+   const wanted=Object.values(p.mediaWanted)[0];
+   if(wanted){
+    if(await allowed(wanted)&&live()){
+     let value;try{value=await window.arevHistoryTransfer.shareLinked(s.q[0],s.q[1],p,wanted,live)}catch(_){return}
+     if(!live()||!await post(s,p,{kind:'media-file',request:wanted,value:value||null}))return
+    }
+    delete p.mediaWanted[wanted.key];await persist(s);return
+   }
+   const now=Date.now(),scan=mediaScan.get(p)||{at:0,offset:0};if(now-scan.at<10000)return;
+   scan.at=now;mediaScan.set(p,scan);
+   const rows=window.arevHistoryTransfer.collect(s.q[0]).rooms.flatMap(([k,,ms])=>ms.filter(m=>m.mid&&!m.del).map(m=>({k,id:m.id,from:m.from,key:JSON.stringify([k,m.id,m.from])})));
+   if(!rows.length)return;
+   const n=Math.min(12,rows.length);
+   for(let i=0;i<n&&live();i++){
+    const r=rows[(scan.offset++)%rows.length],old=p.mediaAsked[r.key];
+    if(!validMediaRequest(s.q,r)||old&&(old.value||now-old.at<120000)||!await allowed(r))continue;
+    let missing=false;try{missing=await window.arevHistoryTransfer.missingLinked(s.q[0],s.q[1],r)}catch(_){}
+    if(!missing){if(old){delete p.mediaAsked[r.key];await persist(s)}continue}
+    if(!live())return;
+    if(Object.keys(p.mediaAsked).length>100){for(const [k,v] of Object.entries(p.mediaAsked))if(!v.value&&now-v.at>600000)delete p.mediaAsked[k]}
+    if(await post(s,p,{kind:'media-ask',request:r})){p.mediaAsked[r.key]={request:r,at:now};await persist(s)}
+    return
+   }
+  })().catch(()=>{}).finally(()=>mediaBusy.delete(p));mediaBusy.set(p,task)
  }
  async function ordinary(q,u){
   if(!active(q)||typeof u!=='string'||!nameRx.test(u)||u===q[0]||u===SYSU||window.arevAccount.hidden(u,users()[u]))return false;
@@ -154,6 +319,7 @@
      if(!p.peer||p.join)return;
      if(p.issuer===s.q[2]&&!p.acked&&await post(s,p,{kind:'link-ack'})){p.acked=true;p.confirmed=true;await persist(s)}
      if(!hadPeer)await flushPair(s,p);
+     await sendState(s,p);mediaTick(s,p);
     }catch(_){}
    }));
    const topics=new Set(s.v.pairs.map(p=>p.topic)),remaining=s.v.out.filter(a=>a.targets.some(t=>topics.has(t))&&Date.now()-a.m.t<7*day);
