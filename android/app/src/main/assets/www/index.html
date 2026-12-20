@@ -578,7 +578,7 @@ button:is(.btn,.ibtn,.nb):not(:disabled):is(:active,.arev-pressed){scale:.97}
 .agVirtual .agVLine{position:absolute;inset:auto 0 auto;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;contain:layout paint}
 .agBackdrop .agbb{opacity:.74;animation:agBackdropFloat var(--ag-float,7s) ease-in-out infinite;will-change:auto!important;box-shadow:none}
 .agBackdrop .giftBody,.agBackdrop .giftFx,.agpin .giftBody,.agpin .giftFx{animation:none}
-.gift-swipe .agBackdrop .agbb,.gift-motion-fast .agBackdrop .agbb,.agBackdrop[data-ag-paused] .agbb,body.agopen .agBackdrop .agbb{animation-play-state:paused}
+/* Profile orbit animation deliberately continues during scroll. */
 .ray-launch{display:flex;width:100%;align-items:center;text-align:start;gap:12px;background:none;border:0;color:inherit;padding:12px 14px;font:inherit;cursor:pointer}
 .ray-launch .ray-icon{display:grid;place-items:center;width:40px;height:40px;border-radius:13px;background:#ffe19a20;color:#ffc755}
 .ray-launch .ray-icon .ri{width:24px;height:24px}.ray-launch strong{flex:1}.ray-launch output{color:#e2a732;font-weight:800;font-variant-numeric:tabular-nums}.ray-chevron{opacity:.55}
@@ -5372,6 +5372,14 @@ html body .bubble.agm::before,html body .bubble.agm::after{display:none!importan
 .agOrbitHost>.agOrbitEnd{margin-bottom:var(--ag-orbit-margin,56px)!important}
 .agBackdrop .agbb{left:var(--ag-cx,50%);top:var(--ag-cy,100px);width:var(--ag-bubble,54px);height:var(--ag-bubble,54px);opacity:.94;border:1.5px solid rgba(208,207,255,.64);background:radial-gradient(circle at 27% 22%,rgba(231,230,255,.4),rgba(149,149,209,.19) 48%,rgba(91,93,153,.14) 83%);box-shadow:inset 0 1px 5px #e0dfff46,inset 0 -4px 9px #b2b4f92b,0 4px 14px #11112b50;transform:translate(-50%,-50%) translate3d(var(--ag-static-x,0px),var(--ag-static-y,0px),0);animation:agGiftOrbit 14s linear infinite;animation-delay:var(--ag-orbit-phase,0s)}
 .agBackdrop .agbb .gsv{width:80%;height:80%}
+/* Only the visible bubbles receive touch; the entire rest of the profile
+   remains scrollable. Dragging uses a fixed visual copy, not inventory data. */
+.agBackdrop .agbb{pointer-events:auto;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.agBackdrop .agbb.agBubbleHeld{opacity:0!important;cursor:grabbing}
+.agBubbleGhost{position:fixed!important;left:0!important;top:0!important;margin:0!important;z-index:10000!important;pointer-events:none!important;touch-action:none;opacity:.98;border:1.5px solid rgba(208,207,255,.64);background:radial-gradient(circle at 27% 22%,rgba(231,230,255,.4),rgba(149,149,209,.19) 48%,rgba(91,93,153,.14) 83%);box-shadow:inset 0 1px 5px #e0dfff46,inset 0 -4px 9px #b2b4f92b,0 7px 22px #11112b66;animation:none!important;will-change:transform}
+.agBubbleGhost .gsv{width:80%;height:80%}
+.agBubbleGhost .giftBody,.agBubbleGhost .giftFx{animation:none!important}
+
 .agBackdrop:not([data-orbit-ready]) .agbb{visibility:hidden}
 @keyframes agGiftOrbit{0.00000%{transform:translate(-50%,-50%) translate3d(calc(var(--ag-rx)*1.00000),calc(var(--ag-ry)*0.00000),0)}3.12500%{transform:translate(-50%,-50%) translate3d(calc(var(--ag-rx)*0.98613),calc(var(--ag-ry)*0.30830),0)}6.25000%{transform:translate(-50%,-50%) translate3d(calc(var(--ag-rx)*0.94459),calc(var(--ag-ry)*0.50078),0)}9.37500%{transform:translate(-50%,-50%) translate3d(calc(var(--ag-rx)*0.87557),calc(var(--ag-ry)*0.65496),0)}12.50000%{transform:translate(-50%,-50%) translate3d(calc(var(--ag-rx)*0.77916),calc(var(--ag-ry)*0.77916),0)}15.62500%{transform:translate(-50%,-50%) translate3d(calc(var(--ag-rx)*0.65496),calc(var(--ag-ry)*0.87557),0)}18.75000%{transform:translate(-50%,-50%) translate3d(calc(var(--ag-rx)*0.50078),calc(var(--ag-ry)*0.94459),0)}21.87500%{transform:translate(-50%,-50%) translate3d(calc(var(--ag-rx)*0.30830),calc(var(--ag-ry)*0.98613),0)}25.00000%{transform:translate(-50%,-50%) translate3d(calc(var(--ag-rx)*0.00000),calc(var(--ag-ry)*1.00000),0)}28.12500%{transform:translate(-50%,-50%) translate3d(calc(var(--ag-rx)*-0.30830),calc(var(--ag-ry)*0.98613),0)}31.25000%{transform:translate(-50%,-50%) translate3d(calc(var(--ag-rx)*-0.50078),calc(var(--ag-ry)*0.94459),0)}34.37500%{transform:translate(-50%,-50%) translate3d(calc(var(--ag-rx)*-0.65496),calc(var(--ag-ry)*0.87557),0)}37.50000%{transform:translate(-50%,-50%) translate3d(calc(var(--ag-rx)*-0.77916),calc(var(--ag-ry)*0.77916),0)}40.62500%{transform:translate(-50%,-50%) translate3d(calc(var(--ag-rx)*-0.87557),calc(var(--ag-ry)*0.65496),0)}43.75000%{transform:translate(-50%,-50%) translate3d(calc(var(--ag-rx)*-0.94459),calc(var(--ag-ry)*0.50078),0)}46.87500%{transform:translate(-50%,-50%) translate3d(calc(var(--ag-rx)*-0.98613),calc(var(--ag-ry)*0.30830),0)}50.00000%{transform:translate(-50%,-50%) translate3d(calc(var(--ag-rx)*-1.00000),calc(var(--ag-ry)*0.00000),0)}53.12500%{transform:translate(-50%,-50%) translate3d(calc(var(--ag-rx)*-0.98613),calc(var(--ag-ry)*-0.30830),0)}56.25000%{transform:translate(-50%,-50%) translate3d(calc(var(--ag-rx)*-0.94459),calc(var(--ag-ry)*-0.50078),0)}59.37500%{transform:translate(-50%,-50%) translate3d(calc(var(--ag-rx)*-0.87557),calc(var(--ag-ry)*-0.65496),0)}62.50000%{transform:translate(-50%,-50%) translate3d(calc(var(--ag-rx)*-0.77916),calc(var(--ag-ry)*-0.77916),0)}65.62500%{transform:translate(-50%,-50%) translate3d(calc(var(--ag-rx)*-0.65496),calc(var(--ag-ry)*-0.87557),0)}68.75000%{transform:translate(-50%,-50%) translate3d(calc(var(--ag-rx)*-0.50078),calc(var(--ag-ry)*-0.94459),0)}71.87500%{transform:translate(-50%,-50%) translate3d(calc(var(--ag-rx)*-0.30830),calc(var(--ag-ry)*-0.98613),0)}75.00000%{transform:translate(-50%,-50%) translate3d(calc(var(--ag-rx)*0.00000),calc(var(--ag-ry)*-1.00000),0)}78.12500%{transform:translate(-50%,-50%) translate3d(calc(var(--ag-rx)*0.30830),calc(var(--ag-ry)*-0.98613),0)}81.25000%{transform:translate(-50%,-50%) translate3d(calc(var(--ag-rx)*0.50078),calc(var(--ag-ry)*-0.94459),0)}84.37500%{transform:translate(-50%,-50%) translate3d(calc(var(--ag-rx)*0.65496),calc(var(--ag-ry)*-0.87557),0)}87.50000%{transform:translate(-50%,-50%) translate3d(calc(var(--ag-rx)*0.77916),calc(var(--ag-ry)*-0.77916),0)}90.62500%{transform:translate(-50%,-50%) translate3d(calc(var(--ag-rx)*0.87557),calc(var(--ag-ry)*-0.65496),0)}93.75000%{transform:translate(-50%,-50%) translate3d(calc(var(--ag-rx)*0.94459),calc(var(--ag-ry)*-0.50078),0)}96.87500%{transform:translate(-50%,-50%) translate3d(calc(var(--ag-rx)*0.98613),calc(var(--ag-ry)*-0.30830),0)}100.00000%{transform:translate(-50%,-50%) translate3d(calc(var(--ag-rx)*1.00000),calc(var(--ag-ry)*0.00000),0)}}
 @media(prefers-reduced-motion:reduce){.agBackdrop .agbb{animation:none!important}}
@@ -6227,7 +6235,7 @@ function spin(){if(GMS.busy)return false;if(view!=='games'){go('games');setTimeo
  const sp=document.querySelector('[data-ag=spin]');if(sp)sp.disabled=true;document.querySelectorAll('.agray.tk').forEach(c=>c.innerHTML=TI+' '+fmtN(tix()));
  setTimeout(()=>{GMS.busy=0;GMS.rot=GMS.rot%360;try{addMsg(ckey(me,me),{id:gid,from:me,to:me,text:MARK+JSON.stringify({k:l.k,n:r.n,a:r.at,w:1}),t:Date.now(),ok:false})}catch(e){}showRes(r);refreshGamesPage();refreshProfile()},w?4900:200);return true}
 
-const agObserved=new Set();
+const agObserved=new Set();let orbitDrag=null;
 const agIO=typeof IntersectionObserver==='function'?new IntersectionObserver(es=>{
  for(const e of es){
   const card=e.target;if(!card.isConnected){agIO.unobserve(card);agObserved.delete(card);continue}
@@ -6241,7 +6249,7 @@ const agIO=typeof IntersectionObserver==='function'?new IntersectionObserver(es=
   card.toggleAttribute('data-ag-paused',!e.isIntersecting)
  }
 },{rootMargin:'120px 0px'}):null;
-function agSweep(){for(const e of agObserved)if(!e.isConnected){e.__orbitRO?.disconnect();agIO?.unobserve(e);agObserved.delete(e)}}
+function agSweep(){if(typeof orbitDrag!=='undefined'&&orbitDrag&&!orbitDrag.bubble.isConnected)finishOrbitDrag(orbitDrag);for(const e of agObserved)if(!e.isConnected){e.__orbitRO?.disconnect();agIO?.unobserve(e);agObserved.delete(e)}}
 function agWatch(root){
  if(!root)return;profileWatch(root);if(!agIO)return;agSweep();
  for(const e of root.querySelectorAll('.agov .aggrid .agc,.agbg'))if(!agObserved.has(e)){agObserved.add(e);e.setAttribute('data-ag-paused','');agIO.observe(e)}
@@ -6311,6 +6319,63 @@ function bgInject(host,list,key){
  }
  layout();
 }
+
+// A gift can be moved freely without moving its position in the inventory.
+// The invisible original remains on its CSS orbit during the entire gesture.
+// The fixed copy tracks the finger, then eases back to that moving target.
+function orbitGhostPosition(d,x,y){
+ d.x=x;d.y=y;d.ghost.style.transform=`translate3d(${((x-d.w/2-d.ox)/d.sx).toFixed(2)}px,${((y-d.h/2-d.oy)/d.sy).toFixed(2)}px,0)`
+}
+function finishOrbitDrag(d){
+ if(!d)return;
+ if(d.frame)cancelAnimationFrame(d.frame);
+ d.bubble.classList.remove('agBubbleHeld');d.ghost.remove();
+ if(orbitDrag===d)orbitDrag=null;
+}
+function releaseOrbitDrag(d){
+ if(!d||d.returning)return;
+ d.returning=true;
+ try{if(d.bubble.hasPointerCapture?.(d.id))d.bubble.releasePointerCapture(d.id)}catch(_){}
+ if(!d.bubble.isConnected||document.hidden){finishOrbitDrag(d);return}
+ const fromX=d.x,fromY=d.y,start=performance.now(),duration=matchMedia('(prefers-reduced-motion: reduce)').matches?0:340;
+ const step=now=>{
+  if(orbitDrag!==d||!d.bubble.isConnected||document.hidden){finishOrbitDrag(d);return}
+  const r=d.bubble.getBoundingClientRect();
+  if(!r.width||!r.height||r.bottom<0||r.top>innerHeight||r.right<0||r.left>innerWidth){finishOrbitDrag(d);return}
+  const t=duration?Math.min(1,(now-start)/duration):1,ease=1-(1-t)**3;
+  orbitGhostPosition(d,fromX+(r.left+r.width/2-fromX)*ease,fromY+(r.top+r.height/2-fromY)*ease);
+  if(t<1)d.frame=requestAnimationFrame(step);else finishOrbitDrag(d)
+ };
+ d.frame=requestAnimationFrame(step)
+}
+document.addEventListener('pointerdown',e=>{
+ const bubble=e.target.closest?.('.agBackdrop .agbb');if(!bubble||e.isPrimary===false||e.button!==0)return;
+ if(orbitDrag){if(!orbitDrag.returning)return;finishOrbitDrag(orbitDrag)}
+ const r=bubble.getBoundingClientRect();if(!r.width||!r.height)return;
+ const ghost=bubble.cloneNode(true);
+ ghost.removeAttribute('style');ghost.classList.remove('agBubbleHeld');ghost.classList.add('agBubbleGhost');ghost.setAttribute('aria-hidden','true');
+ ghost.style.width=r.width+'px';ghost.style.height=r.height+'px';ghost.style.transform='none';
+ document.body.appendChild(ghost);
+ // ArevChat's responsive layout may apply CSS zoom to the document.
+ // Convert viewport/client coordinates to the ghost's actual CSS units.
+ const base=ghost.getBoundingClientRect(),sx=base.width/r.width||1,sy=base.height/r.height||1;
+ ghost.style.width=(r.width/sx)+'px';ghost.style.height=(r.height/sy)+'px';
+ const d={bubble,ghost,id:e.pointerId,w:r.width,h:r.height,sx,sy,ox:base.left,oy:base.top,dx:e.clientX-(r.left+r.width/2),dy:e.clientY-(r.top+r.height/2),returning:false,frame:0};
+ orbitDrag=d;orbitGhostPosition(d,r.left+r.width/2,r.top+r.height/2);bubble.classList.add('agBubbleHeld');
+ try{bubble.setPointerCapture?.(e.pointerId)}catch(_){}
+ e.preventDefault();e.stopPropagation()
+},{capture:true,passive:false});
+document.addEventListener('pointermove',e=>{
+ const d=orbitDrag;if(!d||d.returning||d.id!==e.pointerId)return;
+ if(!d.bubble.isConnected){finishOrbitDrag(d);return}
+ orbitGhostPosition(d,e.clientX-d.dx,e.clientY-d.dy);e.preventDefault();e.stopPropagation()
+},{capture:true,passive:false});
+for(const event of ['pointerup','pointercancel','lostpointercapture']){
+ document.addEventListener(event,e=>{const d=orbitDrag;if(!d||d.id!==e.pointerId||d.returning)return;releaseOrbitDrag(d);if(e.cancelable)e.preventDefault();e.stopPropagation()},{capture:true,passive:false})
+}
+document.addEventListener('click',e=>{if(e.target.closest?.('.agBackdrop .agbb')){e.preventDefault();e.stopPropagation()}},true);
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&orbitDrag)finishOrbitDrag(orbitDrag)});
+addEventListener('blur',()=>{if(orbitDrag)finishOrbitDrag(orbitDrag)});
 
 function softProfile(){try{const sc=document.querySelector('#screen'),hero=sc&&sc.querySelector('.hero');if(!hero||view!=='profile')return;const c=myC(),g=myG(),by=id=>g.find(x=>x.id===id);
  const nmEl=[...hero.children].find(e=>/font-size:\s*22px/.test(e.getAttribute('style')||''));if(nmEl){nmEl.querySelectorAll('.agpin').forEach(z=>z.remove());const pin=by(c.pin);if(pin)nmEl.insertAdjacentHTML('beforeend',pinTag(pin))}
