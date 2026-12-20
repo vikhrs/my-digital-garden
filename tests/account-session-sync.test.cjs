@@ -11,7 +11,7 @@ function device(did,own=true,reg=uid,pid=publicId){
  if(own)db[owner]={nick:'mokka',ruid:reg,publicId:pid,lc:'AAAABBBBCCCC',lcT:now};
  const localStorage={getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,String(v)),removeItem:k=>store.delete(k)};
  const err={textContent:''},x={crypto,TextEncoder,TextDecoder,Blob,CompressionStream,DecompressionStream,Date:SyncDate,setTimeout,document:{addEventListener(){}},localStorage,me:own?owner:null,SYSU:'system',
-  window:{arevAccount:{state:async()=> 'ok',hidden:()=>false,word:s=>s}},ADS:{gr:{}},adSave(){},
+  window:{arevAccount:{state:async()=> 'ok',profile:async()=>({state:'ok',id:publicId}),hidden:()=>false,word:s=>s}},ADS:{gr:{}},adSave(){},
   b64u,unb64u,ckey,hex:n=>Buffer.from(crypto.getRandomValues(new Uint8Array(n))).toString('hex'),devId:()=>did,users:()=>db,saveUsers(){},
   guardRead:async k=>structuredClone(vault.get(k)),guardWrite:async(k,v)=>vault.set(k,structuredClone(v)),
   J:(_k,def)=>def,guardRecord:async()=>null,allowIn:()=>true,hasContent:s=>!!s.trim(),arevHistoryAfter:(k,t)=>t>(marks[k]||0),
@@ -45,6 +45,14 @@ const a=device('dandroid12345'),b=device('dbrowser12345',false),stranger=device(
  assert.equal(b.data[room].find(m=>m.id==='old-chat').text,'old message');
  assert.equal(b.x.ADS.gr['123:gift:mokka'],1);
  for(let i=0;i<5;i++){await a.api.tick();await b.api.tick()}
+ // Emulate an older linked device whose encrypted session predates UUID
+ // binding. Its authenticated pair may recover only the verified server ID.
+ delete b.db[owner].publicId;
+ a.store.set('aG_mokka',JSON.stringify([...a.gifts(),gift('legacy-bind','heart')]));
+ for(let i=0;i<5;i++){await a.api.tick();await b.api.tick()}
+ assert.equal(b.db[owner].publicId,publicId);
+ a.store.set('aG_mokka',JSON.stringify(a.gifts().filter(g=>g.id!=='legacy-bind')));
+ for(let i=0;i<4;i++){await a.api.tick();await b.api.tick()}
  // Existing linked devices should recover an older message absent at login.
  a.data[room].push({id:'backfill',from:peer,to:owner,text:'additional history',t:now-5000,ok:true});
  a.store.set('aG_mokka',JSON.stringify([...a.gifts(),gift('g3','N2')]));

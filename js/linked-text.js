@@ -84,6 +84,10 @@
      if(!await apply(s,p,m))return
     }else if(p.peer===m.from&&m.kind==='state-ready'&&m.v===1){
      p.accountPeer=true;
+    }else if(p.peer===m.from&&m.kind==='state-retry'&&m.v===1){
+     if(Date.now()-(p.stateRetryAt||0)>120000){
+      p.accountSent={};p.historySent={};p.stateRetryAt=Date.now();
+     }
     }else if(p.peer===m.from&&m.kind==='state-part'&&p.accountPeer){
      if(!await receiveState(s,p,m))return;
     }else if(p.peer===m.from&&m.kind==='media-ask'&&p.accountPeer){
@@ -174,7 +178,26 @@
    v=JSON.parse(dec.decode(bytes))
   }catch(_){delete p.accountReceiving;return true}
   if(v?.v!==1||!active(s.q)||revoked(s.q,p))return true;
-  if(!window.arevAccountData.apply(s.q[0],v.account))return false;
+  // An older code-only session may not yet carry the canonical UUID.
+  // The pair is already authenticated by the encrypted one-time sign-in
+  // code and registration-bound AAD. Bind only to the current server
+  // profile, never to an arbitrary username or a different registration.
+  const a=users()[s.q[0]],remote=v.account?.q;
+  if(!a?.publicId&&Array.isArray(remote)&&remote[0]===s.q[0]&&remote[1]===s.q[1]&&typeof remote[2]==='string'&&window.arevAccount?.profile){
+   let check;try{check=await window.arevAccount.profile(s.q[0])}catch(_){}
+   if(livePair()&&check?.state==='ok'&&check.id===remote[2]&&!users()[s.q[0]]?.publicId){
+    const db=users(),current=db[s.q[0]];
+    if(current?.ruid===s.q[1]){current.publicId=check.id;current.publicName=s.q[0];saveUsers(db);void window.__ensureMine?.()}
+   }
+  }
+  function livePair(){return active(s.q)&&s.v.pairs.includes(p)&&!revoked(s.q,p)}
+  if(!livePair())return true;
+  if(!window.arevAccountData.apply(s.q[0],v.account)){
+   // An incompatible or not-yet-verified state must not block ordinary
+   // linked messages behind it in the durable mailbox.
+   if(await post(s,p,{kind:'state-retry',v:1}))delete p.accountReceiving;
+   return true
+  }
   p.accountSent={...(p.accountSent||{}),...Object.fromEntries(Object.entries(v.account.entries).filter(([,e])=>e&&Number.isSafeInteger(e.t)&&typeof e.d==='string').map(([k,e])=>[k,stamp(e)]))};
   const h=v.history;
   if(h&&h.owner===s.q[0]&&h.uid===s.q[1]&&Array.isArray(h.rooms)){
@@ -208,7 +231,7 @@
   const names=r.k.split('::');return names.length===2&&names.includes(q[0])&&names.includes(r.from)&&names.every(u=>nameRx.test(u)||u===SYSU)&&ckey(...names)===r.k&&r.key===JSON.stringify([r.k,r.id,r.from])
  }
  function mediaTick(s,p){
-  if(!window.arevHistoryTransfer?.missingLinked||!p.accountPeer||!p.peer||!p.confirmed||mediaBusy.has(p))return;
+  if(!users()[s.q[0]]?.publicId||!window.arevHistoryTransfer?.missingLinked||!p.accountPeer||!p.peer||!p.confirmed||mediaBusy.has(p))return;
   const live=()=>active(s.q)&&s.v.pairs.includes(p)&&usable(s.q,p)&&!revoked(s.q,p);
   const allowed=async r=>{const peer=r.k.split('::').find(u=>u!==s.q[0]);return !peer||peer===SYSU||!await guardRecord(s.q[0],peer)};
   const task=(async()=>{
