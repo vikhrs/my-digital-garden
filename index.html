@@ -513,14 +513,13 @@ button:is(.btn,.ibtn,.nb):not(:disabled):is(:active,.arev-pressed){scale:.97}
 .agGesture .agSwipeNeighbor{position:absolute;inset:auto 0 auto;z-index:2;background:var(--bg,#0b0b1a);pointer-events:none}
 .agGesture.agSwipeMoving,.agGesture .agSwipePage{backface-visibility:hidden}
 .agGesture.agSwipeDown,.agGesture.agSwipeMoving .agSwipePage{will-change:transform}
-.agGesture .giftBody,.agGesture .giftFx{animation:none}
-.agGesture .age{transform-origin:50% 52%;animation:var(--rail,none) var(--rail-duration,5.4s) ease-in-out var(--rail-delay,0s) infinite;will-change:transform}
+.agGesture .giftBody{animation:none}
+.agGesture .age{animation:none}
 .agGesture.agSwipeMoving .age,.agGesture .agSwipeNeighbor .age{animation-play-state:paused}
 .gfPT [data-ag-presence]{min-height:1em}
 
-.agVirtual .agc .giftBody,.agVirtual .agc .giftFx{animation:none}
-.agVirtual .agc .age{transform-origin:50% 52%;animation:var(--rail,none) var(--rail-duration,5.4s) ease-in-out var(--rail-delay,0s) infinite}
-.agVirtual .agc[data-ag-live] .age{will-change:transform}
+.agVirtual .agc .giftBody{animation:none}
+.agVirtual .agc .age{animation:none}
 .agVirtual .agc:not([data-ag-live]) .age,body.agopen .agVirtual .age{animation-play-state:paused}
 .agrow .agVirtual .agc{content-visibility:visible!important}
 .agVirtual .agc::before,.agGesture .agc::before{filter:none;opacity:.72}
@@ -605,8 +604,52 @@ button:is(.btn,.ibtn,.nb):not(:disabled):is(:active,.arev-pressed){scale:.97}
 .giftBody{animation-name:var(--gm)}.giftFx{animation-name:var(--fx);pointer-events:none}
 .giftFx.clock-hand{transform-origin:50px 49px}
 .agc.big .giftBody,.agc.big .giftFx{animation-iteration-count:infinite}
-#agWheel.rolling .giftBody,#agWheel.rolling .giftFx,body.agopen #agWheel .giftBody,body.agopen #agWheel .giftFx,.gift-motion-fast .giftBody,.gift-motion-fast .giftFx{animation-play-state:paused!important}
+#agWheel.rolling .giftBody,#agWheel.rolling .giftFx,body.agopen #agWheel .giftBody,body.agopen #agWheel .giftFx{animation-play-state:paused!important}
 @media(prefers-reduced-motion:reduce){.giftBody,.giftFx{animation:none!important}}
+/* Animate selected SVG parts, not the entire card or its silhouette. */
+.giftPart,.gsv .giftSceneFx{transform-box:fill-box;transform-origin:center;animation:var(--gift-action,none) var(--gift-time,5s) ease-in-out calc(var(--rail-delay,0s) + var(--gift-delay,0s)) 1 both;pointer-events:none}
+.agc :is(.giftPart,.giftSceneFx){animation-iteration-count:infinite}
+.giftPart[data-gift-action="Needle"],.gsv .giftSceneFx[data-gift-action="Needle"]{transform-box:view-box;transform-origin:50px 49px;animation-timing-function:linear}
+.giftPart[data-gift-action="Ribbon"],.giftPart[data-gift-action="Flame"],.gsv .giftSceneFx[data-gift-action="Jet"]{transform-origin:50% 80%}
+.agVirtual .agc:not([data-ag-live]) :is(.giftPart,.giftSceneFx),body.agopen .agVirtual :is(.giftPart,.giftSceneFx),.agGesture.agSwipeMoving :is(.giftPart,.giftSceneFx),.agGesture .agSwipeNeighbor :is(.giftPart,.giftSceneFx),.agc[data-ag-paused] :is(.giftPart,.giftSceneFx),#agWheel.rolling :is(.giftPart,.giftSceneFx),body.agopen #agWheel :is(.giftPart,.giftSceneFx){animation-play-state:paused!important}
+.agBackdrop :is(.giftPart,.giftSceneFx),.agpin :is(.giftPart,.giftSceneFx),.agBubbleGhost :is(.giftPart,.giftSceneFx){animation:none!important}
+@media(prefers-reduced-motion:reduce){.giftPart,.gsv .giftSceneFx{animation:none!important}}
+@keyframes giftPartNod{0%,100%{transform:translateY(0) rotate(-3deg)}50%{transform:translateY(-2%) rotate(3deg)}}
+@keyframes giftPartBeat{0%,35%,100%{transform:scale(1)}13%{transform:scale(1.07)}22%{transform:scale(1.018)}28%{transform:scale(1.045)}}
+@keyframes giftPartWiggle{0%,100%{transform:rotate(-4deg)}50%{transform:rotate(5deg)}}
+@keyframes giftPartRibbon{0%,100%{transform:rotate(-4deg)}50%{transform:rotate(5deg) translateY(-1%)}}
+@keyframes giftPartFloat{0%,100%{transform:translate(0,0)}50%{transform:translate(2%,-7%)}}
+@keyframes giftPartBloom{0%,100%{transform:scale(1)}50%{transform:scale(1.095) translateY(-2%)}}
+@keyframes giftPartFacet{0%,100%{opacity:.82}42%{opacity:1}75%{opacity:.92}}
+@keyframes giftPartHighlight{0%,100%{opacity:.44}40%{opacity:1}62%{opacity:.8}}
+@keyframes giftPartVisor{0%,100%{opacity:.65}40%{opacity:1}65%{opacity:.8}}
+@keyframes giftPartTwinkle{0%,100%{opacity:.55;transform:scale(.88)}40%{opacity:1;transform:scale(1.15)}70%{opacity:.75;transform:scale(.98)}}
+@keyframes giftPartBlink{0%,33%,41%,100%{transform:scaleY(1)}37%{transform:scaleY(.12)}}
+@keyframes giftPartNose{0%,100%{transform:scale(1)}50%{transform:scale(1.08)}}
+@keyframes giftPartFlame{0%,100%{transform:scale(1,.94);opacity:.85}30%{transform:scale(.94,1.07);opacity:1}62%{transform:scale(1.035,.97);opacity:.94}}
+@keyframes giftPartRise{0%,100%{opacity:.22;transform:translateY(4%)}45%{opacity:.93;transform:translateY(-11%)}72%{opacity:.35;transform:translateY(-16%)}}
+@keyframes giftPartPetals{0%,100%{opacity:.25;transform:translate(0,-4%) rotate(-4deg)}35%{opacity:.9;transform:translate(2%,3%) rotate(3deg)}72%{opacity:.36;transform:translate(-2%,12%) rotate(7deg)}}
+@keyframes giftPartSoft{0%,100%{opacity:.48}48%{opacity:1}}
+@keyframes giftPartBubbles{0%,100%{opacity:.18;transform:translateY(7%) scale(.85)}40%{opacity:.85;transform:translateY(-8%) scale(1)}75%{opacity:.25;transform:translateY(-16%) scale(1.08)}}
+@keyframes giftPartJet{0%,100%{opacity:.74;transform:scale(1,.85)}36%{opacity:1;transform:scale(.95,1.1)}72%{opacity:.87;transform:scale(1.03,.94)}}
+@keyframes giftPartUnlock{0%,100%{transform:translateY(0)}48%,60%{transform:translateY(-9%)}}
+@keyframes giftPartKeyhole{0%,100%{opacity:.76}50%{opacity:1}}
+@keyframes giftPartCrystal{0%,100%{transform:translateY(0)}50%{transform:translateY(-5%) rotate(2deg)}}
+@keyframes giftPartGem{0%,100%{transform:scale(1);opacity:.88}50%{transform:scale(1.06);opacity:1}}
+@keyframes giftPartRing{0%,100%{transform:rotate(-5deg);opacity:.77}50%{transform:rotate(5deg);opacity:1}}
+@keyframes giftPartNeedle{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
+@keyframes giftPartMagic{0%,100%{opacity:.2;transform:translateY(7%) scale(.8)}44%{opacity:1;transform:translateY(-12%) scale(1.12)}77%{opacity:.4;transform:translateY(-18%) scale(.95)}}
+@keyframes giftPartSmoke{0%,100%{opacity:.15;transform:translateY(10%) scale(.9)}45%{opacity:.8;transform:translateY(-12%) scale(1.06)}75%{opacity:.3;transform:translateY(-23%) scale(1.12)}}
+@keyframes giftPartLaunch{0%,100%{transform:translate(0,0)}50%{transform:translate(3%,-6%)}}
+@keyframes giftPartTrail{0%,100%{opacity:.25;transform:translate(2%,-2%)}45%{opacity:.96;transform:translate(-5%,9%)}}
+@keyframes giftPartCharge{0%,65%,100%{opacity:.55}31%{opacity:1}43%{opacity:.82}}
+@keyframes giftPartLantern{0%,100%{opacity:.80}24%{opacity:.94}44%{opacity:.86}70%{opacity:1}}
+@keyframes giftPartLens{0%,100%{opacity:.54;transform:translateX(-4%)}48%{opacity:1;transform:translateX(8%)}}
+@keyframes giftPartFlash{0%,24%,54%,100%{opacity:.12;transform:scale(.8)}37%{opacity:1;transform:scale(1.15)}45%{opacity:.42;transform:scale(.96)}}
+@keyframes giftPartLook{0%,100%{transform:translateX(-7%)}50%{transform:translateX(7%)}}
+@keyframes giftPartSnow{0%,100%{opacity:.35;transform:translateY(-6%)}48%{opacity:.98;transform:translateY(10%)}82%{opacity:.55;transform:translateY(18%)}}
+@keyframes giftPartFeather{0%,100%{transform:translate(-1%,0) rotate(-4deg)}50%{transform:translate(3%,-5%) rotate(4deg)}}
+
 </style>
 </head>
 <body>
@@ -5751,17 +5794,9 @@ const SP=(x,y,s,d)=>`<g class="v-twk" style="animation-delay:${d}s"><path d="M${
 const LG=(id,a,b,c)=>`<linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${a}"/>${c?`<stop offset=".5" stop-color="${b}"/><stop offset="1" stop-color="${c}"/>`:`<stop offset="1" stop-color="${b}"/>`}</linearGradient>`;
 const DEFS=`<svg width="0" height="0" style="position:absolute;pointer-events:none" aria-hidden="true"><defs>${LG('gGold','#fff3a0','#ffc933','#e88a00')}${LG('gRed','#ff8a98','#e0203f')}${LG('gPink','#ffc2dc','#ff4f9a')}${LG('gBlue','#a8dcff','#2f6bff')}${LG('gGreen','#9cf5b0','#1f9d55')}${LG('gBrown','#e0ac72','#8a5230')}${LG('gPurple','#e6bbff','#7a3cff')}${LG('gSilver','#ffffff','#b6c2d8')}${LG('gOrange','#ffd08a','#ff7a1f')}${LG('gPepe','#9cf087','#3a9635')}${LG('gPeach','#ffe0b0','#ff7466')}${LG('gSteel','#f6f9fd','#8793a6')}${LG('gCrys','#e3d4ff','#6a3df0')}${LG('gGrey','#aab3c2','#4b5363')}${LG('gLeaf','#a0ea8f','#2c9a4c')}${LG('gBlack','#55555f','#13131a')}${LG('gCream','#fffaf0','#ecd9ae')}</defs></svg>`;
 const GS=Object.create(null);
-function giftMotionPreset(a){
- if(['aHeartbeat','aHug','aHeartLock','aWish','aBounce'].includes(a))return ['giftSilkPulse',5.0];
- if(['aCap','aArmor','aWatch','aCandy','aTrick','aKey','aPeek','aCamera'].includes(a))return ['giftSilkRock',5.6];
- if(['aStar','aGem','aCrown','aOracle','aTrophy','aChest'].includes(a))return ['giftSilkGem',5.4];
- if(['aBalloon','aLaunch','aMist','aSwirl','aWave','aOrbit','aFlame','aBolt'].includes(a))return ['giftSilkDrift',6.0];
- return ['giftSilkFloat',5.8];
-}
 const giftRail=(k,n=0,identity='')=>{
- const a=GIFT_CHOREO[k]||GIFT_CHOREO['l'+((ALL[k]?.did??-1)+1)]||'aOrbit',[motion,duration]=giftMotionPreset(a);
  let phase=0;for(const c of k+'|'+n+'|'+identity)phase=(Math.imul(phase,31)+c.charCodeAt(0))>>>0;
- return `--rail:${motion};--rail-duration:${duration}s;--rail-delay:-${((phase%1000)*duration/1000).toFixed(3)}s`
+ return `--rail-delay:-${((phase%1000)*5/1000).toFixed(3)}s`
 };
 const gsvg=(k,cls,st)=>`<svg class="gsv ${cls||''}" viewBox="0 0 100 100" aria-hidden="true"${st?` style="${st}"`:''}>${GS[k]||GS.star}</svg>`;
 const RAY_MARK=`<path fill="#fff1ba" d="M4 13.2q-1 .9-1.6-.2-.3-.6.3-1.1L14 3.2q1-.8 1.6.1.4.6-.3 1.2Z"/><path fill="#ffc24a" d="M5.2 18.9q-1.2.9-2-.2-.4-.7.4-1.4L19.2 4.1q1.2-.9 2 .1.5.8-.4 1.5Z"/><path fill="#ff9c32" d="M11.5 21q-1 .8-1.6-.2-.4-.6.3-1.2l10.5-8.5q1-.8 1.6.2.4.6-.3 1.2Z"/>`;
@@ -5777,12 +5812,40 @@ const GIFT_CHOREO={heart:'aHeartbeat',candy:'aCandy',balloon:'aBalloon',rose:'aP
 const GIFT_EFFECT={aHeartbeat:'aPulse',aCandy:'aSweep',aBalloon:'aRise',aPetals:'aFall',aPeek:'aFlash',aWish:'aRise',aToast:'aRise',aLaunch:'aTrail',aCap:'aSweep',aHeartLock:'aPulse',aCrown:'aRise',aLamp:'aRise',aMist:'aRise',aSnow:'aFall',aCamera:'aFlash',aBolt:'aFlash',aFlame:'aTrail',aOrbit:'aCounter',aWave:'aFall',aWatch:'aNeedle',aGem:'aSweep'};
 
 const AREV_MOTION={"heart":["gHeart","gSpark","<path d=\"M75 26c-8-7-13 3 0 11 13-8 8-18 0-11Z\" fill=\"#ffd7eb\"/>",false,3.25,0.0],"candy":["gFlip","gSlip","<path d=\"M74 24l5 8 8 4-8 4-5 8-4-8-8-4 8-4Z\" fill=\"#ffefc2\"/>",false,3.7,-1.1900000000000002],"balloon":["gRise","gLift","<path d=\"M19 48l3-7 3 7 7 3-7 3-3 7-3-7-7-3Z M76 61l2-4 2 4 4 2-4 2-2 4-2-4-4-2Z\" fill=\"#effaff\"/>",false,4.15,-0.34],"rose":["gBloom","gSpark","<path d=\"M80 28q-11 0-9 10 8 0 9-10ZM17 51q-5 8 4 10 6-7-4-10Z\" fill=\"#ffe1ec\"/>",false,3.55,-1.53],"star":["gGlint","gSlip","<path d=\"M69 22l3 9 9 3-9 3-3 9-3-9-9-3 9-3Z M28 61l2 5 5 2-5 2-2 5-2-5-5-2 5-2Z\" fill=\"#fff4c4\"/>",false,4.0,-0.68],"cat":["gNod","gSpark","<circle cx=\"78\" cy=\"31\" r=\"3\" fill=\"#ffe1c9\"/><circle cx=\"18\" cy=\"58\" r=\"2\" fill=\"#ffe1c9\"/>",false,3.4,-1.87],"bear":["gNod","gSpark","<circle cx=\"78\" cy=\"31\" r=\"3\" fill=\"#ffe1c9\"/><circle cx=\"18\" cy=\"58\" r=\"2\" fill=\"#ffe1c9\"/>",false,3.85,-1.02],"cake":["gFlame","gLift","<path d=\"M73 33q-7 7 0 11 7-4 0-11ZM32 21q-5 5 0 8 5-3 0-8Z\" fill=\"#ffcf83\"/>",false,3.25,-0.17],"bouquet":["gBloom","gSpark","<path d=\"M80 21q10-2 5 9-8 4-5-9Zm-61 27q-11 3-3 10 9 1 3-10Zm48-35q9-2 5 6-6 4-5-6Z\" fill=\"#ffc7ec\"/>",false,3.7,-1.36],"champ":["gBubbles","gLift","<circle cx=\"69\" cy=\"37\" r=\"4\" fill=\"none\" stroke=\"#fff1ce\"/><circle cx=\"78\" cy=\"25\" r=\"2.5\" fill=\"#fff1ce\"/><circle cx=\"35\" cy=\"27\" r=\"2\" fill=\"#fff1ce\"/>",false,4.15,-0.51],"rocket":["gLaunch","gJet","<path d=\"M43 69q-6 10-7 21l8-5 1 11 8-11 4 4q2-9-1-21Z\" fill=\"#ffb05e\"/><path d=\"M47 70l-3 17 10-8-1-9Z\" fill=\"#fff5be\"/>",false,3.55,-1.7000000000000002],"trophy":["gGlint","gSlip","<path d=\"M69 22l3 9 9 3-9 3-3 9-3-9-9-3 9-3Z M28 61l2 5 5 2-5 2-2 5-2-5-5-2 5-2Z\" fill=\"#fff4c4\"/>",false,4.0,-0.8500000000000001],"l1":["gNod","gSpark","<circle cx=\"78\" cy=\"31\" r=\"3\" fill=\"#ffe1c9\"/><circle cx=\"18\" cy=\"58\" r=\"2\" fill=\"#ffe1c9\"/>",false,3.7,-1.1900000000000002],"l2":["gFlip","gSlip","<path d=\"M74 24l5 8 8 4-8 4-5 8-4-8-8-4 8-4Z\" fill=\"#ffefc2\"/>",false,4.15,-0.34],"l3":["gPend","gSlip","<path d=\"M24 28l4-7 3 7 7 3-7 3-3 7-4-7-7-3Z\" fill=\"#fff1ce\"/>",false,3.55,-1.53],"l4":["gBounce","gSpark","<path d=\"M16 59l7-6m61 6-7-6m-57 18 5-1m55 1-5-1\" fill=\"none\" stroke=\"#ffe0a6\" stroke-width=\"2\" stroke-linecap=\"round\"/>",false,4.0,-0.68],"l5":["gGlint","gSlip","<path d=\"M69 22l3 9 9 3-9 3-3 9-3-9-9-3 9-3Z M28 61l2 5 5 2-5 2-2 5-2-5-5-2 5-2Z\" fill=\"#fff4c4\"/>",false,3.4,-1.87],"l6":["gCrystal","gSlip","<path d=\"M65 23l3 10 10 3-10 3-3 10-3-10-10-3 10-3Z M27 55l2 5 5 2-5 2-2 5-2-5-5-2 5-2Z\" fill=\"#eaffff\"/>",false,3.85,-1.02],"l7":["gOrbit","gRingFx","<path d=\"M10 60c6 8 73 4 80-13m-4-7c-8-9-57 0-68 9\" fill=\"none\" stroke=\"#f4dcff\" stroke-width=\"1.8\" stroke-linecap=\"round\"/><circle cx=\"87\" cy=\"49\" r=\"3\" fill=\"#fff6cd\"/>",false,3.25,-0.17],"l8":["gBloom","gSpark","<path d=\"M80 28q-11 0-9 10 8 0 9-10ZM17 51q-5 8 4 10 6-7-4-10Z\" fill=\"#ffe1ec\"/>",false,3.7,-1.36],"l9":["","","<path d=\"M50 49l0-17\" stroke=\"#ff9f91\" stroke-width=\"1.6\" stroke-linecap=\"round\"/><circle cx=\"50\" cy=\"49\" r=\"2\" fill=\"#ff9f91\"/>",true,4.15,-0.51],"l10":["gBloom","gSpark","<path d=\"M80 21q10-2 5 9-8 4-5-9Zm-61 27q-11 3-3 10 9 1 3-10Zm48-35q9-2 5 6-6 4-5-6Z\" fill=\"#ffc7ec\"/>",false,3.55,-1.7000000000000002],"l11":["gFlip","gSlip","<path d=\"M74 24l5 8 8 4-8 4-5 8-4-8-8-4 8-4Z\" fill=\"#ffefc2\"/>",false,4.0,-0.8500000000000001],"l12":["gBounce","gSpark","<path d=\"M16 59l7-6m61 6-7-6m-57 18 5-1m55 1-5-1\" fill=\"none\" stroke=\"#ffe0a6\" stroke-width=\"2\" stroke-linecap=\"round\"/>",false,3.4,0.0],"l13":["gRise","gLift","<path d=\"M68 36q-8-6 0-12m8 13q-4-5 3-10\" fill=\"none\" stroke=\"#e6d5ff\" stroke-width=\"1.9\" stroke-linecap=\"round\"/>",false,3.85,-1.1900000000000002],"l14":["gGlint","gSlip","<path d=\"M69 22l3 9 9 3-9 3-3 9-3-9-9-3 9-3Z M28 61l2 5 5 2-5 2-2 5-2-5-5-2 5-2Z\" fill=\"#fff4c4\"/>",false,3.25,-0.34],"l15":["gRise","gLift","<path d=\"M68 36q-8-6 0-12m8 13q-4-5 3-10\" fill=\"none\" stroke=\"#e6d5ff\" stroke-width=\"1.9\" stroke-linecap=\"round\"/>",false,3.7,-1.53],"l16":["gBubbles","gLift","<circle cx=\"69\" cy=\"37\" r=\"4\" fill=\"none\" stroke=\"#fff1ce\"/><circle cx=\"78\" cy=\"25\" r=\"2.5\" fill=\"#fff1ce\"/><circle cx=\"35\" cy=\"27\" r=\"2\" fill=\"#fff1ce\"/>",false,4.15,-0.68],"l17":["gNod","gSpark","<circle cx=\"78\" cy=\"31\" r=\"3\" fill=\"#ffe1c9\"/><circle cx=\"18\" cy=\"58\" r=\"2\" fill=\"#ffe1c9\"/>",false,3.55,-1.87],"l18":["gNod","gSpark","<circle cx=\"78\" cy=\"31\" r=\"3\" fill=\"#ffe1c9\"/><circle cx=\"18\" cy=\"58\" r=\"2\" fill=\"#ffe1c9\"/>",false,4.0,-1.02],"l19":["gBounce","gSpark","<path d=\"M16 59l7-6m61 6-7-6m-57 18 5-1m55 1-5-1\" fill=\"none\" stroke=\"#ffe0a6\" stroke-width=\"2\" stroke-linecap=\"round\"/>",false,3.4,-0.17],"l20":["gGlint","gSlip","<path d=\"M69 22l3 9 9 3-9 3-3 9-3-9-9-3 9-3Z M28 61l2 5 5 2-5 2-2 5-2-5-5-2 5-2Z\" fill=\"#fff4c4\"/>",false,3.85,-1.36],"l21":["gGlint","gSlip","<path d=\"M69 22l3 9 9 3-9 3-3 9-3-9-9-3 9-3Z M28 61l2 5 5 2-5 2-2 5-2-5-5-2 5-2Z\" fill=\"#fff4c4\"/>",false,3.25,-0.51],"l22":["gOrbit","gRingFx","<path d=\"M10 60c6 8 73 4 80-13m-4-7c-8-9-57 0-68 9\" fill=\"none\" stroke=\"#f4dcff\" stroke-width=\"1.8\" stroke-linecap=\"round\"/><circle cx=\"87\" cy=\"49\" r=\"3\" fill=\"#fff6cd\"/>",false,3.7,-1.7000000000000002],"l23":["gCrystal","gSlip","<path d=\"M65 23l3 10 10 3-10 3-3 10-3-10-10-3 10-3Z M27 55l2 5 5 2-5 2-2 5-2-5-5-2 5-2Z\" fill=\"#eaffff\"/>",false,4.15,-0.8500000000000001],"l24":["gBounce","gSpark","<path d=\"M16 59l7-6m61 6-7-6m-57 18 5-1m55 1-5-1\" fill=\"none\" stroke=\"#ffe0a6\" stroke-width=\"2\" stroke-linecap=\"round\"/>",false,3.55,0.0],"l25":["gLaunch","gJet","<path d=\"M43 69q-6 10-7 21l8-5 1 11 8-11 4 4q2-9-1-21Z\" fill=\"#ffb05e\"/><path d=\"M47 70l-3 17 10-8-1-9Z\" fill=\"#fff5be\"/>",false,4.0,-1.1900000000000002],"l26":["gBloom","gSpark","<path d=\"M80 28q-11 0-9 10 8 0 9-10ZM17 51q-5 8 4 10 6-7-4-10Z\" fill=\"#ffe1ec\"/>",false,3.4,-0.34],"l27":["gCharge","gFlash","<path d=\"M21 39l-6 9h8l-4 10 12-13h-8l5-6ZM80 28l-5 7h6l-3 8 9-11h-6l4-4Z\" fill=\"#fff075\"/>",false,3.85,-1.53],"l28":["gFlip","gSlip","<path d=\"M74 24l5 8 8 4-8 4-5 8-4-8-8-4 8-4Z\" fill=\"#ffefc2\"/>",false,3.25,-0.68],"l29":["gFlame","gLift","<path d=\"M73 33q-7 7 0 11 7-4 0-11ZM32 21q-5 5 0 8 5-3 0-8Z\" fill=\"#ffcf83\"/>",false,3.7,-1.87],"l30":["gNod","gFlash","<path d=\"M68 45l7-10 1 11 12 3-12 3-1 11-7-10-8-4Z\" fill=\"#fff8d8\"/>",false,4.15,-1.02],"l31":["gPend","gSlip","<path d=\"M24 28l4-7 3 7 7 3-7 3-3 7-4-7-7-3Z\" fill=\"#fff1ce\"/>",false,3.55,-0.17],"l32":["gCrystal","gSlip","<path d=\"M65 23l3 10 10 3-10 3-3 10-3-10-10-3 10-3Z M27 55l2 5 5 2-5 2-2 5-2-5-5-2 5-2Z\" fill=\"#eaffff\"/>",false,4.0,-1.36],"l33":["gBubbles","gLift","<circle cx=\"69\" cy=\"37\" r=\"4\" fill=\"none\" stroke=\"#fff1ce\"/><circle cx=\"78\" cy=\"25\" r=\"2.5\" fill=\"#fff1ce\"/><circle cx=\"35\" cy=\"27\" r=\"2\" fill=\"#fff1ce\"/>",false,3.4,-0.51],"l34":["gBloom","gSpark","<path d=\"M80 21q10-2 5 9-8 4-5-9Zm-61 27q-11 3-3 10 9 1 3-10Zm48-35q9-2 5 6-6 4-5-6Z\" fill=\"#ffc7ec\"/>",false,3.85,-1.7000000000000002],"l35":["","","<path d=\"M50 49l11-12m-11 12L39 61\" stroke=\"#ff9f91\" stroke-width=\"1.6\" stroke-linecap=\"round\"/><circle cx=\"50\" cy=\"49\" r=\"2\" fill=\"#ff9f91\"/>",true,3.25,-0.8500000000000001],"l36":["gGlint","gSlip","<path d=\"M69 22l3 9 9 3-9 3-3 9-3-9-9-3 9-3Z M28 61l2 5 5 2-5 2-2 5-2-5-5-2 5-2Z\" fill=\"#fff4c4\"/>",false,3.7,0.0],"l37":["gFlip","gSlip","<path d=\"M74 24l5 8 8 4-8 4-5 8-4-8-8-4 8-4Z\" fill=\"#ffefc2\"/>",false,4.15,-1.1900000000000002],"l38":["gBloom","gSpark","<path d=\"M80 28q-11 0-9 10 8 0 9-10ZM17 51q-5 8 4 10 6-7-4-10Z\" fill=\"#ffe1ec\"/>",false,3.55,-0.34],"l39":["gFlame","gLift","<path d=\"M73 33q-7 7 0 11 7-4 0-11ZM32 21q-5 5 0 8 5-3 0-8Z\" fill=\"#ffcf83\"/>",false,4.0,-1.53],"l40":["gOrbit","gRingFx","<path d=\"M10 60c6 8 73 4 80-13m-4-7c-8-9-57 0-68 9\" fill=\"none\" stroke=\"#f4dcff\" stroke-width=\"1.8\" stroke-linecap=\"round\"/><circle cx=\"87\" cy=\"49\" r=\"3\" fill=\"#fff6cd\"/>",false,3.4,-0.68]};
-function arevGiftGraphic(key){
- const m=AREV_MOTION[key]||AREV_MOTION.star, anim=GIFT_CHOREO[key]||GIFT_CHOREO[m[0]]||'aOrbit',[motion,duration]=giftMotionPreset(anim),vars=`--gm:${motion};--fx:giftSilkShine;--gd:${duration}s;--go:${-Math.abs(m[5])*.65}s`;
- return `<g style="${vars}"><g class="giftBody"><use href="#arev-art-${key}"/></g><g class="giftFx${m[3]?' clock-hand':''}">${m[2]}</g></g>`;
+const GIFT_PART_SCENES={"heart":[[[1,4,"Beat",3.8]],"Rise",4.7],"candy":[[[3,3,"Wiggle",4.4],[4,4,"Ribbon",5.4,0.7]],"Twinkle",5.7],"balloon":[[[1,4,"Float",5.5]],"Twinkle",6.1],"rose":[[[2,4,"Bloom",5.8]],"Petals",6.1],"star":[[[2,2,"Facet",4.2],[3,3,"Highlight",5.3,0.4]],"Twinkle",5.1],"cat":[[[6,9,"Blink",5.1],[10,10,"Nose",5.4]],"Soft",5.7],"bear":[[[9,12,"Blink",6.2],[15,15,"Ribbon",5.3]],"Soft",6.0],"cake":[[[6,6,"Flame",2.8]],"Rise",4.5],"bouquet":[[[3,3,"Bloom",5.7],[4,4,"Bloom",5.7,0.72],[5,5,"Bloom",5.7,1.45],[6,6,"Ribbon",6.1]],"Petals",6.5],"champ":[[[4,4,"Twinkle",5.2],[5,5,"Highlight",5.5]],"Bubbles",4.3],"rocket":[[[1,1,"Jet",2.6],[6,6,"Highlight",4.4]],"Jet",3.2],"trophy":[[[4,4,"Twinkle",4.9],[5,5,"Highlight",5.7]],"Twinkle",5.6],"l1":[[[7,10,"Blink",5.6],[13,13,"Ribbon",4.8]],"Soft",5.8],"l2":[[[3,3,"Highlight",4.5],[4,4,"Twinkle",4.8,0.5]],"Twinkle",5.2],"l3":[[[1,1,"Unlock",5.3],[3,4,"Keyhole",6.0]],"Twinkle",5.8],"l4":[[[2,2,"Ribbon",5.7],[3,3,"Highlight",4.7]],"Soft",5.2],"l5":[[[3,3,"Visor",4.4],[4,5,"Highlight",5.7]],"Twinkle",5.5],"l6":[[[1,1,"Crystal",5.4],[2,2,"Twinkle",4.4],[3,3,"Twinkle",4.4,1.5]],"Twinkle",5.8],"l7":[[[4,4,"Gem",4.8],[5,5,"Twinkle",4.2]],"Ring",5.8],"l8":[[[2,2,"Bloom",6.2],[3,3,"Highlight",5.5]],"Petals",6.6],"l9":[[[3,3,"Facet",6.2]],"Needle",8.0],"l10":[[[3,3,"Bloom",5.5],[4,4,"Bloom",5.5,1.1],[5,5,"Bloom",5.5,2.0],[7,7,"Twinkle",4.6]],"Petals",6.2],"l11":[[[5,5,"Twinkle",4.4]],"Magic",5.1],"l12":[[[2,2,"Ribbon",4.9],[3,3,"Gem",4.7]],"Twinkle",6.3],"l13":[[[2,2,"Highlight",5.2]],"Smoke",5.5],"l14":[[[3,3,"Highlight",4.8],[4,4,"Twinkle",5.6]],"Twinkle",6.0],"l15":[[[3,3,"Facet",5.9],[4,4,"Highlight",5.1]],"Smoke",6.0],"l16":[[[3,3,"Beat",4.4]],"Bubbles",4.8],"l17":[[[9,12,"Blink",6.7],[15,15,"Ribbon",5.0],[16,16,"Twinkle",4.3]],"Soft",6.4],"l18":[[[6,9,"Blink",4.7],[12,12,"Twinkle",5.7]],"Soft",5.3],"l19":[[[7,10,"Blink",4.9],[13,13,"Soft",4.4]],"Soft",5.4],"l20":[[[3,3,"Gem",4.8]],"Twinkle",5.9],"l21":[[[3,3,"Twinkle",4.3],[4,4,"Twinkle",4.3,0.8],[5,5,"Twinkle",4.3,1.6],[6,6,"Gem",5.2]],"Twinkle",6.2],"l22":[[[2,2,"Gem",4.5],[3,3,"Twinkle",4.0],[4,4,"Twinkle",4.0,1.2]],"Magic",5.7],"l23":[[[3,3,"Facet",5.3],[4,4,"Twinkle",4.4],[5,5,"Twinkle",4.4,1.0]],"Ring",6.4],"l24":[[[3,3,"Highlight",4.5],[4,4,"Keyhole",5.2]],"Soft",5.6],"l25":[[[1,1,"Launch",5.4],[2,2,"Trail",3.2]],"Trail",3.6],"l26":[[[1,1,"Ribbon",5.8],[3,3,"Twinkle",4.7]],"Petals",6.4],"l27":[[[2,2,"Charge",4.7],[3,3,"Highlight",4.7]],"Charge",4.7],"l28":[[[3,3,"Bloom",5.3],[4,4,"Highlight",5.3]],"Twinkle",5.8],"l29":[[[3,3,"Lantern",4.5],[4,4,"Flame",3.5]],"Rise",5.1],"l30":[[[6,6,"Lens",5.6]],"Flash",6.3],"l31":[[[1,3,"Wiggle",5.9],[4,4,"Twinkle",4.9]],"Twinkle",6.4],"l32":[[[2,4,"Look",5.2],[5,5,"Twinkle",5.6]],"Twinkle",6.1],"l33":[[[3,3,"Snow",5.5],[4,4,"Snow",5.5,1.8]],"Snow",6.4],"l34":[[[2,2,"Bloom",6.1],[3,3,"Bloom",6.1,0.9],[4,4,"Bloom",6.1,1.8]],"Petals",6.9],"l35":[[[6,6,"Needle",7.6],[7,7,"Highlight",5.7]],"None",0],"l36":[[[4,4,"Gem",5.3],[6,6,"Twinkle",4.7],[7,7,"Twinkle",4.7,1.5]],"Twinkle",6.5],"l37":[[[2,2,"Highlight",5.4],[3,3,"Gem",4.9]],"Twinkle",5.8],"l38":[[[1,2,"Feather",6.2],[3,3,"Twinkle",4.6]],"Petals",6.8],"l39":[[[1,1,"Flame",2.9],[2,2,"Flame",2.2,0.25],[3,3,"Flame",1.8,0.45]],"Rise",4.8],"l40":[[[2,2,"Highlight",5.6],[3,3,"Ring",6.1],[4,5,"Twinkle",4.9]],"Ring",6.8]};
+// These rigid objects also have a small natural nod; their independently animated highlights travel with them.
+const GIFT_FIGURE_MOTION={l2:['Nod',5.6],l5:['Nod',6.1],l11:['Nod',6.5],l7:['Float',6.3],l20:['Float',5.9],l31:['Nod',6.7],champ:['Nod',6.9]};
+const giftArtLayers=Object.create(null);
+function buildGiftArtLayers(defs){
+ const NS='http://www.w3.org/2000/svg';
+ for(const [key,[motions]] of Object.entries(GIFT_PART_SCENES)){
+  const source=defs.querySelector('#arev-art-'+key);if(!source)continue;
+  const nodes=[...source.children],runs=[];
+  for(let i=0;i<nodes.length;i++){
+   const m=motions.find(x=>i>=x[0]&&i<=x[1])||null,last=runs[runs.length-1];
+   if(i>1&&last&&last.motion===m)last.children.push(nodes[i]);else runs.push({motion:m,children:[nodes[i]]});
+  }
+  const markup=runs.map((run,i)=>{
+   const id='arev-part-'+key+'-'+i,g=document.createElementNS(NS,'g');g.id=id;
+   for(const n of run.children)g.appendChild(n.cloneNode(true));
+   defs.appendChild(g);
+   const use=`<use href="#${id}"/>`,m=run.motion;
+   if(!m)return use;
+   const [, ,action,duration,delay=0]=m;
+   return `<g class="giftPart" data-gift-action="${action}" style="--gift-action:giftPart${action};--gift-time:${duration}s;--gift-delay:-${delay}s">${use}</g>`
+  });
+  giftArtLayers[key]={shadow:markup[0],figure:markup.slice(1).join('')};
+ }
 }
-for(const k of AREV_ART_MARKET)GS[k]=arevGiftGraphic(k);
+function arevGiftGraphic(key){
+ const m=AREV_MOTION[key]||AREV_MOTION.star,scene=GIFT_PART_SCENES[key]||GIFT_PART_SCENES.star,art=giftArtLayers[key]||{shadow:'',figure:`<use href="#arev-art-${key}"/>`},[,action,duration]=scene;
+ const fx=action==='None'?'':`<g class="giftFx giftSceneFx" data-gift-action="${action}" style="--gift-action:giftPart${action};--gift-time:${duration}s;--gift-delay:-${Math.abs(m[5])*.53}s">${m[2]}</g>`;
+ const figure=GIFT_FIGURE_MOTION[key],attributes=figure?` class="giftPart giftFigure" data-gift-action="${figure[0]}" style="--gift-action:giftPart${figure[0]};--gift-time:${figure[1]}s"`:'';
+ return `<g class="giftBody">${art.shadow}<g${attributes}>${art.figure}${fx}</g></g>`;
+}
 if(!document.getElementById('arevGiftArtDefs')){const d=document.createElement('div');d.id='arevGiftArtDefs';d.innerHTML='<svg width="0" height="0" style="position:absolute;pointer-events:none" aria-hidden="true"><defs>'+AREV_ART_DEFS+'</defs></svg>';document.body.appendChild(d)}
+buildGiftArtLayers(document.getElementById('arevGiftArtDefs').querySelector('defs'));
+for(const k of AREV_ART_MARKET)GS[k]=arevGiftGraphic(k);
 const DES_PREV=["Mint Teddy","Edmonds Cap","Ruby Locket","Honey Peach","Knight Helmet","Star Shard","Moon Ring","Rose Dome","Pocket Watch","Night Bouquet","Black Top Hat","Star Pouch","Genie Lamp","Golden Statuette","Lilac Perfume","Love Elixir","Plush Teddy","Black Cat","Mint Frog","Gold Signet","Sun Crown","Comet Wand","Crystal Ball","Pirate Chest","Red Rocket","Lucky Clover","Gold Lightning","Strawberry Cone","Moon Lantern","Film Camera","Golden Key","Moon Eye","Snow Globe","Sakura Blossom","Sea Compass","Champion Cup","Sea Shell","Phoenix Feather","Eternal Flame","Saturn Rings"];
 const DES_1083=["Garden Teddy","Edmond’s Cap","Ruby Heart","Velvet Peach","Knight’s Helm","Fallen Star","Moonstone Ring","Glass Rose","Pocket Watch","Midnight Bouquet","Magician’s Hat","Stardust Pouch","Genie’s Lamp","Golden Trophy","Lilac Mist","Love Potion","Teddy Bear","Midnight Cat","Pond Prince","Royal Signet","Sun Crown","Comet Wand","Oracle Orb","Pirate’s Treasure","Mars Express","Four-Leaf Clover","Thunderbolt","Strawberry Swirl","Paper Lantern","Retro Camera","Secret Key","Moon Gaze","Winter Globe","Sakura Branch","Captain’s Compass","Victory Cup","Ocean Shell","Phoenix Feather","Living Flame","Saturn’s Rings"];
 const DES_1084=["Mint Bear","Edmond’s Cap","Heart Pendant","Sweet Peach","Moto Helmet","Amethyst","Gold Ring","Rose in Glass","Wristwatch","Flower Bouquet","Top Hat","Coin Pouch","Magic Lamp","Film Award","Lilac Perfume","Heart Elixir","Caramel Bear","Black Kitten","Green Frog","Signet Ring","Gold Crown","Magic Wand","Crystal Sphere","Treasure Chest","Space Rocket","Lucky Clover","Lightning","Ice Cream Cone","Red Lantern","Film Camera","Golden Key","Mystic Eye","Snow Globe","Sakura Blossom","Compass","Champion’s Cup","Seashell","Golden Feather","Fire","Ringed Planet"];
