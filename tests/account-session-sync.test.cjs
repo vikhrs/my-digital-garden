@@ -1,12 +1,14 @@
 'use strict';
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict'),{webcrypto:crypto}=require('node:crypto');
 const source=['js/account-sync.js','js/history-transfer.js','js/linked-text.js','js/device-auth.js'].map(p=>fs.readFileSync(p,'utf8')).join('\n');
+const androidSource=['js/account-sync.js','js/history-transfer.js','js/linked-text.js','js/device-auth.js'].map(p=>fs.readFileSync('android/app/src/main/assets/www/'+p,'utf8')).join('\n');
+const accountStatus=fs.readFileSync('js/account-status.js','utf8');
 const owner='mokka',uid='registration-id-v1',publicId='fe90d8a3-30ce-4f22-9e19-d5820691b1d8',peer='edmon',room='edmon::mokka',now=Date.now();
 const events=[];let offline=false,fakeNow=now;class SyncDate extends Date{static now(){return fakeNow}}
 const b64u=x=>Buffer.from(x).toString('base64'),unb64u=x=>Buffer.from(x,'base64'),ckey=(a,b)=>[a,b].sort().join('::');
 const post=async raw=>{if(offline)throw Error('offline');for(const r of JSON.parse(raw).rows)events.push({topic:r.topic,time:events.length+1,message:r.msg,msg:r.msg})};
 const pull=async(topic,cursor,last,max)=>{if(offline)throw Error('offline');const a=events.filter(r=>r.topic===topic&&r.time>cursor);return last?a.slice(-max).reverse():a.slice(0,max)};
-function device(did,own=true,reg=uid,pid=publicId){
+function device(did,own=true,reg=uid,pid=publicId,mode='web'){
  const db={[peer]:{peer:true,ruid:'peer-reg',nick:'Edmon'}},data={},vault=new Map(),store=new Map(),files=new Map(),marks={};
  if(own)db[owner]={nick:'mokka',ruid:reg,publicId:pid,lc:'AAAABBBBCCCC',lcT:now};
  const localStorage={getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,String(v)),removeItem:k=>store.delete(k)};
@@ -28,7 +30,16 @@ function device(did,own=true,reg=uid,pid=publicId){
   arevCaptchaWord:(_r,en)=>en,arevCaptchaSolve:async()=> 'proof',arevCaptchaPost:async(_a,_p,{topic})=>({row:(await pull(topic,0,true,1))[0]}),arevAuthBusy:false,$:()=>err,arevGenerationSince:()=>0,devKey:async()=>{},
   start:async(u,h)=>{x.me=u;if(h)assert.equal(await x.window.arevHistoryTransfer.apply(u,h),true)}
  };
- vm.createContext(x);vm.runInContext(source,x);
+ if(mode==='webActual'){
+  Object.assign(x,{URL,URLSearchParams,AbortController,clearTimeout,SB_URL:'https://example.invalid',SB_KEY:'test',
+   ADS:{gr:{},u:{},accountDel:{}},adStatus:()=>({d:false,b:false}),
+   fetch:async()=>({ok:true,json:async()=>[{id:publicId,is_banned:false,created_at:new Date(now-86400000).toISOString()}]}),
+   adSync:async()=>{x.adSync.statusAt=fakeNow}
+  });
+ }
+ vm.createContext(x);
+ if(mode==='webActual')vm.runInContext(accountStatus,x);
+ vm.runInContext(mode==='android'?androidSource:source,x);
  return {x,db,data,store,files,marks,err,api:x.window.arevLinkedText,account:x.window.arevAccountData,run:s=>vm.runInContext(s,x),gifts:()=>JSON.parse(store.get('aG_'+owner)||'[]')};
 }
 const gift=(id,k)=>({id,k,t:now,n:1,from:peer});
@@ -96,5 +107,26 @@ const a=device('dandroid12345'),b=device('dbrowser12345',false),stranger=device(
  const z=vm.createContext({me:owner,SYSU:'system',UID_RE:/^\d{7,9}$/,__ens:false,users:()=>u,saveUsers(){},getSupabase:()=>({from:()=>({select:()=>({eq:()=>({maybeSingle:async()=>({data:row})})})})}),view:'profile',renderProfile(){},pubHello(){}});
  vm.runInContext(fn,z);await vm.runInContext('ensureMine()',z);assert.equal(u.mokka.uid,'1253790');
  u.mokka.uidCanonical=0;row={...row,id:'11111111-1111-1111-1111-111111111111',uid:'2222222'};await vm.runInContext('ensureMine()',z);assert.equal(u.mokka.uid,'1253790');
+ // Reproduce the reported corner case: an older stored APK account and
+ // fresh browser have no canonical UUID, so the ordinary code snapshot
+ // contains chats but no inventory. Only the web source changes.
+ const legacyA=device('dlegacyandroid1',true,uid,'','android'),legacyB=device('dlegacybrowser1',false,uid,'','webActual');
+ legacyA.db[owner].lc='DDDDEEEEFFFF';legacyA.db[owner].lcT=fakeNow;legacyA.db[owner].rt=now-5000;
+ legacyA.store.set('aG_mokka',JSON.stringify([gift('old-g1','heart'),gift('old-g2','N1')]));
+ legacyA.data[room]=[{id:'legacy-history',from:peer,to:owner,text:'historic chat',t:now-6000,ok:true}];
+ assert.equal(await legacyA.run('codeSheetPrepare(me,users()[me],codeSheetKey(me,users()[me]))'),'ready');
+ await legacyB.run('login("DDDD-EEEE-FFFF")');assert.equal(legacyB.err.textContent,'');
+ assert.equal(legacyB.gifts().length,0);
+ assert.equal(legacyB.data[room][0].id,'legacy-history');
+ for(let i=0;i<12;i++){fakeNow+=1000;await legacyA.api.tick();await legacyB.api.tick()}
+ assert.equal(legacyB.db[owner].publicId,publicId);assert.equal(legacyA.db[owner].publicId,publicId);
+ assert.deepEqual(legacyB.gifts().map(g=>g.id).sort(),['old-g1','old-g2']);
+ // A link for a server profile created after the purported account
+ // registration is never allowed to attach the older registration.
+ const unsafe=device('dstalebrowser1',true,'old-registration','','webActual');
+ unsafe.db[owner].rt=now-3*86400000;
+ assert.equal(await unsafe.x.window.arevAccount.bindLinkedPublic(owner,unsafe.db[owner],fakeNow,()=>true),false);
+ assert.equal(unsafe.db[owner].publicId,'');
+ console.log('PASS web-only legacy UUID repair: unchanged Android source, empty browser, historic gifts recovered; stale registration rejected');
  console.log('PASS identical account ID, initial gifts/history, live linked-state merge, offline updates, gift removal, account isolation and revocation');
 })().catch(e=>{console.error(e);process.exitCode=1});
