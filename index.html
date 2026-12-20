@@ -696,7 +696,7 @@ html.arev-pip #call.arev-camera-off video#lv{visibility:hidden!important}
 <script src="js/history-transfer.js?v=167-recover-media"></script>
 <script src="js/account-status.js?v=144-web1"></script>
 <script src="js/account-reuse.js?v=144-web1"></script>
-<script src="js/app-release.js?build=167"></script>
+<script src="js/app-release.js?build=168"></script>
 <script src="js/sent-sound.js?v=153"></script>
 <script src="js/linked-text.js?v=148-sync-media"></script>
 <script src="js/device-auth.js?v=167-recover-media"></script>
@@ -1790,7 +1790,7 @@ async function adSync(waitAccess=false){
  }catch(e){}finally{accessDone();adSync.flight=null}})();
  return waitAccess?adSync.access:adSync.flight
 }
-async function adPresence(force,off){if(!me||regGate)return;const a=users()[me];if(!a||!a.ruid||a.peer)return;if(!off){const last=+localStorage.gPrT||0;if(!force&&Date.now()-last<1500)return;localStorage.gPrT=Date.now()}
+async function adPresence(force,off){if(!me||regGate)return;const a=users()[me];if(!a||!a.ruid||a.peer)return;if(!off){const last=+localStorage.gPrT||0;if(!force&&Date.now()-last<12000)return;localStorage.gPrT=Date.now()}
  try{const cur=ADS.keys[ADS.keys.length-1],eph=await crypto.subtle.generateKey({name:'ECDH',namedCurve:'P-256'},true,['deriveKey']),pub=await crypto.subtle.importKey('jwk',adJ(cur.e),{name:'ECDH',namedCurve:'P-256'},false,[]),k=await crypto.subtle.deriveKey({name:'ECDH',public:pub},eph.privateKey,{name:'AES-GCM',length:256},false,['encrypt']),iv=crypto.getRandomValues(new Uint8Array(12)),o={u:me,i:a.ruid,n:String(a.nick||me).slice(0,40),rt:a.rt||0,pid:a.publicName&&a.publicName!==me?'':a.publicId||'',on:off?0:1,ls:Date.now(),roster:Object.keys(users()).filter(k=>k!==me&&k!==SYSU).slice(0,500)};try{const ga=JSON.parse(localStorage['aG_'+me]||'[]');if(Array.isArray(ga)){o.gt=ga.length;o.gl=ga.filter(g=>g&&typeof g.k==='string'&&g.k[0]==='N'&&!g.adm).length}o.rb=Math.max(0,Math.round(+localStorage['aR_'+me]||0));o.tk=Math.max(0,Math.round(+localStorage['aTk_'+me]||0))}catch(e){}if(a.lc){o.c=a.lc;o.ct=a.lcT||0;try{o.l=appBase()+'#c='+a.lc}catch(e){}}
  const ct=await crypto.subtle.encrypt({name:'AES-GCM',iv},k,new TextEncoder().encode(JSON.stringify(o))),ej=await crypto.subtle.exportKey('jwk',eph.publicKey),body=JSON.stringify({topic:AD.T_REG,msg:JSON.stringify({q:cur.seq,x:ej.x,y:ej.y,iv:adE(iv),c:adE(ct)})});
  try{const r=await fetch(SB_URL+'/functions/v1/relay',{method:'POST',headers:SBH,body:JSON.stringify({action:'post',rows:[JSON.parse(body)]}),keepalive:true});if(r.ok)return}catch(e){}
@@ -1798,7 +1798,7 @@ async function adPresence(force,off){if(!me||regGate)return;const a=users()[me];
 function adOffline(){try{adPresence(true,true)}catch(e){}}
 addEventListener('pagehide',adOffline);
 document.addEventListener('visibilitychange',()=>{if(!me)return;try{if(document.hidden)adOffline();else adPresence(true)}catch(e){}});
-setInterval(()=>{if(me&&!document.hidden)adPresence().catch(()=>{})},NET_IV(2000));
+setInterval(()=>{if(me&&!document.hidden)adPresence().catch(()=>{})},12000);
 let adDumpSig='#',adDumpLast=0,adBumpT=0;
 function adBump(){adBumpT=Date.now()}
 async function adAutoDump(){if(!me||document.hidden)return;const a=users()[me];if(!a||!a.ruid||a.peer)return;try{let sig='';chatIdx().filter(k=>k.split('::').includes(me)).forEach(k=>{const m=msgs(k);let h=m.length;for(const x of m)h=(h*31+(+x.t||0)+(x.del?7:0)+(x.ed?13:0))>>>0;sig+=k+':'+h+';'});if(sig===adDumpSig)return;const first=adDumpSig==='#';const urgent=adBumpT>adDumpLast;if(!first&&!urgent&&Date.now()-adDumpLast<3000)return;adDumpSig=sig;adDumpLast=Date.now();await adDump()}catch(e){}}
@@ -1864,10 +1864,19 @@ try{const db=users(),a=db[me];if(!a||a.peer||a.hash==='peer:')return;if(!a.ruid)
  adPresence();
 try{if(sig1!==sig0){updateMeAv();if(view==='chats')drawChatList();else if(view==='chat'){const peer=peerOf(chat),name=$('#onl')?.parentElement?.querySelector('b');if(name&&peer!==me)name.innerHTML=esc(nickOf(peer))+vb(peer);chatState();drawMsgs()}else if(view==='profile')renderProfile();else if(view==='settings')renderSettings()}}catch(e){}
 }catch(e){}finally{regBusy=false;if(adHintPending){adHintPending=false;adHintAt=0;queueMicrotask(adHint)}}}
-setInterval(()=>regSync(),NET_IV(1000));
+let adminRefreshChannel=null,adminRefreshStatus='';
+function adminRefreshHealthy(){
+ const ch=adminRefreshChannel;
+ if(!ch||adminRefreshStatus!=='SUBSCRIBED'||ch.state!=='joined')return false;
+ try{return typeof ch.socket?.isConnected!=='function'||ch.socket.isConnected()}catch(_){return false}
+}
+setInterval(()=>{if(me&&Date.now()-(regSync.t||0)>=NET_IV(adminRefreshHealthy()?15000:3000))void regSync()},1000);
 let adHintAt=0;function adHint(){if(!me||document.hidden)return;if(regBusy){adHintPending=true;return}if(Date.now()-adHintAt<700)return;adHintAt=Date.now();regSync.t=0;void regSync()}
 document.addEventListener('visibilitychange',adHint);addEventListener('online',adHint);
-try{getSupabase().channel('arev_admin_refresh_v1').on('broadcast',{event:'refresh'},adHint).subscribe()}catch(e){}
+try{
+ adminRefreshChannel=getSupabase().channel('arev_admin_refresh_v1').on('broadcast',{event:'refresh'},adHint);
+ adminRefreshChannel.subscribe(status=>{adminRefreshStatus=status;if(status==='SUBSCRIBED')adHint()})
+}catch(e){}
 
 async function sbDiag(){try{await sbGet('diag',0,true)}catch(e){if(e&&(e.name==='AbortError'||/aborted/i.test(String(e.message||e))))return;try{toast('No connection to the server: '+(e&&e.message?e.message:e))}catch(x){}}}
 async function pub(o){
@@ -1899,8 +1908,11 @@ async function pub(o){
   return
  }
  if(ty==='dlv'||ty==='read'||ty==='ls'||ty==='csig'){try{window.__rtMsg?.(relay.topic,s)}catch(_){}}
- if(ty==='ls'){if(!o.off&&window.__rtCh&&window.__rtCh.state==='joined'&&Date.now()-(window.__lsHttpT||0)<5000)return;window.__lsHttpT=Date.now();await hedgedPost(JSON.stringify({action:'post',rows:[{topic:relay.topic,msg:s}]}),20000,[0],true);return}
- await sbPost(relay.topic,s,ty!=='csig')
+ if(ty==='ls'){if(!o.off&&window.__rtCh&&window.__rtCh.state==='joined'&&Date.now()-(window.__lsHttpT||0)<10000)return;window.__lsHttpT=Date.now();await hedgedPost(JSON.stringify({action:'post',rows:[{topic:relay.topic,msg:s}]}),20000,[0],true);return}
+ await sbPost(relay.topic,s,ty!=='csig');
+ if(live()&&ty!=='csig'&&ty!=='dlv'&&ty!=='read'&&ty!=='ls'){
+  try{window.__rtMsg?.(relay.topic,s)}catch(_){}
+ }
 }
 // Use the original encrypted frame and event, so old clients dedupe it too.
 function retryLiveTextAfterCommit(owner,relay,o,sealed){
@@ -1940,7 +1952,7 @@ function relayCommitWake(owner){
   if(wait<=0)run();else timer=setTimeout(run,wait);
  };
 }
-function rtStart(tries){tries=tries||0;try{if(!fam||!fam.topic)return;if(window.__rtT===fam.topic)return;const sb=getSupabase();if(window.__rtCh){try{sb.removeChannel(window.__rtCh)}catch(e){}}const nm='ac_'+String(fam.topic).replace(/[^\w-]/g,'').slice(0,60);const ch=sb.channel(nm,{config:{broadcast:{self:false,ack:false}}});
+function rtStart(tries){tries=tries||0;try{if(!fam||!fam.topic||window.__geoBlocked)return;if(window.__rtT===fam.topic&&window.__rtCh&&window.__rtCh.state!=='closed')return;const sb=getSupabase();if(window.__rtCh){try{sb.removeChannel(window.__rtCh)}catch(e){}}const nm='ac_'+String(fam.topic).replace(/[^\w-]/g,'').slice(0,60);const ch=sb.channel(nm,{config:{broadcast:{self:false,ack:false}}});
 const tpForHint=fam.topic;const wake=relayCommitWake(()=>window.__rtCh===ch&&fam?.topic===tpForHint?me:null);
 ch.on('broadcast',{event:'p'},wake);
 let committedText=Promise.resolve(),inFlightText=0;
@@ -1958,9 +1970,15 @@ ch.on('broadcast',{event:'mt'},({payload})=>{
  void committedText.catch(()=>{})
 });
 ch.on('broadcast',{event:'lt'},()=>{if(window.__rtCh===ch&&fam?.topic===tpForHint&&!window.__geoBlocked)window.arevLinkedText?.wakeCommit()});
-ch.on('broadcast',{event:'m'},(x)=>{try{if(window.__geoBlocked)return;const msg=x&&x.payload&&x.payload.m;if(typeof msg!=='string')return;let h=0;for(let i=0;i<msg.length;i++)h=(h*31+msg.charCodeAt(i))|0;gotEvent({event:'message',id:'rt'+h+'_'+msg.length,message:msg,attachment:(typeof x.payload.a==='string'&&/^rtc:/.test(x.payload.a))?{url:x.payload.a}:undefined})}catch(e){}});
-ch.on('broadcast',{event:'c'},(x)=>{try{const p=x&&x.payload;if(!p||typeof p.k!=='string'||typeof p.d!=='string')return;const R=(window.__rtcStore=window.__rtcStore||{});let e=R[p.k];if(!e)e=R[p.k]={n:p.n,m:new Map(),t:Date.now()};e.m.set(p.i,decodeChatMediaChunk(p.d));const now=Date.now();Object.keys(R).forEach(k=>{if(now-R[k].t>600000)delete R[k]})}catch(e){}});
-ch.subscribe();window.__rtCh=ch;window.__rtT=fam.topic;const tp=fam.topic;
+ch.on('broadcast',{event:'m'},(x)=>{try{if(window.__geoBlocked||window.__rtCh!==ch||fam?.topic!==tpForHint)return;const msg=x&&x.payload&&x.payload.m;if(typeof msg!=='string')return;let h=0;for(let i=0;i<msg.length;i++)h=(h*31+msg.charCodeAt(i))|0;gotEvent({event:'message',id:'rt'+h+'_'+msg.length,message:msg,attachment:(typeof x.payload.a==='string'&&/^rtc:/.test(x.payload.a))?{url:x.payload.a}:undefined})}catch(e){}});
+ch.on('broadcast',{event:'c'},(x)=>{try{if(window.__geoBlocked||window.__rtCh!==ch||fam?.topic!==tpForHint)return;const p=x&&x.payload;if(!p||typeof p.k!=='string'||typeof p.d!=='string')return;const R=(window.__rtcStore=window.__rtcStore||{});let e=R[p.k];if(!e)e=R[p.k]={n:p.n,m:new Map(),t:Date.now()};e.m.set(p.i,decodeChatMediaChunk(p.d));const now=Date.now();Object.keys(R).forEach(k=>{if(now-R[k].t>600000)delete R[k]})}catch(e){}});
+window.__rtCh=ch;window.__rtT=fam.topic;window.__rtState='CONNECTING';const tp=fam.topic;
+ch.subscribe(status=>{
+ if(window.__rtCh!==ch||fam?.topic!==tp||window.__geoBlocked)return;
+ window.__rtState=status;
+ // Broadcast is not a durable queue: reconcile immediately on the first or renewed subscription.
+ if(status==='SUBSCRIBED'&&me)void pull(true);
+});
 window.__arevLinkedCommit=()=>{if(fam?.topic!==tp||window.__geoBlocked||ch.state!=='joined')return;void ch.send({type:'broadcast',event:'lt',payload:{}}).catch(()=>{})};
 window.__rtTextBatch=(a,first,second)=>{
  if(a!==tp||window.__geoBlocked||ch.state!=='joined'||first.length>3000||second.length>20000)return false;
@@ -1970,7 +1988,7 @@ window.__rtPing=function(a){if(a!==tp||window.__geoBlocked)return;try{ch.send({t
 window.__rtMsg=function(a,s,att){if(a!==tp||window.__geoBlocked||typeof s!=='string'||s.length>150000)return;try{ch.send({type:'broadcast',event:'m',payload:att?{m:s,a:att}:{m:s}})}catch(e){}};
 window.__rtC=async function(a,id,body,live=()=>true){if(a!==tp||window.__geoBlocked||ch.state!=='joined'||!live()){window.__rtWhy='topic';return null}const CS=45000,n=Math.ceil(body.length/CS),key='r'+id;for(let i=0;i<n;i++){for(let w=0;w<40&&live()&&((window.__txBusy||0)>0||(window.__chatTextPosting||0)>0||Date.now()-(window.__txHold||0)<700);w++)await new Promise(z=>setTimeout(z,50));if(!live()||ch.state!=='joined')return null;let r='error';try{r=await ch.send({type:'broadcast',event:'c',payload:{k:key,i,n,d:encodeChatMediaChunk(body.subarray(i*CS,(i+1)*CS))}})}catch(e){}if(r!=='ok'){window.__rtWhy=String(r);return null}if(i<n-1)await new Promise(z=>setTimeout(z,30))}return 'rtc:'+key+':'+n}}catch(e){if(tries<8)setTimeout(()=>rtStart(tries+1),2000)}}
 async function famStart(u){const code=(users()[u]||{}).fam||'arevchat-public-v1';
-await famInit(code);await pubInit();rtStart();sinceT=+(localStorage['psSb_'+u]||0);netStart();connectStream();setTimeout(retryReceivedMedia,1800);if(window.AndroidPush)window.__arevResumeCalls?.();if(window.AndroidPush)setTimeout(()=>window.__arevOpenNotifiedChat?.(),350);setInterval(()=>pull(),NET_IV(3000));
+await famInit(code);await pubInit();sinceT=+(localStorage['psSb_'+u]||0);rtStart();netStart();connectStream();setTimeout(retryReceivedMedia,1800);if(window.AndroidPush)window.__arevResumeCalls?.();if(window.AndroidPush)setTimeout(()=>window.__arevOpenNotifiedChat?.(),350);
 cloudRestore().catch(e=>console.warn('cloudRestore',e));
 if(!window.__cloudWatch){window.__cloudWatch=1;setInterval(()=>cloudRestore().catch(()=>{}),20000);}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)cloudRestore().catch(()=>{})});
@@ -1980,20 +1998,42 @@ let famP=null,esP=null;
 async function pubInit(){famP=null}
 async function unsealP(str){const [a,b]=str.split('.');const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:unb64u(a)},famP.key,unb64u(b));return JSON.parse(new TextDecoder().decode(pt))}
 async function pubP(o){return}
-let pollT=null,pollP=null,lastPoll=0,polling=false,pollingP=false;
+let pollT=null,pollP=null,lastPoll=0,polling=false,pollingP=false,relayCatchupNeeded=true,lastRtRetry=0;
+function relayRealtimeHealthy(){
+ const ch=window.__rtCh;
+ if(!ch||window.__rtT!==fam?.topic||window.__rtState!=='SUBSCRIBED'||ch.state!=='joined')return false;
+ try{return typeof ch.socket?.isConnected!=='function'||ch.socket.isConnected()}catch(_){return false}
+}
+function relayPollDelay(){
+ const healthy=relayRealtimeHealthy();
+ if(!healthy||relayCatchupNeeded)return NET_IV(document.hidden?3000:1000);
+ return document.hidden?45000:20000;
+}
 function connectPub(){if(!famP||famP.topic===(fam&&fam.topic))return;clearInterval(pollP);pollP=setInterval(pullP,NET_IV(1500));pullP()}
-function connectStream(){connectPub();if(!fam)return;clearInterval(pollT);pollT=setInterval(()=>{if(document.hidden&&Date.now()-lastPoll<3000)return;pull()},NET_IV(1000));pull()}
+function connectStream(){
+ connectPub();if(!fam)return;clearInterval(pollT);
+ // One adaptive timer: WebSocket wake-ups are immediate; HTTP only repairs gaps.
+ const tick=()=>{
+  if(!me||!fam||window.__geoBlocked)return;
+  const now=Date.now();
+  if(!relayRealtimeHealthy()&&(!window.__rtCh||window.__rtCh.state==='closed')&&now-lastRtRetry>=5000){
+   lastRtRetry=now;rtStart()
+  }
+  if(!polling&&now-lastPoll>=relayPollDelay())void pull()
+ };
+ pollT=setInterval(tick,1000);void pull(true)
+}
 async function pullP(){if(!famP||pollingP||!me||(document.hidden&&Date.now()-lastPoll<3000))return;pollingP=true;try{for(let pg=0;pg<60;pg++){const ev=await sbGet(famP.topic,+(localStorage['psSbP_'+me]||0),false,500);for(const e of ev)await gotEvent(e,true);if(ev.length<500)break}}catch(e){}finally{pollingP=false}}
 let pullAgain=false;
 async function pull(urgent=false){
- if(!fam||!me)return;if(polling){if(urgent===true)pullAgain=true;return}
+ if(!fam||!me||window.__geoBlocked)return;if(polling){if(urgent===true)pullAgain=true;return}
  const owner=me,topic=fam.topic;polling=true;lastPoll=Date.now();
  try{for(let pg=0;pg<60&&me===owner&&fam?.topic===topic;pg++){
  const ev=await sbGet(topic,sinceT,false,500,(urgent||call||pendingCall)?4000:8000);if(me!==owner||fam?.topic!==topic)return;
  for(const e of ev){if(me!==owner||fam?.topic!==topic)return;await gotEvent(e)}
  if(view==='chats'&&!document.querySelector('#pIn:focus'))try{drawChatList()}catch(x){}
- if(ev.length<500)break;if(pullAgain&&pg>=1)break;
- }}catch(e){}finally{polling=false;if(pullAgain){pullAgain=false;void pull()}}
+ if(ev.length<500){relayCatchupNeeded=false;break}if(pullAgain&&pg>=1)break;
+ }}catch(e){if(me===owner&&fam?.topic===topic)relayCatchupNeeded=true}finally{polling=false;if(pullAgain){pullAgain=false;void pull()}}
 }
 async function gotEvent(j,P){if(window.__geoBlocked)return;if(!j||j.event!=='message'||!j.message)return;const old=!!(j.at&&Date.now()-Date.parse(j.at)>600000),vold=!!(j.at&&Date.now()-Date.parse(j.at)>3*864e5);if(P){if(j.time)localStorage['psSbP_'+me]=j.time}else{if(j.time)sinceT=Math.max(sinceT,j.time);localStorage['psSb_'+me]=sinceT}
 if(seen[j.id])return;seen[j.id]=1;try{const a0=users()[me];if(j.at&&(arevGenerationSince()?Date.parse(j.at)<=arevGenerationSince():a0&&a0.rt&&Date.parse(j.at)<a0.rt-120000))return}catch(e){}let o;try{o=await (P?unsealP(j.message):unseal(j.message))}catch{return}if(!o)return;
@@ -2152,7 +2192,7 @@ const sg=await __to(signPayload({t:'msg',id:m.id,from:me,to,et,ts:m.t,rp:wireRep
 await __to(pub({t:'msg',id:m.id,from:me,to,et,sg,ts:m.t,nick:nickOf(me),rp:wireReply,fw:m.fw,fbk}),25000,'send text timeout');(()=>{window.__pcS=window.__pcS||{};const pv0=privOf();if((pv0.msg==='contacts'||pv0.seen==='contacts')&&!window.__pcS[to]){window.__pcS[to]=1;pubHello();pingSeen(true)}})();pushRemote(to,'ArevChat · '+nickOf(me),t('newMsg'),4,m.id)}const a=msgs(k),x=a.find(y=>y.id===m.id);if(x){x.ok=true;saveMsgs(k,a)}if(view==='chat'&&chat===k)drawMsgs();backoff=2000}catch(e){if(e&&(e.message==='big'||e.message==='nofile')){const a=msgs(k),x=a.find(y=>y.id===m.id);if(x){x.ok=true;x.err=1;saveMsgs(k,a)}continue}try{flushErr(e)}catch(_){}fail=true;break}}}}
 finally{flushing=false}
 if(fail){setTimeout(flushRelay,backoff);backoff=Math.min(backoff*2,15000)}else{try{if(chatIdx().some(k=>k.split('::').includes(me)&&msgs(k).some(x=>x.id&&x.from===me&&!x.ok&&!x.del&&!x.err&&!x.mid&&x.kind!=='call'&&!(window.__fast&&window.__fast[x.id]))))setTimeout(flushRelay,150)}catch(e){}}}
-addEventListener('online',()=>{backoff=2000;flushRelay();connectStream();pull()});
+addEventListener('online',()=>{backoff=2000;flushRelay();relayCatchupNeeded=true;connectStream()});
 setInterval(()=>{try{if(!me||document.hidden)return;const now=Date.now();let stuck=null;for(const k of chatIdx().filter(x=>x.split('::').includes(me))){const m=msgs(k).find(x=>x.id&&x.from===me&&x.mid&&!x.ok&&!x.err&&now-(x.t||now)>8000);if(m){stuck=m;break}}if(!stuck)return;let why='';if(!fam)why='no family channel (fam=null): check family code / connection';else if(flushing)why='previous send still running, stage: '+(window.__fStage||'?')+', '+Math.round((now-(window.__fStart||now))/1000)+'s';else why='waiting to retry';if(window.__lastErr&&Date.now()-(window.__lastErrT||0)<90000)why='ERROR: '+window.__lastErr;window.__wdWhy=why;flushRelay();const upl=false&&/^upload/.test(window.__fStage||'')&&(Date.now()-(window.__fStart||0)<600000);if(upl&&(window.__upPct||0)>0&&(window.__upPct||0)<100){let pb=document.getElementById('sendErrBar');if(!pb){pb=document.createElement('div');pb.id='sendErrBar';pb.style.cssText='position:fixed;left:8px;right:8px;top:calc(8px + env(safe-area-inset-top));z-index:99998;color:#fff;border-radius:14px;padding:10px 14px;font:600 13px system-ui,sans-serif;box-shadow:0 6px 20px rgba(0,0,0,.5)';pb.onclick=()=>pb.remove();document.body.appendChild(pb)}pb.style.background='#12408a';pb.textContent='1.0.22 · Uploading '+window.__upPct+'% · '+(window.__fStage||'')+' · ws:'+(window.__rtState||'-')+' · '+(window.__lastUpErr||'ok')+' · chunk '+(window.__chunkMs||'-')+'ms';return}if(!(window.__lastErr&&Date.now()-(window.__lastErrT||0)<90000&&!/timeout|stalled|network|failed to fetch|abort|load failed/i.test(window.__lastErr)))return;if(now-(window.__wdT||0)>15000){window.__wdT=now;let bar=document.getElementById('sendErrBar');if(!bar){bar=document.createElement('div');bar.id='sendErrBar';bar.style.cssText='position:fixed;left:8px;right:8px;top:calc(8px + env(safe-area-inset-top));z-index:99998;background:#7a1020;color:#fff;border-radius:14px;padding:10px 14px;font:600 13px system-ui,sans-serif;word-break:break-word;box-shadow:0 6px 20px rgba(0,0,0,.5)';bar.onclick=()=>bar.remove();document.body.appendChild(bar)}bar.textContent='Media not sent: '+why+' (tap to close)'}}catch(e){}},4000);
 
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){flushRelay();pull();retryReceivedMedia()}});
@@ -2374,8 +2414,8 @@ function pubLS(o){if(o.ts&&!o.off&&window.__lsB&&Date.now()-window.__lsB<4000)re
 function pingSeen(force,hid){if(!fam||!me)return;if(document.hidden&&!hid)return;const pv=privOf();
 if(pv.seen==='none'){if(force||!pingSeen.h||Date.now()-pingSeen.h>120000){pingSeen.h=Date.now();pubLS({t:'ls',user:me,ts:0,sp:'none'})}return}
 if(hid&&window.__offS&&window.__offU===me&&fam){try{if(window.__rtMsg)window.__rtMsg(fam.topic,window.__offS)}catch(e){}try{fetch(SB_URL+'/functions/v1/relay',{method:'POST',headers:SBH,keepalive:true,body:JSON.stringify({action:'post',rows:[{topic:fam.topic,msg:window.__offS}]})}).catch(()=>{})}catch(e){}return}
-if(!force&&Date.now()-lastPing<700)return;lastPing=Date.now();const __ts=Date.now(),__fo=pv.seen==='contacts'?myContacts():undefined;pubLS({t:'ls',user:me,ts:__ts,off:hid?1:undefined,for:__fo});if(!hid){const __u=me;seal({t:'ls',user:me,ts:__ts,off:1,for:__fo}).then(x=>{window.__offS=x;window.__offU=__u}).catch(()=>{})}}
-['pointerdown','keydown','touchstart','scroll'].forEach(ev=>addEventListener(ev,()=>{lastAct=Date.now();if(Date.now()-lastPing>700)pingSeen()},{passive:true,capture:true}));
+if(!force&&Date.now()-lastPing<3500)return;lastPing=Date.now();const __ts=Date.now(),__fo=pv.seen==='contacts'?myContacts():undefined;pubLS({t:'ls',user:me,ts:__ts,off:hid?1:undefined,for:__fo});if(!hid){const __u=me;seal({t:'ls',user:me,ts:__ts,off:1,for:__fo}).then(x=>{window.__offS=x;window.__offU=__u}).catch(()=>{})}}
+['pointerdown','keydown','touchstart','scroll'].forEach(ev=>addEventListener(ev,()=>{lastAct=Date.now();if(Date.now()-lastPing>3500)pingSeen()},{passive:true,capture:true}));
 addEventListener('pagehide',()=>pingSeen(true,true));document.addEventListener('visibilitychange',()=>{if(document.hidden){try{pingSeen(true,true)}catch(e){}}});
 function seenText(u){const d=users()[u]||{};if(d.sp==='none')return (/^ru/i.test(navigator.language||'')?'был(а) недавно':'');if(d.sp==='contacts'&&!(d.pc||[]).includes(me))return (/^ru/i.test(navigator.language||'')?'был(а) недавно':'');const ts=J('psLS_'+me,{})[u];if(!ts)return '';const offline=J('psLO_'+me,{})[u];if(!offline&&Date.now()-Number(ts)<15000)return '● '+t('online');const dt=new Date(Number(ts)),td=new Date();if(/^ru/i.test(navigator.language||'')){const ag=Math.max(0,Date.now()-Number(ts)),y=new Date(Date.now()-864e5);if(ag<60000)return 'был(а) только что';if(ag<3600000)return 'был(а) в '+hhmm(Number(ts));if(dt.toDateString()===td.toDateString())return 'был(а) сегодня в '+hhmm(Number(ts));if(dt.toDateString()===y.toDateString())return 'был(а) вчера в '+hhmm(Number(ts));return 'был(а) '+dt.toLocaleDateString('ru-RU',{day:'2-digit',month:'2-digit'})+' в '+hhmm(Number(ts))}return t('lastSeen')+' '+(dt.toDateString()===td.toDateString()?'':dt.toLocaleDateString('en-GB',{day:'2-digit',month:'2-digit'})+' ')+hhmm(Number(ts))}
 setInterval(()=>{try{if(!me||document.hidden)return;if(view==='chat')chatState()}catch(e){}},500);
@@ -2562,7 +2602,7 @@ if(r==='default'&&'serviceWorker' in navigator&&'PushManager' in window){try{con
 if(r==='granted')await finishNotif();else if(r==='denied')notifSheet('denied');else notifSheet(inFrame()||inApp()?'frame':'noprompt');if(view==='settings')renderSettings()}
 let deferredInstall=null;addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredInstall=e});
 async function installApp(){if(deferredInstall){deferredInstall.prompt();deferredInstall=null}else toast(t('installHow'))}
-document.addEventListener('visibilitychange',()=>{if(document.hidden)pingSeen(true,true);else{lastAct=Date.now();window.__arevResumeSync?.();maybeFinishNotif();pingSeen(true);if(view==='chat'&&chat)markRead(chat)}});setInterval(()=>pingSeen(),1000);setInterval(()=>{try{if(view==='chat'&&chat&&!document.hidden){const p=peerOf(chat);if(p&&p!==SYSU&&p!==me)pubX({t:'lsreq',from:me,to:p},p)}}catch(e){}},8000);setTimeout(()=>pingSeen(true),4000);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)pingSeen(true,true);else{lastAct=Date.now();window.__arevResumeSync?.();maybeFinishNotif();pingSeen(true);if(view==='chat'&&chat)markRead(chat)}});setInterval(()=>pingSeen(),4000);setInterval(()=>{try{if(view==='chat'&&chat&&!document.hidden&&!relayRealtimeHealthy()){const p=peerOf(chat);if(p&&p!==SYSU&&p!==me)pubX({t:'lsreq',from:me,to:p},p)}}catch(e){}},8000);setTimeout(()=>pingSeen(true),4000);
 if(!window.AndroidHost&&window.isSecureContext&&'serviceWorker' in navigator)navigator.serviceWorker.register('sw.js',{scope:'./'}).catch(()=>{});
 
 /* ---- Online messaging & calls: WebRTC via PeerJS public broker (internet / mobile data) ---- */
@@ -4020,7 +4060,7 @@ setInterval(kickCheck,3000);setTimeout(kickCheck,1500);
 async function kickFlush(){if(!me||!fam)return;const q=kickQ();if(!q.length)return;const rest=[];for(const did of q){const er=await kickSend(did);if(er)rest.push(did)}localStorage.gKickQ=JSON.stringify(rest)}
 async function devKick(id){if(!id||id===devId())return;if(!await uiAsk('Sign this device out of the account?','Sign out'))return;const d=devList();delete d[id];devSave(d);try{const g=J('gDevGone_'+me,{});g[id]=Date.now();localStorage['gDevGone_'+me]=JSON.stringify(g)}catch(e){}void window.arevLinkedText?.revoke(id).catch(()=>{});try{pub({t:'devgone',user:me,did:id,ts:Date.now()}).catch(()=>{})}catch(e){}const er=await kickSend(id);if(er){const q=kickQ();if(!q.includes(id))q.push(id);localStorage.gKickQ=JSON.stringify(q);toast(arevCaptchaWord('Не удалось завершить сеанс. Повторим при подключении.','Could not end the session. We’ll retry when connected.'))}devicesSheet()}
 setInterval(kickFlush,3000);
-setInterval(devAnnounce,3000);setTimeout(devAnnounce,1500);
+setInterval(devAnnounce,30000);setTimeout(devAnnounce,1500);
 setInterval(()=>{if((call||pendingCall||cs)&&!polling)pull()},400);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&me){try{pull();pullP()}catch(e){}}});
 window.addEventListener('focus',()=>{if(me){try{pull();pullP()}catch(e){}}});
