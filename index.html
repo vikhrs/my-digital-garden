@@ -514,12 +514,14 @@ button:is(.btn,.ibtn,.nb):not(:disabled):is(:active,.arev-pressed){scale:.97}
 .agGesture.agSwipeMoving,.agGesture .agSwipePage{backface-visibility:hidden}
 .agGesture.agSwipeDown,.agGesture.agSwipeMoving .agSwipePage{will-change:transform}
 .agGesture .giftBody{animation:none}
-.agGesture .age{animation:none}
+.agGesture .age{animation:var(--rail,none) var(--rail-duration,4s) ease-in-out var(--rail-delay,0s) infinite;transform-origin:50% 52%;will-change:transform}
 .agGesture.agSwipeMoving .age,.agGesture .agSwipeNeighbor .age{animation-play-state:paused}
 .gfPT [data-ag-presence]{min-height:1em}
 
 .agVirtual .agc .giftBody{animation:none}
-.agVirtual .agc .age{animation:none}
+.agVirtual .agc .age,.agmarket .agc .age{animation:var(--rail,none) var(--rail-duration,4s) ease-in-out var(--rail-delay,0s) infinite;transform-origin:50% 52%;backface-visibility:hidden}
+.agVirtual .agc[data-ag-live] .age,.agmarket .agc:not([data-ag-paused]) .age{will-change:transform}
+.agmarket .agc[data-ag-paused] .age{animation-play-state:paused}
 .agVirtual .agc:not([data-ag-live]) .age,body.agopen .agVirtual .age{animation-play-state:paused}
 .agrow .agVirtual .agc{content-visibility:visible!important}
 .agVirtual .agc::before,.agGesture .agc::before{filter:none;opacity:.72}
@@ -529,7 +531,7 @@ button:is(.btn,.ibtn,.nb):not(:disabled):is(:active,.arev-pressed){scale:.97}
 .agmarket .agc[data-ag-paused] .giftBody,.agmarket .agc[data-ag-paused] .giftFx{animation-play-state:paused}
 .agsh.agGesture{overscroll-behavior:contain}.agGesture .agdet{touch-action:pan-y}.ray-task-link{text-align:center;margin-top:12px}
 .ray-task-link .agbtn{display:inline-flex;align-items:center;justify-content:center;gap:8px;width:auto;min-width:145px;margin:0;padding:12px 18px}
-@media(prefers-reduced-motion:reduce){.agVirtual .agc .age,.agGesture .age,.agmarket .giftBody,.agmarket .giftFx{animation:none!important}}
+@media(prefers-reduced-motion:reduce){.agVirtual .agc .age,.agGesture .age,.agmarket .agc .age,.agmarket .giftBody,.agmarket .giftFx{animation:none!important}}
 
 /* Small, seamless motions preserve the real shape of each collectible.
    Never turn a flat SVG edge-on or squash it to imitate a 3-D spin. */
@@ -606,9 +608,25 @@ button:is(.btn,.ibtn,.nb):not(:disabled):is(:active,.arev-pressed){scale:.97}
 .agc.big .giftBody,.agc.big .giftFx{animation-iteration-count:infinite}
 #agWheel.rolling .giftBody,#agWheel.rolling .giftFx,body.agopen #agWheel .giftBody,body.agopen #agWheel .giftFx{animation-play-state:paused!important}
 @media(prefers-reduced-motion:reduce){.giftBody,.giftFx{animation:none!important}}
-/* Animate selected SVG parts, not the entire card or its silhouette. */
+/* The individual SVG actions are preserved. A clearly visible, independently
+   composited whole-art accent makes even small profile cards feel alive.
+   There is no edge-on flip, squash or motion of the card/serial label. */
+@keyframes giftVisibleBeat{0%,100%{transform:translateY(0) scale(1)}20%{transform:translateY(-5%) scale(1.11)}38%{transform:translateY(0) scale(1.015)}53%{transform:translateY(-4%) scale(1.075)}74%{transform:translateY(0) scale(1)}}
+@keyframes giftVisibleSway{0%,100%{transform:translate(-3%,0) rotate(-7deg)}50%{transform:translate(3%,-8%) rotate(7deg)}}
+@keyframes giftVisibleFloat{0%,100%{transform:translateY(1%) scale(1)}50%{transform:translateY(-13%) scale(1.055)}}
+@keyframes giftVisibleBloom{0%,100%{transform:translateY(0) scale(1)}50%{transform:translateY(-8%) scale(1.12)}}
+@keyframes giftVisibleGem{0%,100%{transform:translateY(-1%) rotate(-5deg) scale(1)}50%{transform:translateY(-12%) rotate(5deg) scale(1.09)}}
+@keyframes giftVisibleNod{0%,100%{transform:translateY(1%) rotate(-7deg) scale(1)}50%{transform:translateY(-9%) rotate(7deg) scale(1.055)}}
+@keyframes giftVisiblePulse{0%,100%{transform:translateY(0) scale(1)}50%{transform:translateY(-7%) scale(1.095)}}
+@keyframes giftVisibleLift{0%,100%{transform:translateY(1%) scale(1)}36%{transform:translateY(-11%) scale(1.07)}70%{transform:translateY(-5%) scale(1.03)}}
+@keyframes giftVisibleLaunch{0%,100%{transform:translate(-3%,2%) rotate(-4deg) scale(1)}45%{transform:translate(4%,-14%) rotate(4deg) scale(1.065)}72%{transform:translate(1%,-6%) rotate(0deg) scale(1.027)}}
+@keyframes giftVisibleSwing{0%,100%{transform:translateY(0) rotate(-8deg)}50%{transform:translateY(-7%) rotate(8deg)}}
+@keyframes giftVisibleHop{0%,100%{transform:translateY(2%) scale(1)}40%{transform:translateY(-12%) scale(1.06)}67%{transform:translateY(0) scale(1.02)}}
+@keyframes giftVisibleGlide{0%,100%{transform:translate(-4%,0) rotate(-5deg)}50%{transform:translate(4%,-10%) rotate(5deg)}}
+/* Animate selected SVG parts independently. */
 .giftPart,.gsv .giftSceneFx{transform-box:fill-box;transform-origin:center;animation:var(--gift-action,none) var(--gift-time,5s) ease-in-out calc(var(--rail-delay,0s) + var(--gift-delay,0s)) 1 both;pointer-events:none}
 .agc :is(.giftPart,.giftSceneFx){animation-iteration-count:infinite}
+.agVirtual .giftFigure,.agGesture .giftFigure,.agmarket .giftFigure{animation:none!important}
 .giftPart[data-gift-action="Needle"],.gsv .giftSceneFx[data-gift-action="Needle"]{transform-box:view-box;transform-origin:50px 49px;animation-timing-function:linear}
 .giftPart[data-gift-action="Ribbon"],.giftPart[data-gift-action="Flame"],.gsv .giftSceneFx[data-gift-action="Jet"]{transform-origin:50% 80%}
 .agVirtual .agc:not([data-ag-live]) :is(.giftPart,.giftSceneFx),body.agopen .agVirtual :is(.giftPart,.giftSceneFx),.agGesture.agSwipeMoving :is(.giftPart,.giftSceneFx),.agGesture .agSwipeNeighbor :is(.giftPart,.giftSceneFx),.agc[data-ag-paused] :is(.giftPart,.giftSceneFx),#agWheel.rolling :is(.giftPart,.giftSceneFx),body.agopen #agWheel :is(.giftPart,.giftSceneFx){animation-play-state:paused!important}
@@ -5794,9 +5812,11 @@ const SP=(x,y,s,d)=>`<g class="v-twk" style="animation-delay:${d}s"><path d="M${
 const LG=(id,a,b,c)=>`<linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${a}"/>${c?`<stop offset=".5" stop-color="${b}"/><stop offset="1" stop-color="${c}"/>`:`<stop offset="1" stop-color="${b}"/>`}</linearGradient>`;
 const DEFS=`<svg width="0" height="0" style="position:absolute;pointer-events:none" aria-hidden="true"><defs>${LG('gGold','#fff3a0','#ffc933','#e88a00')}${LG('gRed','#ff8a98','#e0203f')}${LG('gPink','#ffc2dc','#ff4f9a')}${LG('gBlue','#a8dcff','#2f6bff')}${LG('gGreen','#9cf5b0','#1f9d55')}${LG('gBrown','#e0ac72','#8a5230')}${LG('gPurple','#e6bbff','#7a3cff')}${LG('gSilver','#ffffff','#b6c2d8')}${LG('gOrange','#ffd08a','#ff7a1f')}${LG('gPepe','#9cf087','#3a9635')}${LG('gPeach','#ffe0b0','#ff7466')}${LG('gSteel','#f6f9fd','#8793a6')}${LG('gCrys','#e3d4ff','#6a3df0')}${LG('gGrey','#aab3c2','#4b5363')}${LG('gLeaf','#a0ea8f','#2c9a4c')}${LG('gBlack','#55555f','#13131a')}${LG('gCream','#fffaf0','#ecd9ae')}</defs></svg>`;
 const GS=Object.create(null);
+const GIFT_VISIBLE_MOTION={"heart":["Beat",3.3],"candy":["Sway",3.7],"balloon":["Float",4.2],"rose":["Bloom",4.1],"star":["Gem",3.7],"cat":["Nod",3.9],"bear":["Pulse",4.3],"cake":["Lift",4.2],"bouquet":["Bloom",4.6],"champ":["Sway",4.1],"rocket":["Launch",3.5],"trophy":["Lift",4.7],"l1":["Pulse",3.8],"l2":["Nod",3.6],"l3":["Swing",3.9],"l4":["Hop",3.6],"l5":["Nod",4.0],"l6":["Gem",3.5],"l7":["Float",4.1],"l8":["Bloom",4.8],"l9":["Swing",4.3],"l10":["Bloom",4.3],"l11":["Lift",4.2],"l12":["Hop",3.9],"l13":["Sway",4.8],"l14":["Lift",4.4],"l15":["Float",4.7],"l16":["Beat",3.7],"l17":["Pulse",4.6],"l18":["Nod",3.7],"l19":["Hop",3.4],"l20":["Gem",4.3],"l21":["Lift",4.5],"l22":["Swing",3.8],"l23":["Float",4.5],"l24":["Hop",4.4],"l25":["Launch",3.8],"l26":["Sway",4.2],"l27":["Lift",3.4],"l28":["Bloom",3.9],"l29":["Swing",4.7],"l30":["Nod",4.4],"l31":["Swing",4.1],"l32":["Pulse",4.0],"l33":["Float",4.9],"l34":["Bloom",4.9],"l35":["Swing",4.8],"l36":["Lift",4.6],"l37":["Sway",4.4],"l38":["Glide",4.7],"l39":["Pulse",3.4],"l40":["Glide",4.5]};
 const giftRail=(k,n=0,identity='')=>{
+ const art=ALL[k]?.did===undefined?k:'l'+(ALL[k].did+1),[motion,duration]=GIFT_VISIBLE_MOTION[art]||GIFT_VISIBLE_MOTION[k]||['Float',4.0];
  let phase=0;for(const c of k+'|'+n+'|'+identity)phase=(Math.imul(phase,31)+c.charCodeAt(0))>>>0;
- return `--rail-delay:-${((phase%1000)*5/1000).toFixed(3)}s`
+ return `--rail:giftVisible${motion};--rail-duration:${duration}s;--rail-delay:-${((phase%1000)*duration/1000).toFixed(3)}s`
 };
 const gsvg=(k,cls,st)=>`<svg class="gsv ${cls||''}" viewBox="0 0 100 100" aria-hidden="true"${st?` style="${st}"`:''}>${GS[k]||GS.star}</svg>`;
 const RAY_MARK=`<path fill="#fff1ba" d="M4 13.2q-1 .9-1.6-.2-.3-.6.3-1.1L14 3.2q1-.8 1.6.1.4.6-.3 1.2Z"/><path fill="#ffc24a" d="M5.2 18.9q-1.2.9-2-.2-.4-.7.4-1.4L19.2 4.1q1.2-.9 2 .1.5.8-.4 1.5Z"/><path fill="#ff9c32" d="M11.5 21q-1 .8-1.6-.2-.4-.6.3-1.2l10.5-8.5q1-.8 1.6.2.4.6-.3 1.2Z"/>`;
