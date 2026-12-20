@@ -5497,6 +5497,7 @@ html body .bubble.agm::before,html body .bubble.agm::after{display:none!importan
    remains scrollable. Dragging uses a fixed visual copy, not inventory data. */
 .agBackdrop .agbb{pointer-events:auto;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 .agBackdrop .agbb.agBubbleHeld{opacity:0!important;cursor:grabbing}
+.agBackdrop .agbb:focus-visible{outline:2px solid var(--a,#abaaef);outline-offset:3px}
 .agBubbleGhost{position:fixed!important;left:0!important;top:0!important;margin:0!important;z-index:10000!important;pointer-events:none!important;touch-action:none;opacity:.98;border:1.5px solid rgba(208,207,255,.64);background:radial-gradient(circle at 27% 22%,rgba(231,230,255,.4),rgba(149,149,209,.19) 48%,rgba(91,93,153,.14) 83%);box-shadow:inset 0 1px 5px #e0dfff46,inset 0 -4px 9px #b2b4f92b,0 7px 22px #11112b66;animation:none!important;will-change:transform}
 .agBubbleGhost .gsv{width:80%;height:80%}
 .agBubbleGhost .giftBody,.agBubbleGhost .giftFx{animation:none!important}
@@ -6434,15 +6435,17 @@ function bgInject(host,list,key){
  (username||name||avatar).classList.add('agOrbitEnd');
  const identity=[avatar,name,username].filter(Boolean);
  if(!layer){
-  layer=document.createElement('div');layer.className='agbg agBackdrop';layer.setAttribute('aria-hidden','true');host.prepend(layer);
+  layer=document.createElement('div');layer.className='agbg agBackdrop';host.prepend(layer);
   agObserved.add(layer);if(agIO){layer.setAttribute('data-ag-paused','');agIO.observe(layer)}
  }
- const stamp=JSON.stringify(list.map(x=>[x.k,x.at]));
+ // Keep the identity of the exact gift in each bubble, not merely the artwork type.
+ layer.__orbitGifts=list;layer.__orbitOwner=key;layer.__orbitAccount=me;
+ const stamp=JSON.stringify(list.map(x=>[x.id||x.gid||'',x.k,x.n||0,x.at,x.f,x.h,x.c]));
  if(layer.__giftStamp!==stamp){
   layer.__giftStamp=stamp;
   layer.innerHTML=list.map((x,i)=>{
    const phase=(.875+i/list.length+(performance.now()/22000)%1)%1,a=phase*Math.PI*2,coord=v=>Math.sign(v)*Math.pow(Math.abs(v),.72);
-   return `<span class="agbb" style="--ag-orbit-phase:-${(phase*22).toFixed(3)}s;--ag-static-x:calc(var(--ag-rx)*${coord(Math.cos(a)).toFixed(5)});--ag-static-y:calc(var(--ag-ry)*${coord(Math.sin(a)).toFixed(5)})">${gsvg(x.k,'',hs(x.at))}</span>`
+   return `<span class="agbb" role="button" tabindex="0" data-orbit-index="${i}" aria-label="${esc(nm(ALL[x.k])+(x.n?' #'+x.n:''))}" style="--ag-orbit-phase:-${(phase*22).toFixed(3)}s;--ag-static-x:calc(var(--ag-rx)*${coord(Math.cos(a)).toFixed(5)});--ag-static-y:calc(var(--ag-ry)*${coord(Math.sin(a)).toFixed(5)})">${gsvg(x.k,'',hs(x.at))}</span>`
   }).join('');
  }
  layer.__orbitCount=list.length;
@@ -6469,6 +6472,28 @@ function bgInject(host,list,key){
   if(typeof ResizeObserver==='function'){layer.__orbitRO=new ResizeObserver(layout);layer.__orbitRO.observe(host);for(const el of identity)layer.__orbitRO.observe(el)}
  }
  layout();
+}
+
+// A short activation opens the same gift detail sheet as the profile collection.
+function orbitGiftIdentity(x){return JSON.stringify([x?.gid||'',x?.k||'',+x?.n||0,x?.at||null,x?.f||'',!!x?.h,x?.c||''])}
+function openOrbitGift(bubble){
+ const layer=bubble?.closest('.agBackdrop'),visible=layer?.__orbitGifts,i=Number(bubble?.dataset.orbitIndex);
+ if(!bubble?.isConnected||!layer||layer.__orbitAccount!==me||!Array.isArray(visible)||!Number.isInteger(i)||!visible[i])return;
+ const own=layer.__orbitOwner==='me';let list,index;
+ if(own){
+  const id=visible[i].id,allowed=new Set(myC().bg||[]),current=myG();
+  list=visible.map(x=>current.find(g=>g.id===x.id&&allowed.has(g.id)&&!g.hid)).filter(Boolean);
+  index=list.findIndex(x=>x.id===id);
+ }else{
+  const u=String(layer.__orbitOwner||'').slice(2);
+  if(!u||u===me||layer.closest('.gfL[data-prof]')?.dataset.prof!==u||window.arevAccount?.hidden?.(u,users()[u]))return;
+  const current=(peerGf(u)?.bg||[]).filter(x=>x&&ALL[x.k]),wanted=orbitGiftIdentity(visible[i]);
+  // Background order belongs to the displayed profile; never substitute a
+  // different edition or pass an owned-gift ID into a read-only peer sheet.
+  list=current;index=list.findIndex(x=>orbitGiftIdentity(x)===wanted);
+ }
+ if(index<0||!list[index]||!ALL[list[index].k])return;
+ profileGiftAt({list,index,own,owner:me,opener:bubble},index);
 }
 
 // A gift can be moved freely without moving its position in the inventory.
@@ -6499,19 +6524,21 @@ function releaseOrbitDrag(d){
  };
  d.frame=requestAnimationFrame(step)
 }
+let orbitSuppressClick=null;
 document.addEventListener('pointerdown',e=>{
+ orbitSuppressClick=null;
  const bubble=e.target.closest?.('.agBackdrop .agbb');if(!bubble||e.isPrimary===false||e.button!==0)return;
  if(orbitDrag){if(!orbitDrag.returning)return;finishOrbitDrag(orbitDrag)}
  const r=bubble.getBoundingClientRect();if(!r.width||!r.height)return;
  const ghost=bubble.cloneNode(true);
- ghost.removeAttribute('style');ghost.classList.remove('agBubbleHeld');ghost.classList.add('agBubbleGhost');ghost.setAttribute('aria-hidden','true');
+ ghost.removeAttribute('style');ghost.removeAttribute('role');ghost.removeAttribute('tabindex');ghost.removeAttribute('aria-label');ghost.removeAttribute('data-orbit-index');ghost.classList.remove('agBubbleHeld');ghost.classList.add('agBubbleGhost');ghost.setAttribute('aria-hidden','true');
  ghost.style.width=r.width+'px';ghost.style.height=r.height+'px';ghost.style.transform='none';
  document.body.appendChild(ghost);
  // ArevChat's responsive layout may apply CSS zoom to the document.
  // Convert viewport/client coordinates to the ghost's actual CSS units.
  const base=ghost.getBoundingClientRect(),sx=base.width/r.width||1,sy=base.height/r.height||1;
  ghost.style.width=(r.width/sx)+'px';ghost.style.height=(r.height/sy)+'px';
- const d={bubble,ghost,id:e.pointerId,w:r.width,h:r.height,sx,sy,ox:base.left,oy:base.top,dx:e.clientX-(r.left+r.width/2),dy:e.clientY-(r.top+r.height/2),returning:false,frame:0};
+ const d={bubble,ghost,id:e.pointerId,w:r.width,h:r.height,sx,sy,ox:base.left,oy:base.top,dx:e.clientX-(r.left+r.width/2),dy:e.clientY-(r.top+r.height/2),downX:e.clientX,downY:e.clientY,moved:false,returning:false,frame:0};
  orbitDrag=d;orbitGhostPosition(d,r.left+r.width/2,r.top+r.height/2);bubble.classList.add('agBubbleHeld');
  try{bubble.setPointerCapture?.(e.pointerId)}catch(_){}
  e.preventDefault();e.stopPropagation()
@@ -6519,12 +6546,30 @@ document.addEventListener('pointerdown',e=>{
 document.addEventListener('pointermove',e=>{
  const d=orbitDrag;if(!d||d.returning||d.id!==e.pointerId)return;
  if(!d.bubble.isConnected){finishOrbitDrag(d);return}
+ if(Math.hypot(e.clientX-d.downX,e.clientY-d.downY)>9)d.moved=true;
  orbitGhostPosition(d,e.clientX-d.dx,e.clientY-d.dy);e.preventDefault();e.stopPropagation()
 },{capture:true,passive:false});
 for(const event of ['pointerup','pointercancel','lostpointercapture']){
- document.addEventListener(event,e=>{const d=orbitDrag;if(!d||d.id!==e.pointerId||d.returning)return;releaseOrbitDrag(d);if(e.cancelable)e.preventDefault();e.stopPropagation()},{capture:true,passive:false})
+ document.addEventListener(event,e=>{
+  const d=orbitDrag;if(!d||d.id!==e.pointerId||d.returning)return;
+  const tap=event==='pointerup'&&!d.moved&&Math.hypot(e.clientX-d.downX,e.clientY-d.downY)<=9;
+  if(event==='pointerup')orbitSuppressClick={x:e.clientX,y:e.clientY,until:performance.now()+750};
+  if(e.cancelable)e.preventDefault();e.stopPropagation();
+  if(tap){
+   const b=d.bubble;finishOrbitDrag(d);
+   try{if(b.hasPointerCapture?.(d.id))b.releasePointerCapture(d.id)}catch(_){}
+   openOrbitGift(b);
+  }else releaseOrbitDrag(d)
+ },{capture:true,passive:false})
 }
-document.addEventListener('click',e=>{if(e.target.closest?.('.agBackdrop .agbb')){e.preventDefault();e.stopPropagation()}},true);
+// Android browsers may synthesize a click after pointerup. The newly
+// opened sheet must not receive that same click (and dismiss or act on it).
+window.addEventListener('click',e=>{const s=orbitSuppressClick;if(!s)return;
+ if(performance.now()>s.until){orbitSuppressClick=null;return}
+ if(Math.hypot(e.clientX-s.x,e.clientY-s.y)<=18){orbitSuppressClick=null;e.preventDefault();e.stopImmediatePropagation()}
+},true);
+document.addEventListener('click',e=>{const b=e.target.closest?.('.agBackdrop .agbb');if(!b)return;e.preventDefault();e.stopPropagation();if(e.detail===0&&!orbitDrag&&!document.querySelector('.agov.det'))openOrbitGift(b)},true);
+document.addEventListener('keydown',e=>{const b=e.target.closest?.('.agBackdrop .agbb');if(!b||!(e.key==='Enter'||e.key===' '))return;e.preventDefault();e.stopImmediatePropagation();if(!e.repeat&&!orbitDrag)openOrbitGift(b)},true);
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&orbitDrag)finishOrbitDrag(orbitDrag)});
 addEventListener('blur',()=>{if(orbitDrag)finishOrbitDrag(orbitDrag)});
 
