@@ -128,7 +128,7 @@
    cur.publicId=p.id;cur.publicName=u;saveUsers(db);
   }catch(_){}
  }
- // A code-only linked web session has no Supabase Auth token. A confirmed
+ // A code-only linked session has no Supabase Auth token. A confirmed
  // registration-bound encrypted device link may resolve the *public* profile
  // ID, without creating a server session or reading anyone's private data.
  async function bindLinkedPublic(u,a,issuedAt,stillLinked){

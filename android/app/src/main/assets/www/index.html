@@ -696,11 +696,11 @@ html.arev-pip #call.arev-camera-off video#lv{visibility:hidden!important}
 <script src="js/media-target.js?v=161"></script>
 <script src="js/account-sync.js?v=169-account"></script>
 <script src="js/history-transfer.js?v=169-account"></script>
-<script src="js/account-status.js"></script>
+<script src="js/account-status.js?v=169-sync3"></script>
 <script src="js/account-reuse.js"></script>
 <script src="js/app-release.js?build=169"></script>
 <script src="js/sent-sound.js?v=153"></script>
-<script src="js/linked-text.js?v=169-account2"></script>
+<script src="js/linked-text.js?v=169-sync3"></script>
 <script src="js/device-auth.js?v=169-account"></script>
 <script src="js/directory.js"></script>
 <script>
@@ -5362,6 +5362,20 @@ html body .bubble.agm::before,html body .bubble.agm::after{display:none!importan
 .agbg,.hero .agbg,.gfPT .agbg,.agPB>.agbg{position:absolute!important;left:0!important;top:0!important;right:0!important;bottom:0!important;overflow:hidden;pointer-events:none;z-index:0!important;clip-path:inset(0)}
 .agbb{position:absolute!important;left:0;top:0;border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle at 30% 26%,rgba(255,255,255,.62),rgba(255,255,255,.16) 58%,rgba(255,255,255,.08));border:1.5px solid rgba(255,255,255,.55);box-shadow:inset 0 -5px 10px rgba(255,255,255,.2),inset 0 0 10px rgba(255,255,255,.3),0 5px 14px rgba(0,0,0,.2);will-change:transform;backface-visibility:hidden}
 .agbb .gsv{width:74%;height:74%;display:block;overflow:visible}
+/* Gift bubbles enclose the complete identity: avatar, display name,
+   and username. Keep the text and avatar together as one visual group. */
+.hero.agOrbitHost{padding-top:max(18px,var(--ag-orbit-margin,56px))}
+.hero.agOrbitHost>.av{margin-bottom:10px}
+.gfPT.agOrbitHost{padding-top:max(calc(64px + env(safe-area-inset-top)),var(--ag-orbit-margin,56px))}
+.agOrbitHost>.agOrbitText{max-width:max(80px,calc(100% - 2*var(--ag-orbit-margin,56px) - 28px));width:fit-content;overflow-wrap:anywhere;margin-inline:auto}
+.agOrbitUsername{font-size:15px;opacity:.72;margin-top:2px;line-height:1.3}
+.agOrbitHost>.agOrbitEnd{margin-bottom:var(--ag-orbit-margin,56px)!important}
+.agBackdrop .agbb{left:var(--ag-cx,50%);top:var(--ag-cy,100px);width:var(--ag-bubble,54px);height:var(--ag-bubble,54px);opacity:.94;border:1.5px solid rgba(208,207,255,.64);background:radial-gradient(circle at 27% 22%,rgba(231,230,255,.4),rgba(149,149,209,.19) 48%,rgba(91,93,153,.14) 83%);box-shadow:inset 0 1px 5px #e0dfff46,inset 0 -4px 9px #b2b4f92b,0 4px 14px #11112b50;transform:translate(-50%,-50%) translate3d(var(--ag-static-x,0px),var(--ag-static-y,0px),0);animation:agGiftOrbit 14s linear infinite;animation-delay:var(--ag-orbit-phase,0s)}
+.agBackdrop .agbb .gsv{width:80%;height:80%}
+.agBackdrop:not([data-orbit-ready]) .agbb{visibility:hidden}
+@keyframes agGiftOrbit{0.00000%{transform:translate(-50%,-50%) translate3d(calc(var(--ag-rx)*1.00000),calc(var(--ag-ry)*0.00000),0)}3.12500%{transform:translate(-50%,-50%) translate3d(calc(var(--ag-rx)*0.98613),calc(var(--ag-ry)*0.30830),0)}6.25000%{transform:translate(-50%,-50%) translate3d(calc(var(--ag-rx)*0.94459),calc(var(--ag-ry)*0.50078),0)}9.37500%{transform:translate(-50%,-50%) translate3d(calc(var(--ag-rx)*0.87557),calc(var(--ag-ry)*0.65496),0)}12.50000%{transform:translate(-50%,-50%) translate3d(calc(var(--ag-rx)*0.77916),calc(var(--ag-ry)*0.77916),0)}15.62500%{transform:translate(-50%,-50%) translate3d(calc(var(--ag-rx)*0.65496),calc(var(--ag-ry)*0.87557),0)}18.75000%{transform:translate(-50%,-50%) translate3d(calc(var(--ag-rx)*0.50078),calc(var(--ag-ry)*0.94459),0)}21.87500%{transform:translate(-50%,-50%) translate3d(calc(var(--ag-rx)*0.30830),calc(var(--ag-ry)*0.98613),0)}25.00000%{transform:translate(-50%,-50%) translate3d(calc(var(--ag-rx)*0.00000),calc(var(--ag-ry)*1.00000),0)}28.12500%{transform:translate(-50%,-50%) translate3d(calc(var(--ag-rx)*-0.30830),calc(var(--ag-ry)*0.98613),0)}31.25000%{transform:translate(-50%,-50%) translate3d(calc(var(--ag-rx)*-0.50078),calc(var(--ag-ry)*0.94459),0)}34.37500%{transform:translate(-50%,-50%) translate3d(calc(var(--ag-rx)*-0.65496),calc(var(--ag-ry)*0.87557),0)}37.50000%{transform:translate(-50%,-50%) translate3d(calc(var(--ag-rx)*-0.77916),calc(var(--ag-ry)*0.77916),0)}40.62500%{transform:translate(-50%,-50%) translate3d(calc(var(--ag-rx)*-0.87557),calc(var(--ag-ry)*0.65496),0)}43.75000%{transform:translate(-50%,-50%) translate3d(calc(var(--ag-rx)*-0.94459),calc(var(--ag-ry)*0.50078),0)}46.87500%{transform:translate(-50%,-50%) translate3d(calc(var(--ag-rx)*-0.98613),calc(var(--ag-ry)*0.30830),0)}50.00000%{transform:translate(-50%,-50%) translate3d(calc(var(--ag-rx)*-1.00000),calc(var(--ag-ry)*0.00000),0)}53.12500%{transform:translate(-50%,-50%) translate3d(calc(var(--ag-rx)*-0.98613),calc(var(--ag-ry)*-0.30830),0)}56.25000%{transform:translate(-50%,-50%) translate3d(calc(var(--ag-rx)*-0.94459),calc(var(--ag-ry)*-0.50078),0)}59.37500%{transform:translate(-50%,-50%) translate3d(calc(var(--ag-rx)*-0.87557),calc(var(--ag-ry)*-0.65496),0)}62.50000%{transform:translate(-50%,-50%) translate3d(calc(var(--ag-rx)*-0.77916),calc(var(--ag-ry)*-0.77916),0)}65.62500%{transform:translate(-50%,-50%) translate3d(calc(var(--ag-rx)*-0.65496),calc(var(--ag-ry)*-0.87557),0)}68.75000%{transform:translate(-50%,-50%) translate3d(calc(var(--ag-rx)*-0.50078),calc(var(--ag-ry)*-0.94459),0)}71.87500%{transform:translate(-50%,-50%) translate3d(calc(var(--ag-rx)*-0.30830),calc(var(--ag-ry)*-0.98613),0)}75.00000%{transform:translate(-50%,-50%) translate3d(calc(var(--ag-rx)*0.00000),calc(var(--ag-ry)*-1.00000),0)}78.12500%{transform:translate(-50%,-50%) translate3d(calc(var(--ag-rx)*0.30830),calc(var(--ag-ry)*-0.98613),0)}81.25000%{transform:translate(-50%,-50%) translate3d(calc(var(--ag-rx)*0.50078),calc(var(--ag-ry)*-0.94459),0)}84.37500%{transform:translate(-50%,-50%) translate3d(calc(var(--ag-rx)*0.65496),calc(var(--ag-ry)*-0.87557),0)}87.50000%{transform:translate(-50%,-50%) translate3d(calc(var(--ag-rx)*0.77916),calc(var(--ag-ry)*-0.77916),0)}90.62500%{transform:translate(-50%,-50%) translate3d(calc(var(--ag-rx)*0.87557),calc(var(--ag-ry)*-0.65496),0)}93.75000%{transform:translate(-50%,-50%) translate3d(calc(var(--ag-rx)*0.94459),calc(var(--ag-ry)*-0.50078),0)}96.87500%{transform:translate(-50%,-50%) translate3d(calc(var(--ag-rx)*0.98613),calc(var(--ag-ry)*-0.30830),0)}100.00000%{transform:translate(-50%,-50%) translate3d(calc(var(--ag-rx)*1.00000),calc(var(--ag-ry)*0.00000),0)}}
+@media(prefers-reduced-motion:reduce){.agBackdrop .agbb{animation:none!important}}
+
 .agh{position:relative;overflow:hidden!important;contain:paint}.agh>*:not(.agbg){position:relative;z-index:1}
 .agfx{position:fixed;inset:0;z-index:2100;display:grid;place-items:center;background:rgba(0,0,0,.55);overflow:hidden}
 .agfx.clear{background:transparent;pointer-events:none}
@@ -6227,7 +6241,7 @@ const agIO=typeof IntersectionObserver==='function'?new IntersectionObserver(es=
   card.toggleAttribute('data-ag-paused',!e.isIntersecting)
  }
 },{rootMargin:'120px 0px'}):null;
-function agSweep(){for(const e of agObserved)if(!e.isConnected){agIO?.unobserve(e);agObserved.delete(e)}}
+function agSweep(){for(const e of agObserved)if(!e.isConnected){e.__orbitRO?.disconnect();agIO?.unobserve(e);agObserved.delete(e)}}
 function agWatch(root){
  if(!root)return;profileWatch(root);if(!agIO)return;agSweep();
  for(const e of root.querySelectorAll('.agov .aggrid .agc,.agbg'))if(!agObserved.has(e)){agObserved.add(e);e.setAttribute('data-ag-paused','');agIO.observe(e)}
@@ -6245,16 +6259,59 @@ function bgInject(host,list,key){
  if(!host)return;
  list=(list||[]).filter(x=>x&&ALL[x.k]).slice(0,10);
  let layer=host.querySelector(':scope>.agbg');
- if(!list.length){layer?.remove();host.classList.remove('agh');return}
- host.classList.add('agh');
- if(!layer){layer=document.createElement('div');layer.className='agbg agBackdrop';layer.setAttribute('aria-hidden','true');host.prepend(layer)}
+ if(!list.length){
+  layer?.__orbitRO?.disconnect();layer?.remove();host.classList.remove('agh','agOrbitHost');
+  host.style.removeProperty('--ag-orbit-margin');host.querySelectorAll(':scope>.agOrbitText,:scope>.agOrbitEnd,:scope>.agOrbitAnchor').forEach(e=>e.classList.remove('agOrbitText','agOrbitEnd','agOrbitAnchor'));host.querySelector(':scope>.agOrbitUsername[data-ag-orbit-extra]')?.remove();return
+ }
+ const avatar=host.querySelector('.av');if(!avatar)return;
+ host.classList.add('agh','agOrbitHost');
+ const own=host.classList.contains('hero');
+ const name=own?[...host.children].find(e=>/font-size:\s*22px/.test(e.getAttribute('style')||'')):host.querySelector(':scope>.nmx');
+ let username=own?[...host.children].find(e=>e.matches('.sub')&&e.textContent.trim().startsWith('@')):host.querySelector(':scope>.agOrbitUsername');
+ if(!own&&!username&&name&&key.startsWith('p:')){
+  username=document.createElement('div');username.className='agOrbitUsername';username.setAttribute('data-ag-orbit-extra','');username.textContent='@'+key.slice(2);name.after(username)
+ }
+ for(const e of [name,username])e?.classList.add('agOrbitText');
+ (username||name||avatar).classList.add('agOrbitEnd');
+ const identity=[avatar,name,username].filter(Boolean);
+ if(!layer){
+  layer=document.createElement('div');layer.className='agbg agBackdrop';layer.setAttribute('aria-hidden','true');host.prepend(layer);
+  agObserved.add(layer);if(agIO){layer.setAttribute('data-ag-paused','');agIO.observe(layer)}
+ }
  const stamp=JSON.stringify(list.map(x=>[x.k,x.at]));
  if(layer.__giftStamp!==stamp){
   layer.__giftStamp=stamp;
-  const spots=[[12,22],[87,21],[14,55],[87,53],[10,81],[90,81],[29,14],[70,12],[30,75],[72,75]];
-  layer.innerHTML=list.map((x,i)=>{const [l,t]=spots[i],size=31+(i%3)*7;return `<span class="agbb" style="left:${l}%;top:${t}%;width:${size}px;height:${size}px;transform:translate(-50%,-50%);--ag-float:${5+i*.53}s;animation-delay:-${i*.85}s">${gsvg(x.k,'',hs(x.at))}</span>`}).join('');
+  layer.innerHTML=list.map((x,i)=>{
+   const phase=(.875+i/list.length+(performance.now()/14000)%1)%1,a=phase*Math.PI*2,coord=v=>Math.sign(v)*Math.pow(Math.abs(v),.72);
+   return `<span class="agbb" style="--ag-orbit-phase:-${(phase*14).toFixed(3)}s;--ag-static-x:calc(var(--ag-rx)*${coord(Math.cos(a)).toFixed(5)});--ag-static-y:calc(var(--ag-ry)*${coord(Math.sin(a)).toFixed(5)})">${gsvg(x.k,'',hs(x.at))}</span>`
+  }).join('');
  }
+ layer.__orbitCount=list.length;
+ const layout=()=>{
+  if(!host.isConnected||!layer.isConnected||!host.clientWidth||!avatar.offsetWidth)return;
+  const count=layer.__orbitCount,w=host.clientWidth,avw=avatar.offsetWidth;
+  // A few gifts are visibly larger; a full ten-gift collection stays inside
+  // a narrow screen without covering the avatar or neighbouring bubbles.
+  const bubble=Math.round(Math.min(count<=4?54:count<=6?49:44,Math.max(38,(w-avw-26)/3)));
+  const margin=bubble+12;
+  const set=(el,k,v)=>{if(el.style.getPropertyValue(k)!==v)el.style.setProperty(k,v)};
+  set(host,'--ag-orbit-margin',margin+'px');
+  // Measure only on a resize/render, never in an animation frame loop.
+  const r=host.getBoundingClientRect(),v=avatar.getBoundingClientRect(),sx=r.width/w||1,sy=r.height/host.clientHeight||sx;
+  const group=identity.map(el=>el.getBoundingClientRect()),top=Math.min(...group.map(v=>v.top)),bottom=Math.max(...group.map(v=>v.bottom));
+  const cx=(v.left+v.width/2-r.left)/sx,cy=((top+bottom)/2-r.top)/sy,ry=(bottom-top)/(2*sy)+bubble/2+7;
+  const halfWidth=Math.max(avw/2,...group.map(v=>Math.max(Math.abs((v.left-r.left)/sx-cx),Math.abs((v.right-r.left)/sx-cx))));
+  const rx=Math.min(Math.min(cx,w-cx)-bubble/2-8,Math.max(avw/2+bubble/2+32,halfWidth+bubble/2+10));
+  for(const [k,n] of [['--ag-cx',cx],['--ag-cy',cy],['--ag-rx',rx],['--ag-ry',ry],['--ag-bubble',bubble]])set(layer,k,n.toFixed(2)+'px');
+  layer.setAttribute('data-orbit-ready','')
+ };
+ if(layer.__orbitAvatar!==avatar){
+  layer.__orbitRO?.disconnect();layer.__orbitAvatar=avatar;
+  if(typeof ResizeObserver==='function'){layer.__orbitRO=new ResizeObserver(layout);layer.__orbitRO.observe(host);for(const el of identity)layer.__orbitRO.observe(el)}
+ }
+ layout();
 }
+
 function softProfile(){try{const sc=document.querySelector('#screen'),hero=sc&&sc.querySelector('.hero');if(!hero||view!=='profile')return;const c=myC(),g=myG(),by=id=>g.find(x=>x.id===id);
  const nmEl=[...hero.children].find(e=>/font-size:\s*22px/.test(e.getAttribute('style')||''));if(nmEl){nmEl.querySelectorAll('.agpin').forEach(z=>z.remove());const pin=by(c.pin);if(pin)nmEl.insertAdjacentHTML('beforeend',pinTag(pin))}
  const row=sc.querySelector('.agrow');if(row){const st=row.querySelector('.agVirtual')?.__agWindow;if(st){st.meta.pin=c.pin;row.__giftState=ownGiftState(g,c.pin)}row.querySelectorAll('.agc[data-id]').forEach(el=>el.classList.toggle('pinned',el.dataset.id===c.pin))}

@@ -122,10 +122,23 @@
  }
  async function sendState(s,p){
   if(!window.arevAccountData||!p.peer||p.join||!p.confirmed||!active(s.q))return;
+  const owner=s.q[0];
+  // A previously linked legacy session may have no Auth JWT. Resolve
+  // the public UUID only after confirming this exact encrypted device link.
+  // Then request a replay instead of leaving the session's empty view stuck.
+  if(!users()[owner]?.publicId&&window.arevAccount?.bindLinkedPublic&&Date.now()-(s.bindAt||0)>15000){
+   s.bindAt=Date.now();
+   const still=()=>active(s.q)&&s.v.pairs.includes(p)&&usable(s.q,p)&&!revoked(s.q,p)&&p.confirmed;
+   if(await window.arevAccount.bindLinkedPublic(owner,users()[owner],p.t,still)){
+    p.accountSent={};p.historySent={};p.accountHello=false;p.needsReplay=true;
+    await persist(s);try{void window.__ensureMine?.()}catch(_){}
+   }
+  }
   if(!p.accountHello){
    if(await post(s,p,{kind:'state-ready',v:1})){p.accountHello=true;await persist(s)}
   }
   if(!p.accountPeer||!active(s.q)||revoked(s.q,p))return;
+  if(p.needsReplay&&await post(s,p,{kind:'state-retry',v:1})){p.needsReplay=false;await persist(s)}
   const account=window.arevAccountData.capture(s.q[0]);if(!account)return;
   const sent=p.accountSent||{},delta={};let size=0;
   for(const [k,e] of Object.entries(account.entries)){

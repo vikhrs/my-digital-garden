@@ -2,16 +2,7 @@
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
 const root='android/app/src/main/assets/www/';
 const read=f=>fs.readFileSync(f,'utf8');
-for(const f of ['js/app-release.js','js/sent-sound.js'])assert.equal(read(f),read(root+f),f);
-// The owner explicitly requested a web-only legacy-session repair. Verify
-// that the Android copy still matches every line of the shared protocol.
-let sharedLinked=read('js/linked-text.js');
-for(const tag of ['BIND','REPLAY']){
- const begin='  // WEB_LEGACY_'+tag+'_BEGIN'+String.fromCharCode(10),end='  // WEB_LEGACY_'+tag+'_END'+String.fromCharCode(10);
- const a=sharedLinked.indexOf(begin),b=sharedLinked.indexOf(end);
- assert.ok(a>=0&&b>a);sharedLinked=sharedLinked.slice(0,a)+sharedLinked.slice(b+end.length);
-}
-assert.equal(sharedLinked,read(root+'js/linked-text.js'),'shared linked protocol');
+for(const f of ['js/app-release.js','js/sent-sound.js','js/linked-text.js','js/account-status.js'])assert.equal(read(f),read(root+f),f);
 const env={window:{}};vm.runInNewContext(read('js/app-release.js'),env);
 const {serial,version}=env.window.arevBuild;
 assert.equal(version,'1.'+(1+Math.trunc((serial-100)/10))+'.'+serial%10);

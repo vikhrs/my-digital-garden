@@ -122,11 +122,10 @@
  }
  async function sendState(s,p){
   if(!window.arevAccountData||!p.peer||p.join||!p.confirmed||!active(s.q))return;
-  // WEB_LEGACY_BIND_BEGIN
   const owner=s.q[0];
-  // A previously linked legacy web browser may have no Auth JWT. Resolve
+  // A previously linked legacy session may have no Auth JWT. Resolve
   // the public UUID only after confirming this exact encrypted device link.
-  // Then request a replay instead of leaving the browser's empty view stuck.
+  // Then request a replay instead of leaving the session's empty view stuck.
   if(!users()[owner]?.publicId&&window.arevAccount?.bindLinkedPublic&&Date.now()-(s.bindAt||0)>15000){
    s.bindAt=Date.now();
    const still=()=>active(s.q)&&s.v.pairs.includes(p)&&usable(s.q,p)&&!revoked(s.q,p)&&p.confirmed;
@@ -135,14 +134,11 @@
     await persist(s);try{void window.__ensureMine?.()}catch(_){}
    }
   }
-  // WEB_LEGACY_BIND_END
   if(!p.accountHello){
    if(await post(s,p,{kind:'state-ready',v:1})){p.accountHello=true;await persist(s)}
   }
   if(!p.accountPeer||!active(s.q)||revoked(s.q,p))return;
-  // WEB_LEGACY_REPLAY_BEGIN
   if(p.needsReplay&&await post(s,p,{kind:'state-retry',v:1})){p.needsReplay=false;await persist(s)}
-  // WEB_LEGACY_REPLAY_END
   const account=window.arevAccountData.capture(s.q[0]);if(!account)return;
   const sent=p.accountSent||{},delta={};let size=0;
   for(const [k,e] of Object.entries(account.entries)){

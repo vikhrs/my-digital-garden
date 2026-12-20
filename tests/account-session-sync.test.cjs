@@ -109,7 +109,7 @@ const a=device('dandroid12345'),b=device('dbrowser12345',false),stranger=device(
  u.mokka.uidCanonical=0;row={...row,id:'11111111-1111-1111-1111-111111111111',uid:'2222222'};await vm.runInContext('ensureMine()',z);assert.equal(u.mokka.uid,'1253790');
  // Reproduce the reported corner case: an older stored APK account and
  // fresh browser have no canonical UUID, so the ordinary code snapshot
- // contains chats but no inventory. Only the web source changes.
+ // contains chats but no inventory. Emulate an older linked source.
  const legacyA=device('dlegacyandroid1',true,uid,'','android'),legacyB=device('dlegacybrowser1',false,uid,'','webActual');
  legacyA.db[owner].lc='DDDDEEEEFFFF';legacyA.db[owner].lcT=fakeNow;legacyA.db[owner].rt=now-5000;
  legacyA.store.set('aG_mokka',JSON.stringify([gift('old-g1','heart'),gift('old-g2','N1')]));
@@ -127,6 +127,6 @@ const a=device('dandroid12345'),b=device('dbrowser12345',false),stranger=device(
  unsafe.db[owner].rt=now-3*86400000;
  assert.equal(await unsafe.x.window.arevAccount.bindLinkedPublic(owner,unsafe.db[owner],fakeNow,()=>true),false);
  assert.equal(unsafe.db[owner].publicId,'');
- console.log('PASS web-only legacy UUID repair: unchanged Android source, empty browser, historic gifts recovered; stale registration rejected');
+ console.log('PASS legacy UUID repair: unbound linked source, empty browser, historic gifts recovered; stale registration rejected');
  console.log('PASS identical account ID, initial gifts/history, live linked-state merge, offline updates, gift removal, account isolation and revocation');
 })().catch(e=>{console.error(e);process.exitCode=1});
