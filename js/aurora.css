@@ -733,3 +733,167 @@ html body .arev-logout-confirm > div > button.btn[data-n] {
   box-shadow:none!important;
   text-shadow:none!important;
 }
+
+/* Aurora — refined visual system. Only the built-in themes are affected;
+   all action targets, orbit gestures, wallpaper and user-selected fonts remain intact. */
+html[data-theme="dark"] {
+  --ar-bg:#0d101a;--ar-card:#171d2d;--ar-raised:#222b40;--ar-line:#303a51;
+  --ar-text:#f2f4ff;--ar-muted:#adb8d1;--ar-accent:#b9baff;--ar-on-accent:#14162d;
+  --ar-wash:#222849;--ar-bubble:#1b2234;--ar-send:#414779;--ar-send-edge:#58619a;
+  --ar-header:#131929;--ar-alert:#ff9eab;--ar-nav-safe:#c8c9ff;
+  --ar-surface-top:#222a40;--ar-surface-bottom:#171d2c;
+  --ar-depth:0 12px 32px #05081150;--ar-edge:inset 0 1px 0 #e7eaff0b;
+}
+html[data-theme="light"] {
+  --ar-bg:#f0f3fb;--ar-card:#fff;--ar-raised:#e9edf8;--ar-line:#d8e0f0;
+  --ar-text:#202941;--ar-muted:#52627d;--ar-accent:#4656b6;--ar-on-accent:#fff;
+  --ar-wash:#e5e9fb;--ar-bubble:#fff;--ar-send:#dce4ff;--ar-send-edge:#c6d1f6;
+  --ar-header:#f8faff;--ar-alert:#b22646;--ar-nav-safe:#4455ad;
+  --ar-surface-top:#fff;--ar-surface-bottom:#f7f9ff;
+  --ar-depth:0 10px 28px #53659012;--ar-edge:inset 0 1px 0 #fff;
+}
+/* Top-level screens: a calm, continuous background, not stacked glass panels. */
+html:is([data-theme="dark"],[data-theme="light"]):not(.arev-boot) body {
+  background:radial-gradient(ellipse at 86% -10%,var(--ar-wash),transparent 58%),var(--ar-bg)!important;
+}
+html:is([data-theme="dark"],[data-theme="light"]) body #app>header {
+  padding:15px 20px 10px!important;
+}
+html:is([data-theme="dark"],[data-theme="light"]) body #app>header .logo {
+  font-size:28px!important;font-weight:800!important;letter-spacing:-1.15px!important;
+  line-height:1.2;text-shadow:none!important;
+}
+html:is([data-theme="dark"],[data-theme="light"]) body #screen:not(.chatv) {padding-inline:14px}
+/* Stories and search use consistent spacing and a restrained accent ring. */
+html:is([data-theme="dark"],[data-theme="light"]) body #stbar {
+  gap:15px;margin-bottom:8px;padding:5px 3px 14px;
+}
+html:is([data-theme="dark"],[data-theme="light"]) body #stbar .stI small {
+  color:var(--ar-muted)!important;font-size:12px;line-height:1.35;margin-top:8px;
+}
+html:is([data-theme="dark"],[data-theme="light"]) body #stbar .ring.on {
+  background:conic-gradient(from 25deg,#9b8cff,#72a9f7,#cda3fb,#9b8cff)!important;
+}
+html:is([data-theme="dark"],[data-theme="light"]) body #stbar .plus {
+  color:var(--ar-on-accent)!important;background:var(--ar-accent)!important;
+  border:2px solid var(--ar-bg);box-shadow:none!important;
+}
+html:is([data-theme="dark"],[data-theme="light"]) body #screen .sbar {
+  background:var(--ar-card)!important;border-color:var(--ar-line)!important;
+  min-height:49px;border-radius:17px!important;margin-bottom:16px;
+  box-shadow:var(--ar-edge)!important;
+}
+html:is([data-theme="dark"],[data-theme="light"]) body .sbar #pIn {
+  min-height:47px;font-size:15px;color:var(--ar-text)!important;
+  background:transparent!important;box-shadow:none!important;
+}
+html:is([data-theme="dark"],[data-theme="light"]) body .sbar #pIn::placeholder {color:var(--ar-muted);opacity:1}
+html:is([data-theme="dark"],[data-theme="light"]) body .sbar svg {color:var(--ar-muted)!important}
+html:is([data-theme="dark"],[data-theme="light"]) body .sbar:focus-within {border-color:var(--ar-accent)!important}
+/* Chat list: quiet dividers, larger contact names, unobtrusive unread highlights. */
+html:is([data-theme="dark"],[data-theme="light"]) body #clist .chat {
+  min-height:72px;border-radius:17px!important;padding:10px 10px!important;gap:12px;
+  margin:0 0 3px!important;
+}
+html:is([data-theme="dark"],[data-theme="light"]) body #clist .chat:not(.archrow) {
+  background:linear-gradient(var(--ar-line),var(--ar-line)) right bottom / calc(100% - 74px) 1px no-repeat!important;
+}
+html:is([data-theme="dark"],[data-theme="light"]) body #clist .chat:is(.unr,.arev-pressed,:active) {
+  background:var(--ar-card)!important;
+}
+html:is([data-theme="dark"],[data-theme="light"]) body #clist .chat>div:nth-child(2)>b {
+  font-size:16px!important;line-height:1.25;font-weight:740!important;letter-spacing:-.24px;
+  color:var(--ar-text)!important;
+}
+html:is([data-theme="dark"],[data-theme="light"]) body #clist .chat small {
+  max-width:100%;margin-top:5px;font-size:13px;line-height:1.3;
+}
+html:is([data-theme="dark"],[data-theme="light"]) body #clist .chat>.av {
+  width:51px!important;height:51px!important;flex:none;
+  border:1px solid color-mix(in srgb,var(--ar-accent) 20%,transparent);
+}
+html:is([data-theme="dark"],[data-theme="light"]) body #clist .chat>.bdg {height:24px;min-width:24px;margin-inline-end:0;font-size:12px;font-weight:800}
+html:is([data-theme="dark"],[data-theme="light"]) body #clist .chat>.bdg.mt {background:var(--ar-raised)!important;color:var(--ar-muted)!important}
+/* Liquid Glass: improve surface depth, keeping its sliding indicator and gesture code. */
+html:is([data-theme="dark"],[data-theme="light"]):not(.lg-off) body nav {
+  background:linear-gradient(180deg,color-mix(in srgb,var(--ar-surface-top) 85%,transparent),color-mix(in srgb,var(--ar-header) 92%,transparent))!important;
+  border-color:color-mix(in srgb,var(--ar-nav-safe) 28%,transparent)!important;
+  box-shadow:var(--ar-depth),var(--ar-edge)!important;
+}
+html:is([data-theme="dark"],[data-theme="light"]):not(.lg-off) body nav #lgPill {
+  box-shadow:0 3px 14px color-mix(in srgb,var(--ar-nav-safe) 18%,transparent),inset 0 1px 0 #ffffff31!important;
+}
+/* Profile, settings, sheets: same surface and typography; gift artwork untouched. */
+html:is([data-theme="dark"],[data-theme="light"]) body #screen .agPB {
+  border-radius:26px;box-shadow:var(--ar-depth),var(--ar-edge);
+}
+html:is([data-theme="dark"],[data-theme="light"]) body #screen .agPB:not([style*="background"]) {
+  background:radial-gradient(ellipse at 50% 0%,var(--ar-wash),transparent 62%),linear-gradient(150deg,var(--ar-surface-top),var(--ar-surface-bottom));
+}
+html:is([data-theme="dark"],[data-theme="light"]) body :is(#screen .grp,.gfPC .grp,#sheet .box) {
+  background:var(--ar-card)!important;border-color:var(--ar-line)!important;
+  border-radius:19px!important;box-shadow:var(--ar-edge)!important;
+}
+html:is([data-theme="dark"],[data-theme="light"]) body :is(#screen,.gfPC,#sheet) .r2 {
+  min-height:55px;gap:13px;padding-block:12px;border-bottom-color:var(--ar-line)!important;
+}
+html:is([data-theme="dark"],[data-theme="light"]) body :is(#screen,.gfPC,#sheet) .r2 .ico {
+  border-radius:13px;box-shadow:inset 0 1px 0 #ffffff29;
+}
+html:is([data-theme="dark"],[data-theme="light"]) body :is(#screen,.gfPC,#sheet) .r2 .grow b {
+  color:var(--ar-text)!important;font-weight:700;letter-spacing:-.12px;
+}
+html:is([data-theme="dark"],[data-theme="light"]) body :is(#screen,.gfPC,#sheet) .r2 .grow small {
+  color:var(--ar-muted)!important;line-height:1.4;margin-top:3px;
+}
+html:is([data-theme="dark"],[data-theme="light"]) body .pfI .pfR {
+  padding:12px 16px;border-bottom-color:var(--ar-line);
+}
+html:is([data-theme="dark"],[data-theme="light"]) body .pfI .pfR small {color:var(--ar-muted);opacity:1;font-size:12px;font-weight:550}
+/* Conversation chrome: legible bubbles, clearer controls and a real input surface. */
+html:is([data-theme="dark"],[data-theme="light"]) body #screen.chatv .chead {
+  background:var(--ar-header)!important;box-shadow:0 1px 0 var(--ar-line)!important;
+}
+html:is([data-theme="dark"],[data-theme="light"]) body #ml .arev-text-bubble:not(.sysm) {
+  background:var(--ar-bubble)!important;border-color:var(--ar-line)!important;
+  box-shadow:var(--ar-edge)!important;
+}
+html:is([data-theme="dark"],[data-theme="light"]) body #ml .arev-text-bubble.me:not(.sysm) {
+  background:linear-gradient(135deg,var(--ar-send),color-mix(in srgb,var(--ar-send) 86%,var(--ar-accent)))!important;
+  border-color:var(--ar-send-edge)!important;
+}
+html:is([data-theme="dark"],[data-theme="light"]) body #composer textarea#cIn {
+  border-radius:22px!important;box-shadow:var(--ar-edge)!important;
+}
+html:is([data-theme="dark"],[data-theme="light"]) body #composer.hasT #sendB {
+  background:var(--ar-accent)!important;color:var(--ar-on-accent)!important;
+  border-radius:50%!important;
+}
+/* Sign-in: recognizable ArevChat mark, unified controls, no new auth state. */
+html:is([data-theme="dark"],[data-theme="light"]) body #auth .card {
+  padding:clamp(20px,6vw,32px);border-radius:28px!important;
+  background:linear-gradient(160deg,var(--ar-surface-top),var(--ar-surface-bottom))!important;
+  box-shadow:var(--ar-depth),var(--ar-edge)!important;
+}
+html:is([data-theme="dark"],[data-theme="light"]) body #auth .logo {
+  color:var(--ar-text)!important;font-size:31px!important;font-weight:800!important;
+  letter-spacing:-1.2px;text-shadow:none!important;text-align:center;
+}
+html:is([data-theme="dark"],[data-theme="light"]) body #auth .logo::before {
+  content:"";display:block;width:60px;height:60px;margin:0 auto 14px;border-radius:50%;
+  background:url("../assets/icons/arevchat-launch-round.png") center/contain no-repeat;
+}
+html:is([data-theme="dark"],[data-theme="light"]) body #auth .sub {color:var(--ar-muted)!important;line-height:1.55}
+html:is([data-theme="dark"],[data-theme="light"]) body #auth .logo+.sub {text-align:center;margin-bottom:20px}
+html:is([data-theme="dark"],[data-theme="light"]) body #auth .btn {min-height:48px;border-radius:16px!important;font-weight:750!important}
+html:is([data-theme="dark"],[data-theme="light"]) body #auth .btn:not(.ghost):not(.danger) {
+  border:1px solid transparent!important;box-shadow:0 5px 19px color-mix(in srgb,var(--ar-accent) 18%,transparent)!important;
+}
+@media (max-height:620px) {
+  html:is([data-theme="dark"],[data-theme="light"]) body #auth #pageReg .logo::before {width:42px;height:42px;margin-bottom:7px}
+}
+@media (prefers-reduced-motion:no-preference) {
+  html:is([data-theme="dark"],[data-theme="light"]) body #auth .btn {
+    transition:background-color .15s,box-shadow .15s,border-color .15s,opacity .12s;
+  }
+}
