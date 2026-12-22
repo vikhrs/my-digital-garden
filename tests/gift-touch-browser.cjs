@@ -16,6 +16,31 @@ const root=process.env.AREV_ROOT||path.resolve(__dirname,'..');const keys=['ny_t
  const stats=()=>p.evaluate(()=>{let a=document.querySelector('#ml');return{count:a.querySelectorAll('.agm').length,top:a.scrollTop,height:a.scrollHeight,viewport:a.clientHeight,cardSvg:a.querySelectorAll('.agc svg').length,animations:document.getAnimations().filter(x=>x.playState==='running').length,rect:a.getBoundingClientRect().toJSON()}});
  console.log('chat before',await stats(),errors.slice(0,5));
  const swipe=async(sel,dir)=>{const a=await p.locator(sel).boundingBox(),x=Math.round(a.x+a.width/2),y=Math.round(a.y+a.height/2-dir*Math.min(180,a.height*.25));await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});for(let i=1;i<=7;i++){await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x,y:y+dir*i*Math.min(40,a.height*.055)}]});await p.waitForTimeout(8)}await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});};
+ // The last message is a real card. Starting near the end and changing a
+ // read receipt must never pull the reader back to the newest message.
+ for(let k=0;k<4;k++){
+  await p.evaluate(()=>{const a=document.querySelector('#ml');a.scrollTop=a.scrollHeight});await p.waitForTimeout(600);
+  const before=await stats(),r=before.rect,x=Math.round(r.x+r.width/2),y=Math.round(r.bottom-150);
+  await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});
+  for(let i=1;i<=5;i++){await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x,y:y+8*i}]});await p.waitForTimeout(65)}
+  await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+  await p.waitForTimeout(850);const mid=await stats();assert.ok(before.top-mid.top>10,'a swipe starting at the latest gift moves into history');
+  await p.evaluate(()=>{const msg=msgs(chat).at(-1);msg.rd=!msg.rd;drawMsgs()});
+  await p.waitForTimeout(130);const after=await stats();
+  console.log('bottom receipt',k,before.top,mid.top,after.top);
+  assert.ok(Math.abs(after.top-mid.top)<=2,'read receipt must not reset scroll position near bottom');
+ }
+ // Overswipe at the exact end, then reverse at once in the same gesture.
+ for(let k=0;k<3;k++){
+  await p.evaluate(()=>{const a=document.querySelector('#ml');a.scrollTop=a.scrollHeight});await p.waitForTimeout(1200);
+  const before=await stats(),r=before.rect,x=Math.round(r.x+r.width/2),y=Math.round(r.bottom-100);
+  await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});
+  for(let i=1;i<=5;i++)await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x,y:y-100*i/5}]});
+  for(let i=1;i<=6;i++)await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x,y:y-100+160*i/6}]});
+  await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await p.waitForTimeout(50);
+  const after=await stats();console.log('bottom direction reversal',k,before.top,after.top);
+  assert.ok(before.top-after.top>10,'reverse from the bottom moves towards older messages');
+ }
  const out=[];await p.evaluate(()=>{const a=document.querySelector('#ml');a.__user=1;a.scrollTop=a.scrollHeight/2;window._bench=[];let last=performance.now(),run=true;window._endbench=()=>run=false;function loop(t){window._bench.push(t-last);last=t;if(run)requestAnimationFrame(loop)}requestAnimationFrame(loop);});
  for(let i=0;i<8;i++){const before=await stats();await swipe('#ml',i%2?1:-1);await p.waitForTimeout(30);const after=await stats();out.push([i,before.top,after.top]);}
  const frames=await p.evaluate(()=>{window._endbench();return window._bench});const sorted=frames.sort((a,b)=>a-b);console.log('reverse',out,'frame count',frames.length,'p95',sorted[Math.floor(sorted.length*.95)],'max',Math.max(...sorted),'errors',errors.slice(0,7));assert.ok(out.every(([i,b,a])=>(i%2?b-a:a-b)>5),'all eight native touch swipes must move in the intended direction');assert.equal(errors.length,0);await p.waitForTimeout(300);const chatStats=await stats();assert.ok(chatStats.cardSvg<25,'offscreen gift art not all mounted');

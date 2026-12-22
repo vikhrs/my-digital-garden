@@ -864,7 +864,7 @@ function editMsgSheet(id){const {m}=findMsg(id);if(!m||m.from!==me||!m.text)retu
 async function editSave(id){{const q0=findMsg(id).m;if(q0&&(q0.fav||q0.sys)){toast('The welcome message cannot be changed');return}}const x=$('#edTxt'),v=x?x.value.trim().slice(0,800):'';if(!v){toast('The message can’t be empty');return}const {a,m}=findMsg(id);if(!m||m.from!==me)return;if(v!==m.text){const et=await encText(peerFor(),v),sg=await signPayload({t:'edit',from:me,to:peerFor(),id,et});m.text=v;m.ed=true;saveMsgs(chat,a);drawMsgs();sendEvt({t:'edit',from:me,to:peerFor(),id,et,sg})}closeSheet()}
 (function(){
  let opening=null;
- const bottom=()=>{const x=opening,m=document.getElementById('ml');if(!x||view!=='chat'||chat!==x.chat||window.__cq||!m||document.activeElement?.id!=='cIn')return;m.scrollTop=m.scrollHeight};
+ const bottom=()=>{const x=opening,m=document.getElementById('ml');if(!x||view!=='chat'||chat!==x.chat||window.__cq||!m||document.activeElement?.id!=='cIn'||chatPanBusy(m))return;if(!chatAtBottom(m))m.scrollTop=m.scrollHeight};
  const arm=e=>{if(e.target.id!=='cIn'||view!=='chat'||!chat)return;const x=opening={chat};requestAnimationFrame(bottom);setTimeout(()=>{if(opening===x){bottom();opening=null}},650)};
  document.addEventListener('focusin',arm,true);
  document.addEventListener('pointerdown',e=>{if(e.target.id==='cIn'&&document.activeElement?.id!=='cIn')arm(e);else if(e.target.closest?.('#ml'))opening=null},true);
@@ -1141,25 +1141,37 @@ const rx=m.rx||{},g={};Object.values(rx).forEach(e=>{g[e]=(g[e]||0)+1});
 const chips=Object.keys(g).map(e=>`<button type="button" class="rxc ${rx[me]===e?'on':''}" aria-pressed="${rx[me]===e}" data-rx="${esc(e)}" data-mid2="${esc(m.id)}">${esc(e)}${g[e]>1?' '+g[e]:''}</button>`).join('');
 const own=m.from===me;const plain=!!m.text&&!m.mid,isFile=!!m.mid&&m.kind==='file';const MKD=!!(m.mid&&['image','photo','video','circle','voice'].includes(m.kind)&&!m.text);const TK=own?(m.rd?'✓✓':(!m.err&&(m.dl||m.ok)?'✓':'•••')):'';const st=MKD?`<div class="mtimes mk">${hhmm(m.t)}${m.ed?' · edited':''}${own?` <span class="tick ${m.rd?'rd':''}">${TK}</span>`:''}</div>`:plain?`<span class="mtimes arev-text-meta">${hhmm(m.t)}${m.ed?' · edited':''}${own?` <span class="tick ${m.rd?'rd':''}">${TK}</span>`:''}</span>`:`<div class="mtimes">${hhmm(m.t)}${m.ed?' · edited':''}</div>`;
 return `<div class="bubble ${own?'me':''} ${m.pin?'pinned':''} ${plain?'arev-text-bubble':isFile?'arev-file-bubble':''}" data-id="${m.id||''}" ${m.mid&&m.kind!=='file'?`data-mid="${m.mid}" data-kind="${m.kind}" data-dur="${m.dur||0}"`:''}>${m.pin?'📌 ':''}${fwQ(m)}${m.mid?(m.kind==='file'?arevFileCard(m):(m.kind==='circle'?`<div class="cwrap" data-cir="${m.mid}"><div class="mph"></div></div>`:'<div class="mph"></div>')):''}${m.text?`<span class="mtx">${window.arevDirectory?.text(m.text)??hlQ(m.text)}</span>`:''}${own&&!MKD&&!plain?`<span class="tick ${m.rd?'rd':''}">${m.rd?'✓✓':(!m.err&&(m.dl||m.ok)?'✓':'•••')}</span>`:''}${st}${chips?`<div class="rxs">${chips}</div>`:''}</div>`}
+function chatAtBottom(ml){return ml.scrollHeight-ml.scrollTop-ml.clientHeight<=4}
+function chatPanBusy(ml){return !!ml.__finger||Date.now()-(ml.__mediaPan||0)<300}
 function bindChatMediaPan(ml){
- let start=null;
+ let start=null,idle=0;
+ const settled=()=>{clearTimeout(idle);idle=setTimeout(()=>{
+  if(!ml.isConnected||ml.__finger)return;
+  ml.__stick=chatAtBottom(ml)
+ },310)};
+ const manual=()=>{
+  ml.__user=1;ml.__mediaPan=Date.now();ml.__stick=false;
+  window.__forceBottom=0;window.__fb=0;settled();
+ };
  ml.addEventListener('touchstart',e=>{
-  const p=e.touches[0];
-  ml.__finger=true;
+  const p=e.touches[0];ml.__finger=true;manual();
   start=e.touches.length===1&&p?{x:p.clientX,y:p.clientY}:null;
  },{passive:true});
  ml.addEventListener('touchmove',e=>{
   if(!start||e.touches.length!==1)return;
   const p=e.touches[0],dx=p.clientX-start.x,dy=p.clientY-start.y;
-  if(Math.abs(dy)>7&&Math.abs(dy)>Math.abs(dx)*1.1){ml.__mediaPan=Date.now();ml.__stick=false;window.__forceBottom=0}
+  if(Math.abs(dy)>4&&Math.abs(dy)>Math.abs(dx))manual();
  },{passive:true});
- ml.addEventListener('scroll',()=>{if(Date.now()-(ml.__mediaPan||0)<220)ml.__mediaPan=Date.now()},{passive:true});
- const finish=e=>{if(e.touches?.length)return;start=null;ml.__finger=false;if(ml.__mediaPan)ml.__mediaPan=Date.now()};
+ // Momentum, including a new swipe starting right at the end, still belongs to the reader.
+ ml.addEventListener('scroll',()=>{if(chatPanBusy(ml)){ml.__mediaPan=Date.now();ml.__stick=false;settled()}else ml.__stick=chatAtBottom(ml)},{passive:true});
+ const finish=e=>{if(e.touches?.length)return;start=null;ml.__finger=false;manual()};
  ml.addEventListener('touchend',finish,{passive:true});ml.addEventListener('touchcancel',finish,{passive:true});
+ ml.addEventListener('wheel',manual,{passive:true});
+ ml.addEventListener('keydown',e=>{if(['ArrowUp','ArrowDown','PageUp','PageDown','Home','End',' '].includes(e.key))manual()},{passive:true});
 }
 let arevDayLocale,arevDayFormat;
 function drawMsgs(){const ml=$('#ml');if(!ml)return;let list=msgs(chat).filter(m=>!m.del&&(m.text||m.mid||m.kind||m.sys||m.fw||m.url||m.sch));if(window.__cq){const q=window.__cq.toLowerCase();list=list.filter(m=>[m.text,m.name,m.sys&&m.sys.title,m.sys&&m.sys.text,m.sys&&m.sys.dev,m.sys&&m.sys.place&&geoFmt(m.sys.place),m.sys&&m.sys.when].filter(Boolean).join(' ').toLowerCase().includes(q))}
-const first=!ml.dataset.init,near=first||window.__fb||ml.scrollHeight-ml.scrollTop-ml.clientHeight<160;ml.dataset.init='1';
+const first=!ml.dataset.init,near=first||(!chatPanBusy(ml)&&ml.__stick!==false&&chatAtBottom(ml));ml.dataset.init='1';
 const pend=schedList().filter(s=>s.chat===chat&&!s.sent).sort((a,b)=>a.when-b.when).map(s=>`<div class="bubble me sched" data-act="schedView" data-sid="${s.id}" style="opacity:.85;border:1px dashed var(--a);cursor:pointer"><div>${s.kind==='text'?esc(s.text):((SK[s.kind]||SK.text)[0]+' '+(SK[s.kind]||SK.text)[1])}</div><div style="font-size:11px;opacity:.85;text-align:right">🕒 ${X('in')} <span class="cd" data-when="${s.when}">${fmtCd(s.when-Date.now())}</span></div></div>`).join('');
 if(!arevDayFormat||arevDayLocale!==lang){arevDayLocale=lang;arevDayFormat=new Intl.DateTimeFormat(lang,{day:'numeric',month:'long',year:'numeric'})}
 const nowDay=new Date().toDateString();let lastDay='';
@@ -1173,7 +1185,7 @@ const thread=list.map(m=>{
 const __h=thread+pend+(window.__cq&&!list.length?'<div class="sub" style="text-align:center;padding:20px">Nothing found</div>':'');if(ml.__h===__h)return;ml.__h=__h;ml.innerHTML=__h;
 const pins=list.filter(m=>m.pin),pb=$('#pinbar');if(pb){const pm=pins[pins.length-1],markup=pm?`<div class="pinbar" data-act="gotoPin" data-id="${pm.id}"><i class="pbl"></i><div class="pbt"><b>${t('pinned')}${pins.length>1?' · '+pins.length:''}</b><span>${esc(((pm.text&&pm.text.charCodeAt(0)!==0x2063)?pm.text:preview(pm)).replace(/\s+/g,' ').slice(0,90))}</span></div><span class="pbi">${ic('pin')}</span></div>`:'';if(pb.__markup!==markup){pb.__markup=markup;pb.innerHTML=markup}}
 const drawIntent=ml.__intent;
-const down=()=>{if(near&&drawIntent===ml.__intent&&ml.__stick!==false&&ml.isConnected&&Date.now()-(ml.__mediaPan||0)>650)ml.scrollTop=ml.scrollHeight};
+const down=()=>{if(near&&drawIntent===ml.__intent&&ml.__stick!==false&&ml.isConnected&&!chatPanBusy(ml)&&!chatAtBottom(ml))ml.scrollTop=ml.scrollHeight};
 ml.querySelectorAll('[data-mid]').forEach(async b=>{if(b.__hydrating||!b.querySelector('.mph'))return;b.__hydrating=true;try{window.__mu=window.__mu||{};let __u=window.__mu[b.dataset.mid];const mm=findMsg(b.dataset.id).m||{};if(!__u){const blob=await idbGet(b.dataset.mid);if(blob)__u=window.__mu[b.dataset.mid]=URL.createObjectURL(blob)}if(!b.isConnected||!b.querySelector('.mph'))return;const kd=b.dataset.kind;if((kd==='circle'||kd==='video')&&!__u&&mm.url&&mm.from!==me){
   const ph=document.createElement('div');ph.className='mdefer'+(kd==='circle'?' mcircle':'');
   ph.innerHTML='<div class="mplay">\u25B6</div>';arevShowVideoStill(ph,mm.prev);
@@ -5745,18 +5757,18 @@ window.AT=(ru,en)=>{if(typeof lang==='undefined'||lang==='ru')return ru;if(lang=
     const t0=performance.now();(function fr(){pin();if(performance.now()-t0<2000&&ml.isConnected&&!ml.__user)requestAnimationFrame(fr)})()})();
    bindChatMediaPan(ml);
    Object.defineProperty(ml,'innerHTML',{configurable:true,get(){return ''},set(h){reconcile(ml,String(h))}});
-   ml.addEventListener('scroll',()=>{ml.__stick=ml.scrollHeight-ml.scrollTop-ml.clientHeight<80},{passive:true});
+   // bindChatMediaPan owns the stick-to-bottom state.
   }
-  if(ml.__finger||Date.now()-(ml.__mediaPan||0)<220){
-   if(!ml.__mediaRedraw)ml.__mediaRedraw=setTimeout(()=>{ml.__mediaRedraw=0;if(ml.isConnected&&ml===$('#ml'))drawMsgs()},230);
+  if(chatPanBusy(ml)){
+   if(!ml.__mediaRedraw)ml.__mediaRedraw=setTimeout(()=>{ml.__mediaRedraw=0;if(ml.isConnected&&ml===$('#ml'))drawMsgs()},310);
    return;
   }
-  const force=Date.now()-(window.__forceBottom||0)<1500&&Date.now()-(ml.__mediaPan||0)>650;
+  const force=Date.now()-(window.__forceBottom||0)<1500&&!chatPanBusy(ml);
   if(force)ml.__stick=true;
-  const top=ml.scrollTop,near=ml.scrollHeight-ml.scrollTop-ml.clientHeight<160;
+  const top=ml.scrollTop,near=ml.__stick!==false&&chatAtBottom(ml);
   const intent=ml.__intent,anchor=!near&&!force?visibleAnchor(ml):null,before=ml.__h;
   const r=_dm.apply(this,arguments);
-  if(force){const go=()=>{const m=document.getElementById('ml');if(m===ml&&intent===m.__intent&&Date.now()-(m.__mediaPan||0)>650)m.scrollTop=m.scrollHeight};go();requestAnimationFrame(go);setTimeout(go,120);setTimeout(go,450)}
+  if(force){window.__forceBottom=0;const go=()=>{const m=document.getElementById('ml');if(m===ml&&intent===m.__intent&&!chatPanBusy(m)&&!chatAtBottom(m))m.scrollTop=m.scrollHeight};go();requestAnimationFrame(go);setTimeout(go,120);setTimeout(go,450)}
   else if(anchor&&before!==ml.__h){
    const row=anchor.row.parentNode===ml?anchor.row:[...ml.children].find(n=>n.__k===anchor.k);
    if(row){const scale=ml.offsetHeight?ml.getBoundingClientRect().height/ml.offsetHeight:1;ml.scrollTop+=(row.getBoundingClientRect().top-anchor.y)/(scale||1)}
