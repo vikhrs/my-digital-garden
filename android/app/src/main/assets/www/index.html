@@ -8,10 +8,10 @@ if(typeof window.AndroidHost?.launchShellRendered==='function'){
 }
 </script>
 <style>
-html.arev-boot,html.arev-boot body{background:#0b0c0f}
+html.arev-boot,html.arev-boot body{background:#06110e}
 #arevBoot{display:none}
 html.arev-boot #auth,html.arev-boot #app{visibility:hidden!important}
-html:is(.arev-boot,.arev-opened) #arevBoot{position:fixed;inset:0;z-index:2147483647;display:grid;place-items:center;background:#0b0c0f;color:#eef3f8;font:500 14px system-ui}
+html:is(.arev-boot,.arev-opened) #arevBoot{position:fixed;inset:0;z-index:2147483647;display:grid;place-items:center;background:#06110e;color:#eef3f8;font:500 14px system-ui}
 #arevBootMark{width:76px;height:76px;border-radius:50%;display:block;clip-path:circle(50% at 50% 50%)}
 #arevBootStatus:empty{display:none}
 #arevBoot[data-failed] #arevBootMark{display:none}
@@ -70,14 +70,14 @@ return of(b+path,o2).then(function(r){clearTimeout(tm);if(r.status>=502&&i<bases
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" href="assets/icons/icon-192.png">
 <link rel="apple-touch-icon" href="assets/icons/icon-192.png">
-<meta name="theme-color" content="#05030f">
+<meta name="theme-color" content="#06110e">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <script>
 (function(){try{
 function icon(sz,k){var c=document.createElement('canvas');c.width=c.height=sz;var x=c.getContext('2d');var g=x.createLinearGradient(0,0,sz,sz);g.addColorStop(0,'#00e5ff');g.addColorStop(1,'#8b5cf6');x.fillStyle=g;x.fillRect(0,0,sz,sz);x.fillStyle='#fff';x.shadowColor='rgba(255,255,255,.55)';x.shadowBlur=sz*.05;x.font='900 '+Math.round(sz*(k||.62))+'px system-ui,Arial,sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText('A',sz/2,sz/2+sz*.03);return c.toDataURL('image/png')}
 var base=location.href.split('#')[0].split('?')[0];var scope=base.slice(0,base.lastIndexOf('/')+1);var i192=icon(192),i512=icon(512),m192=icon(192,.46),m512=icon(512,.46);window.__I192=i192;
-var man={name:'ArevChat',short_name:'ArevChat',id:base,start_url:location.href.split('#')[0],scope:scope,display:'standalone',orientation:'portrait',background_color:'#05030f',theme_color:'#05030f',icons:[{src:i192,sizes:'192x192',type:'image/png',purpose:'any'},{src:i512,sizes:'512x512',type:'image/png',purpose:'any'},{src:m192,sizes:'192x192',type:'image/png',purpose:'maskable'},{src:m512,sizes:'512x512',type:'image/png',purpose:'maskable'}]};
+var man={name:'ArevChat',short_name:'ArevChat',id:base,start_url:location.href.split('#')[0],scope:scope,display:'standalone',orientation:'portrait',background_color:'#06110e',theme_color:'#06110e',icons:[{src:i192,sizes:'192x192',type:'image/png',purpose:'any'},{src:i512,sizes:'512x512',type:'image/png',purpose:'any'},{src:m192,sizes:'192x192',type:'image/png',purpose:'maskable'},{src:m512,sizes:'512x512',type:'image/png',purpose:'maskable'}]};
 if(true){document.querySelectorAll('link[rel=manifest],link[rel=icon],link[rel=apple-touch-icon]').forEach(function(e){e.remove()});var l=document.createElement('link');l.rel='manifest';l.href='data:application/manifest+json;charset=utf-8,'+encodeURIComponent(JSON.stringify(man));document.head.appendChild(l);var a=document.createElement('link');a.rel='apple-touch-icon';a.href=i192;document.head.appendChild(a);var f=document.createElement('link');f.rel='icon';f.href=i192;document.head.appendChild(f)}}catch(e){}})();
 </script>
 <style>

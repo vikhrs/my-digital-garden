@@ -1,9 +1,9 @@
 <resources>
     <style name="ArevMainTheme" parent="@android:style/Theme.Material.NoActionBar">
-        <item name="android:windowBackground">#0B0C0F</item>
-        <item name="android:statusBarColor">#0B0C0F</item>
-        <item name="android:navigationBarColor">#0B0C0F</item>
-        <item name="android:windowSplashScreenBackground">#0B0C0F</item>
+        <item name="android:windowBackground">#06110E</item>
+        <item name="android:statusBarColor">#06110E</item>
+        <item name="android:navigationBarColor">#06110E</item>
+        <item name="android:windowSplashScreenBackground">#06110E</item>
         <item name="android:windowSplashScreenAnimatedIcon">@drawable/arev_launch_system</item>
     </style>
 </resources>

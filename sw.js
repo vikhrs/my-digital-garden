@@ -8,33 +8,33 @@ const offlinePage=`<!doctype html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#10101b">
+<meta name="theme-color" content="#06110e">
 <meta name="color-scheme" content="dark">
 <title>ArevChat</title>
 <style>
-:root{color-scheme:dark;--text:#f2f2fc;--muted:#aaaabd;--accent:#b6b4ff;--line:rgba(186,184,255,.18)}
+:root{color-scheme:dark;--text:#fff7e6;--muted:#c3d6c6;--accent:#f7cf80;--line:rgba(246,215,147,.25)}
 *{box-sizing:border-box}
-html,body{margin:0;min-height:100%;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;background:#10101b;color:var(--text)}
-body{min-height:100vh;min-height:100svh;display:grid;grid-template-rows:auto 1fr auto;padding:max(22px,env(safe-area-inset-top)) max(22px,env(safe-area-inset-right)) max(24px,env(safe-area-inset-bottom)) max(22px,env(safe-area-inset-left));background:radial-gradient(ellipse at 88% 4%,#252852 0,transparent 58%),radial-gradient(ellipse at 12% 95%,#19162b 0,transparent 47%),#10101b}
+html,body{margin:0;min-height:100%;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;background:#06110e;color:var(--text)}
+body{min-height:100vh;min-height:100svh;display:grid;grid-template-rows:auto 1fr auto;padding:max(22px,env(safe-area-inset-top)) max(22px,env(safe-area-inset-right)) max(24px,env(safe-area-inset-bottom)) max(22px,env(safe-area-inset-left));background:radial-gradient(ellipse at 88% 4%,#1d523b 0,transparent 58%),radial-gradient(ellipse at 12% 95%,#182f24 0,transparent 47%),#06110e}
 header{display:flex;gap:10px;align-items:center;max-width:460px;width:100%;margin:auto;letter-spacing:-.9px;font-weight:780;font-size:23px}
 .logo{width:38px;height:38px;border-radius:13px;display:block}
 main{display:grid;place-items:center;padding:32px 0 38px}
-.card{width:min(100%,400px);padding:36px 25px 27px;border:1px solid var(--line);border-radius:30px;text-align:center;background:linear-gradient(150deg,rgba(40,43,72,.9),rgba(23,24,40,.96) 62%);box-shadow:0 28px 80px #05050c58,inset 0 1px 0 #ffffff0c}
-.symbol{position:relative;margin:0 auto 23px;width:88px;height:88px;display:grid;place-items:center;background:linear-gradient(145deg,#4b4e82,#30314e);border:1px solid #a6a5ff40;border-radius:29px;box-shadow:0 14px 40px #2f316d68;color:var(--accent)}
+.card{width:min(100%,400px);padding:36px 25px 27px;border:1px solid var(--line);border-radius:30px;text-align:center;background:linear-gradient(150deg,rgba(36,77,55,.9),rgba(16,37,29,.96) 62%);box-shadow:0 28px 80px #05050c58,inset 0 1px 0 #ffffff0c}
+.symbol{position:relative;margin:0 auto 23px;width:88px;height:88px;display:grid;place-items:center;background:linear-gradient(145deg,#32694a,#193d2d);border:1px solid #efb85c40;border-radius:29px;box-shadow:0 14px 40px #173e2a68;color:var(--accent)}
 .symbol svg{width:45px;height:45px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .status{display:inline-flex;align-items:center;gap:7px;margin:0 auto 14px;color:var(--muted);font-size:12.5px;font-weight:650;letter-spacing:.15px}
 .dot{width:7px;height:7px;border-radius:50%;background:#f6ad79;box-shadow:0 0 9px #f6ad7960}
 h1{font-size:25px;line-height:1.2;letter-spacing:-.65px;margin:0 0 13px;font-weight:790}
 p{color:var(--muted);font-size:15px;line-height:1.55;margin:0 auto 27px;max-width:290px}
-button{display:flex;gap:10px;align-items:center;justify-content:center;width:100%;min-height:51px;border:1px solid #d3d2ff34;border-radius:17px;padding:12px 16px;background:linear-gradient(145deg,#a8a7f6,#8584d8);color:#151629;box-shadow:0 7px 24px #7774da30;font:700 15px system-ui,-apple-system,sans-serif;cursor:pointer;transition:transform .15s,opacity .15s}
+button{display:flex;gap:10px;align-items:center;justify-content:center;width:100%;min-height:51px;border:1px solid #fae3aa34;border-radius:17px;padding:12px 16px;background:linear-gradient(145deg,#efb85c,#ffe6a9);color:#1d2419;box-shadow:0 7px 24px #efb85c30;font:700 15px system-ui,-apple-system,sans-serif;cursor:pointer;transition:transform .15s,opacity .15s}
 button svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 button:active{transform:scale(.98)}
 button:disabled{opacity:.74;cursor:wait}
 button:focus-visible{outline:3px solid #fff;outline-offset:4px}
 button[aria-busy=true] svg{animation:spin 1s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
-.note{color:#9291a9;font-size:12px;min-height:18px;margin:16px 0 0;line-height:1.4}
-footer{font-size:12px;color:#818198;text-align:center;letter-spacing:.3px}
+.note{color:#a9bfae;font-size:12px;min-height:18px;margin:16px 0 0;line-height:1.4}
+footer{font-size:12px;color:#91a794;text-align:center;letter-spacing:.3px}
 @media(max-height:600px){main{padding:20px 0}.card{padding:22px 22px 20px}.symbol{width:66px;height:66px;margin-bottom:14px;border-radius:22px}.symbol svg{width:35px;height:35px}p{margin-bottom:19px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.001s!important;transition:none!important}}
 </style>

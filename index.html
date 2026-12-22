@@ -14,10 +14,10 @@ if(typeof window.AndroidHost?.launchShellRendered==='function'){
 }
 </script>
 <style>
-html.arev-boot,html.arev-boot body{background:#0b0c0f}
+html.arev-boot,html.arev-boot body{background:#06110e}
 #arevBoot{display:none}
 html.arev-boot #auth,html.arev-boot #app{visibility:hidden!important}
-html:is(.arev-boot,.arev-opened) #arevBoot{position:fixed;inset:0;z-index:2147483647;display:grid;place-items:center;background:#0b0c0f;color:#eef3f8;font:500 14px system-ui}
+html:is(.arev-boot,.arev-opened) #arevBoot{position:fixed;inset:0;z-index:2147483647;display:grid;place-items:center;background:#06110e;color:#eef3f8;font:500 14px system-ui}
 #arevBootMark{width:76px;height:76px;border-radius:50%;display:block;clip-path:circle(50% at 50% 50%)}
 #arevBootStatus:empty{display:none}
 #arevBoot[data-failed] #arevBootMark{display:none}
@@ -75,7 +75,7 @@ return of(b+path,o2).then(function(r){clearTimeout(tm);if(r.status>=502&&i<bases
 <link rel="manifest" href="manifest.webmanifest?v=2">
 <link rel="icon" type="image/png" href="assets/icons/arevchat-launch-round.png">
 <link rel="apple-touch-icon" href="assets/icons/arevchat-launch-round.png">
-<meta name="theme-color" content="#05030f">
+<meta name="theme-color" content="#06110e">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <script>window.__I192="assets/icons/arevchat-launch-round.png";</script>
@@ -6969,6 +6969,6 @@ document.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest
 const b=e.target.closest&&e.target.closest('[data-ib]');if(b){e.preventDefault();const o=document.getElementById('ibr');if(b.dataset.ib==='x')close();else if(o)window.open(o.dataset.u,'_blank','noopener')}},true);
 })();
 </script>
-<link rel="stylesheet" href="js/aurora.css?v=149-electric-blue">
+<link rel="stylesheet" href="js/aurora.css?v=150-winter-gala">
 <script type="module" src="web-call-push/messenger.mjs"></script>
 </body></html>
