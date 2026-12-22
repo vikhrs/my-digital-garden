@@ -1001,7 +1001,9 @@ function logout(keep){if(window.AndroidPush){forgetPushDevice(me);AndroidPush.cl
 function purgeBots(){const db=users();let ch=false;for(const k of Object.keys(db)){if(db[k].bot||k==='__botsSeeded'){delete db[k];ch=true}}if(ch){saveUsers(db);saveIdx(chatIdx().filter(k=>!k.split('::').some(x=>!db[x])))}}
 try{if(!localStorage.gBotsPurged){purgeBots();localStorage.gBotsPurged='1'}}catch(e){}
 function goRestore(){let v='chats',c='';try{v=localStorage.gView||'chats';c=localStorage.gChat||''}catch(e){}if(c&&localStorage.gChatMe===me&&c.split('::').includes(me)&&chatIdx().includes(c)){try{$$('.nb').forEach(b=>b.classList.toggle('on',b.dataset.view==='chats'));openChat(c);return}catch(e){}}if(!['chats','profile','settings'].includes(v))v='chats';go(v)}
-function go(v){if(view==='chat')cancelCircleRequest();closeScheduledCapture();try{drfSave()}catch(e){}try{localStorage.gView=v;localStorage.removeItem('gChat')}catch(e){}view=v;chat=null;resetChatUI();$$('.nb').forEach(b=>b.classList.toggle('on',b.dataset.view===v));try{window.__navSync&&window.__navSync()}catch(e){}render();requestAnimationFrame(()=>{if(view!==v)return;try{window.__navSync?.()}catch(e){}if(v!=='chats')try{drfPaint()}catch(e){} })}
+// The four nav views share #screen. Reset its scroll only on explicit navigation, not on live redraws.
+function resetSectionScroll(){const sc=$('#screen');if(!sc)return;try{sc.scrollTo({top:0,left:0,behavior:'instant'})}catch(_){}if(sc.scrollTop)sc.scrollTop=0;if(sc.scrollLeft)sc.scrollLeft=0}
+function go(v){if(view==='chat')cancelCircleRequest();closeScheduledCapture();try{drfSave()}catch(e){}try{localStorage.gView=v;localStorage.removeItem('gChat')}catch(e){}resetSectionScroll();view=v;chat=null;resetChatUI();$$('.nb').forEach(b=>b.classList.toggle('on',b.dataset.view===v));try{window.__navSync&&window.__navSync()}catch(e){}render();resetSectionScroll();requestAnimationFrame(()=>{if(view!==v)return;try{window.__navSync?.()}catch(e){}if(v!=='chats')try{drfPaint()}catch(e){} })}
 const grads=['#ff6b6b,#7c5cff','#00e5ff,#2b5cff','#ffb347,#ff5d7a','#7cf29a,#0ea5a5','#b06bff,#ff5da2','#37c8ff,#1c2b7a'];
 const gr=id=>grads[[...String(id)].reduce((a,c)=>a+c.charCodeAt(0),0)%grads.length];
 const avg=p=>{const v=Object.values(p.ratings||{});return v.length?(v.reduce((a,b)=>a+b,0)/v.length):0};
@@ -1066,7 +1068,7 @@ function drfSave(){try{if(!chat)return;const v=$('#cIn')?$('#cIn').value:'';cons
 function drfPaint(){try{const all=drfAll();document.querySelectorAll('#clist .chat[data-chat]').forEach(d=>{const k=d.dataset.chat,sm=d.querySelector('small');if(!sm)return;if(sm.dataset.snip===undefined)sm.dataset.snip=sm.innerHTML;const dv=all[k];if(dv&&String(dv).trim()){sm.innerHTML='<span class="drfw"><span class="drf">'+esc(AT('Черновик','Draft'))+':</span> '+esc(String(dv).slice(0,40))+'</span>'}else if(sm.dataset.snip!==undefined){sm.innerHTML=sm.dataset.snip}})}catch(e){}}
 function drfSet(k){try{const el=$('#cIn');if(!el)return;const v=drfAll()[k]||'';el.value=v;if(v){try{el.setSelectionRange(v.length,v.length)}catch(e){}}}catch(e){}}
 function openChat(k){if(!me||!k||window.arevAccount.hidden(peerOf(k),users()[peerOf(k)]))return;if(k!==chat){cancelCircleRequest();closeScheduledCapture()}try{drfSave()}catch(e){}
-try{setReply(null)}catch(e){}try{localStorage.gChat=k;localStorage.gChatMe=me}catch(e){}chat=k;view='chat';render();setTimeout(()=>drfSet(k),0)}
+try{setReply(null)}catch(e){}try{localStorage.gChat=k;localStorage.gChatMe=me}catch(e){}resetSectionScroll();chat=k;view='chat';render();resetSectionScroll();setTimeout(()=>drfSet(k),0)}
 function peerOf(k){return k.split('::').find(x=>x!==me)||me}
 function isOnline(u){return !!(conns[u]&&conns[u].open)}
 function fmtDur(n){const m=Math.floor(n/60),x=n%60;return m+':'+String(x).padStart(2,'0')}

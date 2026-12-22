@@ -75,3 +75,5 @@ require("./gift-scroll.test.cjs");
 require("./gift-fast-scroll.test.cjs");
 
 require("./gift-native-scroll.test.cjs");
+
+require("./section-scroll.test.cjs");
