@@ -1001,7 +1001,7 @@ html:is([data-theme="dark"],[data-theme="light"]) body .agtask .agti>svg {stroke
 /* Verification tile only: identity badges and organisation artwork stay intact. */
 html:is([data-theme="dark"],[data-theme="light"]) body .r2[data-gf="verOpen"] .ico [fill="#fff"] {fill:currentColor!important}
 html:is([data-theme="dark"],[data-theme="light"]) body .r2[data-gf="verOpen"] .ico [stroke="#2f9bff"] {stroke:var(--ar-ui-icon-cut)!important}
-html:is([data-theme="dark"],[data-theme="light"]) body .r2:is([data-act="logout"],[data-act="deleteAccount"],[data-act="delMsg"],[data-act="delMine"],[data-act="chatDelMe"],[data-act="chatDelBoth"]) .ico {background:#9e3e3a!important;color:#fff4e8!important}
+html:is([data-theme="dark"],[data-theme="light"]) body .r2:is([data-act="deleteAccount"],[data-act="delMsg"],[data-act="delMine"],[data-act="chatDelMe"],[data-act="chatDelBoth"]) .ico {background:#9e3e3a!important;color:#fff4e8!important}
 html:is([data-theme="dark"],[data-theme="light"]) body .gfL :is(.csX,.gfX) {background:var(--ar-raised)!important;color:var(--ar-accent)!important;border-color:var(--ar-line)!important}
 html:is([data-theme="dark"],[data-theme="light"]) body nav {border-color:var(--ar-festive-border)!important}
 html:is([data-theme="dark"],[data-theme="light"]) body nav .nb[data-badge]::after {background:#bf4343!important;color:#fff!important}
@@ -1017,3 +1017,72 @@ html:is([data-theme="dark"],[data-theme="light"]) body input[type="checkbox"],ht
 html:is([data-theme="dark"],[data-theme="light"]) body a.mlink,html:is([data-theme="dark"],[data-theme="light"]) body #ml .arev-text-bubble .mlink {color:var(--ar-accent)!important}
 html:is([data-theme="dark"],[data-theme="light"]) body :is(.sw.on,.ring.on) {border-color:var(--ar-accent)!important}
 html.arev-boot body,html.arev-boot #arevBoot {background:#06110e!important}
+
+/* Winter Gala subpages: the same snow backdrop and green surfaces as the
+   main app, with matching controls. Actual badge previews, wallpapers and
+   the verification payload remain unchanged. */
+html:is([data-theme="dark"],[data-theme="light"]) body .gfL:is([data-cs],[data-ver]) {
+  background:var(--ar-festive-snow) center/240px 240px repeat,radial-gradient(ellipse at 82% -7%,var(--ar-wash),transparent 65%),var(--ar-bg)!important;
+  color:var(--ar-text)!important;
+}
+html:is([data-theme="dark"],[data-theme="light"]) body .gfL:is([data-cs],[data-ver]) .csTop {
+  padding-bottom:9px;border-bottom:1px solid var(--ar-line);
+}
+html:is([data-theme="dark"],[data-theme="light"]) body .gfL:is([data-cs],[data-ver]) .csH {
+  color:var(--ar-accent)!important;
+}
+html:is([data-theme="dark"],[data-theme="light"]) body :is(.gfL[data-cs] .csC,.gfL[data-ver] .vkO,.gfL.sh .gfS) {
+  background:var(--ar-card)!important;color:var(--ar-text)!important;border-color:var(--ar-line)!important;
+  box-shadow:inset 0 1px 0 color-mix(in srgb,var(--ar-line) 45%,transparent);
+}
+html:is([data-theme="dark"],[data-theme="light"]) body .gfL[data-cs] .csPv:not([style*="background"]) {
+  background:var(--ar-festive-snow) center/240px 240px repeat,radial-gradient(ellipse at 90% 0%,var(--ar-wash),transparent 72%),var(--ar-bg)!important;
+}
+html:is([data-theme="dark"],[data-theme="light"]) body .gfL[data-cs] .pvB.in {
+  background:var(--ar-bubble)!important;color:var(--ar-text)!important;
+  border:1px solid var(--ar-line);
+}
+html:is([data-theme="dark"],[data-theme="light"]) body .gfL[data-cs] .pvB.out {
+  background:linear-gradient(132deg,var(--ar-send),color-mix(in srgb,var(--ar-send) 88%,var(--ar-festive-base)))!important;
+  color:var(--ar-text)!important;border:1px solid var(--ar-send-edge);
+}
+html:is([data-theme="dark"],[data-theme="light"]) body .gfL[data-cs] .pvN {color:var(--ar-accent)!important}
+html:is([data-theme="dark"],[data-theme="light"]) body .gfL[data-cs] .pvT {color:var(--ar-muted)!important;opacity:1}
+html:is([data-theme="dark"],[data-theme="light"]) body .gfL[data-cs] .csCh>div:not(.on) {
+  background:var(--ar-raised);color:var(--ar-text);border-color:var(--ar-line);
+}
+html:is([data-theme="dark"],[data-theme="light"]) body .gfL[data-cs] .csCh>div.on,
+html:is([data-theme="dark"],[data-theme="light"]) body .gfL .csBtn:not(.gh) {
+  background:linear-gradient(125deg,var(--ar-festive-base),var(--ar-festive-end))!important;
+  color:var(--ar-on-accent)!important;border-color:transparent!important;
+}
+html:is([data-theme="dark"],[data-theme="light"]) body .gfL .csBtn.gh {
+  background:var(--ar-raised)!important;color:var(--ar-text)!important;border-color:var(--ar-line)!important;
+}
+html:is([data-theme="dark"],[data-theme="light"]) body .gfL[data-cs] .csSw:not(.on) {background:var(--ar-line)}
+html:is([data-theme="dark"],[data-theme="light"]) body .gfL[data-cs] .csSw.on {background:var(--ar-festive-base)!important}
+html:is([data-theme="dark"],[data-theme="light"]) body .gfL[data-cs] .csSw i {background:#fff7e6}
+html:is([data-theme="dark"],[data-theme="light"]) body .gfL[data-cs] .csRow+.csRow {border-color:var(--ar-line)}
+html:is([data-theme="dark"],[data-theme="light"]) body .gfL[data-ver] .vkO.on {
+  background:var(--ar-raised)!important;border-color:var(--ar-accent)!important;
+  box-shadow:0 0 0 1px var(--ar-accent) inset!important;
+}
+html:is([data-theme="dark"],[data-theme="light"]) body .gfL[data-ver] :is(.vkO .rd,.vkA .bx) {
+  border-color:color-mix(in srgb,var(--ar-muted) 62%,var(--ar-line))!important;
+}
+html:is([data-theme="dark"],[data-theme="light"]) body .gfL[data-ver] .vkO.on .rd {border-color:var(--ar-accent)!important}
+html:is([data-theme="dark"],[data-theme="light"]) body .gfL[data-ver] .vkO.on .rd::after {background:var(--ar-accent)!important}
+html:is([data-theme="dark"],[data-theme="light"]) body .gfL[data-ver] .vkB {filter:none}
+html:is([data-theme="dark"],[data-theme="light"]) body .gfL[data-ver] .vkV {
+  background:var(--ar-card)!important;border-color:var(--ar-line)!important;color:var(--ar-text)!important;
+}
+html:is([data-theme="dark"],[data-theme="light"]) body .gfL[data-ver] .vkV:focus-within {border-color:var(--ar-accent)!important}
+html:is([data-theme="dark"],[data-theme="light"]) body .gfL[data-ver] .vkV small {color:var(--ar-muted);opacity:1}
+.verUploadIcon {width:48px;height:48px;border-radius:14px;display:grid;place-items:center;margin:0 auto 10px;background:var(--ar-ui-icon-bg,var(--card));color:var(--ar-ui-icon-ink,var(--a))}
+.verUploadIcon svg {width:27px;height:27px}
+html:is([data-theme="dark"],[data-theme="light"]) body .gfL[data-ver] .vkA .bx.on {
+  background:var(--ar-accent)!important;color:var(--ar-on-accent)!important;border-color:var(--ar-accent)!important;
+}
+html:is([data-theme="dark"],[data-theme="light"]) body .arev-logout-confirm>div>button.btn[data-y] {
+  background:#9e3e3a!important;color:#fff4e8!important;
+}

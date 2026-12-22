@@ -1393,7 +1393,7 @@ $('#screen').innerHTML=`<div class="grp"><div class="r2" style="cursor:default">
 <div class="grp">${row('phone','#00e5ff',t('turnT'),localStorage['psTurn_'+me]?t('on'):t('turnSub'),'turnSet')}</div>
 <div class="grp">${row('globe','#ff9f0a',t('chooseLang'),LNAME(lang),'langOpen')}</div>
 <div class="grp">${row('palette','#5ac8fa',t('lgT'),t('lgSub'),'lgOpen')}</div>
-<div class="grp">${row('palette','#ff2d92','Design settings','Snow, palms, string lights, stars','design')}${row('user','#34c759','Privacy','Accounts, devices, backup','privacy')}</div>
+<div class="grp">${row('palette','#ff2d92','Design settings','Snow, palms, string lights, stars','design')}${row('lock','#34c759','Privacy','Accounts, devices, backup','privacy')}</div>
 <div class="grp">${row('logout','#ff3b30',t('logout'),t('lgSub'),'logout')}</div>`}
 
 let pendAv=null;
@@ -5117,7 +5117,7 @@ const VK=[['genuine','verGen','verGenD'],['partner','verPart','verPartD'],['face
 function verDraw(d){const top=d.scrollTop;const ok=VS.kind&&VS.file&&VS.agree;const last=jl('psVerReq_'+me,[])[0];
 d.innerHTML=`<div class="csW"><div class="csTop"><button class="csX" data-gf="close">✕</button><b>${esc(t('verT'))}</b></div><div style="opacity:.85;line-height:1.45">${esc(t('verIntro'))}</div>${last?`<div class="gfCap" style="text-align:left">${esc(t('verLast'))}: ${esc(t((VK.find(x=>x[0]===last.kind)||VK[0])[1]))} · ${esc(t('verPending'))}</div>`:''}
 <div class="csH" style="color:inherit">${esc(t('verWhich'))}</div>${VK.map(([k,a,b])=>`<div class="vkO ${VS.kind===k?'on':''}" style="--c:${VK_COL[k]}" data-gf="verkind" data-v="${k}">${badgeSvg(VK_COL[k])}<div style="flex:1;min-width:0"><b>${esc(t(a))}</b><small>${esc(t(b))}</small></div><div class="rd"></div></div>`).join('')}
-<label class="vkV"><input type="file" id="verIn" accept="video/mp4,video/webm,video/quicktime,.mp4,.webm,.mov" style="display:none"><div style="font-size:30px">🎬</div><b>${VS.file?esc(VS.file.name):esc(t('verPick'))}</b><small>${VS.file?(VS.file.size/1048576).toFixed(1)+' MB':esc(t('verPickD'))}</small></label>
+<label class="vkV"><input type="file" id="verIn" accept="video/mp4,video/webm,video/quicktime,.mp4,.webm,.mov" style="display:none"><span class="verUploadIcon" aria-hidden="true">${ic('cam')}</span><b>${VS.file?esc(VS.file.name):esc(t('verPick'))}</b><small>${VS.file?(VS.file.size/1048576).toFixed(1)+' MB':esc(t('verPickD'))}</small></label>
 <div class="vkA" data-gf="veragree"><div class="bx ${VS.agree?'on':''}">${VS.agree?'✓':''}</div><div>${esc(t('verAgree'))}</div></div>
 <div class="vkR"><button class="csBtn gh" data-gf="close">${esc(t('verCancel'))}</button><button class="csBtn ${ok?'':'dim'}" data-gf="versend">${esc(t('verSend'))}</button></div></div>`;d.scrollTop=top}
 function verOpen(){VS.kind='';VS.file=null;VS.agree=false;document.querySelectorAll('.gfL[data-ver]').forEach(x=>x.remove());const d=layer('','',{'data-ver':'1'});verDraw(d)}
