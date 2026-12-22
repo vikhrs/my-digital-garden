@@ -5409,6 +5409,7 @@ html body .bubble.agm::before,html body .bubble.agm::after{display:none!importan
 .aguser b{display:block;font-size:15px}.aguser small{opacity:.65;font-size:12px}
 .aguser .agav{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:linear-gradient(135deg,#ffd34d,#ff8a3d);font-size:20px;flex:none}
 .aggrid{display:grid;grid-template-columns:repeat(3,1fr);gap:9px}
+.aggrid,.aggrid .agc,.aggrid .agit{touch-action:pan-y}
 .aggrid.g4{grid-template-columns:repeat(4,1fr);gap:7px}
 .agit{display:flex;flex-direction:column;gap:5px;align-items:stretch;text-align:center;font-size:12px}
 .agit .nm{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -5495,7 +5496,7 @@ html body .bubble.agm::before,html body .bubble.agm::after{display:none!importan
 .agBackdrop .agbb .gsv{width:80%;height:80%}
 /* Only the visible bubbles receive touch; the entire rest of the profile
    remains scrollable. Dragging uses a fixed visual copy, not inventory data. */
-.agBackdrop .agbb{pointer-events:auto;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.agBackdrop .agbb{pointer-events:auto;touch-action:auto;cursor:grab;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 .agBackdrop .agbb.agBubbleHeld{opacity:0!important;cursor:grabbing}
 .agBackdrop .agbb:focus-visible{outline:2px solid var(--a,#abaaef);outline-offset:3px}
 .agBubbleGhost{position:fixed!important;left:0!important;top:0!important;margin:0!important;z-index:10000!important;pointer-events:none!important;touch-action:none;opacity:.98;border:1.5px solid rgba(208,207,255,.64);background:radial-gradient(circle at 27% 22%,rgba(231,230,255,.4),rgba(149,149,209,.19) 48%,rgba(91,93,153,.14) 83%);box-shadow:inset 0 1px 5px #e0dfff46,inset 0 -4px 9px #b2b4f92b,0 7px 22px #11112b66;animation:none!important;will-change:transform}
@@ -6571,9 +6572,7 @@ function releaseOrbitDrag(d){
  d.frame=requestAnimationFrame(step)
 }
 let orbitSuppressClick=null;
-document.addEventListener('pointerdown',e=>{
- orbitSuppressClick=null;
- const bubble=e.target.closest?.('.agBackdrop .agbb');if(!bubble||e.isPrimary===false||e.button!==0)return;
+function beginOrbitDrag(bubble,id,x,y){
  if(orbitDrag){if(!orbitDrag.returning)return;finishOrbitDrag(orbitDrag)}
  const r=bubble.getBoundingClientRect();if(!r.width||!r.height)return;
  const ghost=bubble.cloneNode(true);
@@ -6584,8 +6583,15 @@ document.addEventListener('pointerdown',e=>{
  // Convert viewport/client coordinates to the ghost's actual CSS units.
  const base=ghost.getBoundingClientRect(),sx=base.width/r.width||1,sy=base.height/r.height||1;
  ghost.style.width=(r.width/sx)+'px';ghost.style.height=(r.height/sy)+'px';
- const d={bubble,ghost,id:e.pointerId,w:r.width,h:r.height,sx,sy,ox:base.left,oy:base.top,dx:e.clientX-(r.left+r.width/2),dy:e.clientY-(r.top+r.height/2),downX:e.clientX,downY:e.clientY,moved:false,returning:false,frame:0};
+ const d={bubble,ghost,id,w:r.width,h:r.height,sx,sy,ox:base.left,oy:base.top,dx:x-(r.left+r.width/2),dy:y-(r.top+r.height/2),downX:x,downY:y,moved:false,returning:false,frame:0};
  orbitDrag=d;orbitGhostPosition(d,r.left+r.width/2,r.top+r.height/2);bubble.classList.add('agBubbleHeld');
+ return d
+}
+document.addEventListener('pointerdown',e=>{
+ if(e.pointerType==='touch')return;
+ orbitSuppressClick=null;
+ const bubble=e.target.closest?.('.agBackdrop .agbb');if(!bubble||e.isPrimary===false||e.button!==0)return;
+ if(!beginOrbitDrag(bubble,e.pointerId,e.clientX,e.clientY))return;
  try{bubble.setPointerCapture?.(e.pointerId)}catch(_){}
  e.preventDefault();e.stopPropagation()
 },{capture:true,passive:false});
@@ -6608,6 +6614,44 @@ for(const event of ['pointerup','pointercancel','lostpointercapture']){
   }else releaseOrbitDrag(d)
  },{capture:true,passive:false})
 }
+// Normal touch swipes belong to the profile scroller. A deliberate hold
+// then move starts a gift drag in any direction; a quick stationary tap opens it.
+let orbitTouch=null;
+const clearOrbitTouch=()=>{orbitTouch=null};
+document.addEventListener('touchstart',e=>{
+ if(e.touches.length!==1){if(orbitTouch?.drag)releaseOrbitDrag(orbitTouch.drag);clearOrbitTouch();return}
+ const bubble=e.target.closest?.('.agBackdrop .agbb');if(!bubble)return;
+ const t=e.touches[0];orbitSuppressClick=null;
+ if(orbitDrag?.returning)finishOrbitDrag(orbitDrag);
+ orbitTouch={bubble,id:t.identifier,x:t.clientX,y:t.clientY,at:performance.now(),drag:null};
+},{capture:true,passive:true});
+document.addEventListener('touchmove',e=>{
+ const p=orbitTouch;if(!p)return;
+ const t=Array.from(e.touches).find(t=>t.identifier===p.id);
+ if(!t||e.touches.length!==1||!p.bubble.isConnected||!e.cancelable){if(p.drag)releaseOrbitDrag(p.drag);clearOrbitTouch();return}
+ if(!p.drag){
+  if(Math.hypot(t.clientX-p.x,t.clientY-p.y)<8)return;
+  // Do not cancel the first movement of an ordinary swipe.
+  if(performance.now()-p.at<260){clearOrbitTouch();return}
+  p.drag=beginOrbitDrag(p.bubble,'touch:'+p.id,t.clientX,t.clientY);
+  if(!p.drag){clearOrbitTouch();return}
+  p.drag.dx=0;p.drag.dy=0;
+ }
+ e.preventDefault();e.stopPropagation();
+ p.drag.moved=true;orbitGhostPosition(p.drag,t.clientX,t.clientY);
+},{capture:true,passive:false});
+document.addEventListener('touchend',e=>{
+ const p=orbitTouch;if(!p)return;
+ const t=Array.from(e.changedTouches).find(t=>t.identifier===p.id);if(!t)return;
+ clearOrbitTouch();
+ if(!p.drag&&Math.hypot(t.clientX-p.x,t.clientY-p.y)>=8)return;
+ if(e.cancelable)e.preventDefault();e.stopPropagation();
+ orbitSuppressClick={x:t.clientX,y:t.clientY,until:performance.now()+750};
+ if(p.drag)releaseOrbitDrag(p.drag);else if(p.bubble.isConnected)openOrbitGift(p.bubble);
+},{capture:true,passive:false});
+document.addEventListener('touchcancel',()=>{if(orbitTouch?.drag)releaseOrbitDrag(orbitTouch.drag);clearOrbitTouch()},{capture:true,passive:true});
+document.addEventListener('scroll',()=>{if(orbitTouch&&!orbitTouch.drag)clearOrbitTouch()},{capture:true,passive:true});
+document.addEventListener('contextmenu',e=>{if(e.target.closest?.('.agBackdrop .agbb'))e.preventDefault()},{capture:true});
 // Android browsers may synthesize a click after pointerup. The newly
 // opened sheet must not receive that same click (and dismiss or act on it).
 window.addEventListener('click',e=>{const s=orbitSuppressClick;if(!s)return;
@@ -6616,8 +6660,8 @@ window.addEventListener('click',e=>{const s=orbitSuppressClick;if(!s)return;
 },true);
 document.addEventListener('click',e=>{const b=e.target.closest?.('.agBackdrop .agbb');if(!b)return;e.preventDefault();e.stopPropagation();if(e.detail===0&&!orbitDrag&&!document.querySelector('.agov.det'))openOrbitGift(b)},true);
 document.addEventListener('keydown',e=>{const b=e.target.closest?.('.agBackdrop .agbb');if(!b||!(e.key==='Enter'||e.key===' '))return;e.preventDefault();e.stopImmediatePropagation();if(!e.repeat&&!orbitDrag)openOrbitGift(b)},true);
-document.addEventListener('visibilitychange',()=>{if(document.hidden&&orbitDrag)finishOrbitDrag(orbitDrag)});
-addEventListener('blur',()=>{if(orbitDrag)finishOrbitDrag(orbitDrag)});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){clearOrbitTouch();if(orbitDrag)finishOrbitDrag(orbitDrag)}});
+addEventListener('blur',()=>{clearOrbitTouch();if(orbitDrag)finishOrbitDrag(orbitDrag)});
 
 function softProfile(){try{const sc=document.querySelector('#screen'),hero=sc&&sc.querySelector('.hero');if(!hero||view!=='profile')return;const c=myC(),g=myG(),by=id=>g.find(x=>x.id===id);
  const nmEl=[...hero.children].find(e=>/font-size:\s*22px/.test(e.getAttribute('style')||''));if(nmEl){nmEl.querySelectorAll('.agpin').forEach(z=>z.remove());const pin=by(c.pin);if(pin)nmEl.insertAdjacentHTML('beforeend',pinTag(pin))}

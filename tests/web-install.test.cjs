@@ -69,3 +69,5 @@ console.log('PASS stable PWA scope, valid icons, deployed worker and exact-host 
 
 // Check the gift store in the existing deployment regression step as well.
 require("./holiday-market.test.cjs");
+
+require("./gift-scroll.test.cjs");
