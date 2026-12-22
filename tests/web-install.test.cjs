@@ -73,3 +73,5 @@ require("./holiday-market.test.cjs");
 require("./gift-scroll.test.cjs");
 
 require("./gift-fast-scroll.test.cjs");
+
+require("./gift-native-scroll.test.cjs");
