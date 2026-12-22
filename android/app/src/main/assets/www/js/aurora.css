@@ -982,8 +982,27 @@ html:is([data-theme="dark"],[data-theme="light"]) body :is(#screen .agAct,.gfPC,
 html:is([data-theme="dark"],[data-theme="light"]) body :is(.agx,.gfL .gfBack,.agGPh button,.agwho) {background-color:var(--ar-raised);color:var(--ar-text);border-color:var(--ar-line)}
 html:is([data-theme="dark"],[data-theme="light"]) body :is(.agattr div,.agdet .agcm2,.aglim) {background-color:var(--ar-raised);color:var(--ar-text);border-color:var(--ar-line)}
 html:is([data-theme="dark"],[data-theme="light"]) body :is(.agbtn.sec,.btn.ghost) {border-color:var(--ar-line)!important;color:var(--ar-text)!important;background-color:var(--ar-raised)!important}
-html:is([data-theme="dark"],[data-theme="light"]) body :is(#screen,.gfPC,#sheet) .r2 .ico {background:linear-gradient(140deg,#286547,#19432e)!important;color:#ffdf9a!important}
-html:is([data-theme="dark"],[data-theme="light"]) body :is(#screen,#sheet) .r2:is([data-act="logout"],[data-act="deleteAccount"],[data-act="delMsg"]) .ico {background:#9e3e3a!important;color:#fff4e8!important}
+/* Consistent Winter Gala tiles across settings, menus, About and tasks. */
+html:is([data-theme="dark"],[data-theme="light"]) {
+  --ar-ui-icon-bg:linear-gradient(140deg,#286547,#19432e);
+  --ar-ui-icon-ink:#ffdf9a;
+  --ar-ui-icon-cut:#19432e;
+}
+html:is([data-theme="dark"],[data-theme="light"]) body :is(.r2 .ico,.ray-launch .ray-icon,.arev-about-symbol,.arev-about-number,.agtask .agti,.csBig:not(.orgb)) {
+  background:var(--ar-ui-icon-bg)!important;color:var(--ar-ui-icon-ink)!important;
+  box-shadow:inset 0 1px 0 #ffffff29!important;
+}
+html:is([data-theme="dark"],[data-theme="light"]) body :is(.r2 .ico,.ray-launch .ray-icon,.arev-about-launch .arev-about-symbol) {
+  width:36px;height:36px;border-radius:13px;
+}
+html:is([data-theme="dark"],[data-theme="light"]) body .arev-about-launch .arev-about-symbol svg {width:22px;height:22px}
+html:is([data-theme="dark"],[data-theme="light"]) body :is(.r2 .ico,.csBig:not(.orgb)) :is(svg[stroke="#fff"],svg[stroke="#ffffff"],[stroke="#fff"],[stroke="#ffffff"]),
+html:is([data-theme="dark"],[data-theme="light"]) body .agtask .agti>svg {stroke:currentColor!important}
+/* Verification tile only: identity badges and organisation artwork stay intact. */
+html:is([data-theme="dark"],[data-theme="light"]) body .r2[data-gf="verOpen"] .ico [fill="#fff"] {fill:currentColor!important}
+html:is([data-theme="dark"],[data-theme="light"]) body .r2[data-gf="verOpen"] .ico [stroke="#2f9bff"] {stroke:var(--ar-ui-icon-cut)!important}
+html:is([data-theme="dark"],[data-theme="light"]) body .r2:is([data-act="logout"],[data-act="deleteAccount"],[data-act="delMsg"],[data-act="delMine"],[data-act="chatDelMe"],[data-act="chatDelBoth"]) .ico {background:#9e3e3a!important;color:#fff4e8!important}
+html:is([data-theme="dark"],[data-theme="light"]) body .gfL :is(.csX,.gfX) {background:var(--ar-raised)!important;color:var(--ar-accent)!important;border-color:var(--ar-line)!important}
 html:is([data-theme="dark"],[data-theme="light"]) body nav {border-color:var(--ar-festive-border)!important}
 html:is([data-theme="dark"],[data-theme="light"]) body nav .nb[data-badge]::after {background:#bf4343!important;color:#fff!important}
 html:is([data-theme="dark"],[data-theme="light"]) body #callAv {
