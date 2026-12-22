@@ -71,3 +71,5 @@ console.log('PASS stable PWA scope, valid icons, deployed worker and exact-host 
 require("./holiday-market.test.cjs");
 
 require("./gift-scroll.test.cjs");
+
+require("./gift-fast-scroll.test.cjs");

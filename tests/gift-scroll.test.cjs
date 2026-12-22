@@ -12,7 +12,7 @@ for(const path of ['index.html','android/app/src/main/assets/www/index.html']){
  const ctx=vm.createContext({document:doc,window:{addEventListener(){}},addEventListener(){},performance:{now:()=>now},openOrbitGift:b=>opened.push(b),orbitDrag:null,requestAnimationFrame:f=>{frames.set(++id,f);return id},cancelAnimationFrame:i=>frames.delete(i),matchMedia:()=>({matches:false}),innerWidth:400,innerHeight:800});
  vm.runInContext(code,ctx);
  const point=(x,y)=>({identifier:1,clientX:x,clientY:y});
- function event(n,x,y,cancelable=true){const t=point(x,y),e={target:bubble,touches:n==='touchend'?[]:[t],changedTouches:[t],cancelable,pointerType:'touch',pointerId:1,isPrimary:true,button:0,clientX:x,clientY:y,preventDefault(){this.prevented=true},stopPropagation(){}};for(const f of listeners[n]||[])f(e);return e}
+ function event(n,x,y,cancelable=true){const t=point(x,y),e={target:bubble,touches:n==='touchend'?[]:[t],changedTouches:[t],cancelable,pointerType:'touch',pointerId:1,isPrimary:true,button:0,clientX:x,clientY:y,preventDefault(){this.prevented=true},stopPropagation(){}};for(const f of listeners[n]||[])f(e);if(n==='touchmove')ctx.handleOrbitTouchMove(e);return e}
  function flush(){for(const [i,f] of [...frames]){frames.delete(i);f(now+500)}}
  // Touch pointerdown is not captured, so the browser can start even a vertical scroll over a bubble.
  assert.equal(event('pointerdown',105,105).prevented,undefined);

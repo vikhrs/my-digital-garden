@@ -1798,7 +1798,7 @@ function adPaintBadges(){
  }catch(e){}
 }
 function adPaintProjectedGifts(){
- try{document.querySelectorAll('.gfL[data-prof]').forEach(x=>{const top=x.scrollTop;window.__agProf?.(x);x.scrollTop=top})}catch(e){}
+ try{document.querySelectorAll('.gfL[data-prof]').forEach(x=>window.__agProf?.(x))}catch(e){}
 }
 async function adSync(waitAccess=false){
  if(adSync.flight)return waitAccess?adSync.access:adSync.flight;
@@ -2146,7 +2146,7 @@ if(o.t==='pbg'){try{window.gfPbg(o)}catch(e){}return}if(o.t==='hello'){const u=o
   if(relevant.length){queueMicrotask(()=>{
    const changed=JSON.stringify([old?.pin,old?.bg,old?.list])!==JSON.stringify([o.gf.pin,o.gf.bg,o.gf.list]);
    if(changed||projected!==adProjectedGifts(u,a).map(g=>g.id).join(',')){
-    for(const panel of relevant)if(panel.isConnected){const top=panel.scrollTop;window.__agProf?.(panel);if(panel.scrollTop!==top)panel.scrollTop=top}
+    for(const panel of relevant)if(panel.isConnected)window.__agProf?.(panel)
    }
   })}
  }
@@ -5410,6 +5410,8 @@ html body .bubble.agm::before,html body .bubble.agm::after{display:none!importan
 .aguser .agav{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:linear-gradient(135deg,#ffd34d,#ff8a3d);font-size:20px;flex:none}
 .aggrid{display:grid;grid-template-columns:repeat(3,1fr);gap:9px}
 .aggrid,.aggrid .agc,.aggrid .agit{touch-action:pan-y}
+/* Artwork is decorative: a scrolling finger targets the stable card. */
+.aggrid .agc :is(.age,.agpat,.agnum,.agey,.gsv),.aggrid .agc .gsv *{pointer-events:none!important}
 .aggrid.g4{grid-template-columns:repeat(4,1fr);gap:7px}
 .agit{display:flex;flex-direction:column;gap:5px;align-items:stretch;text-align:center;font-size:12px}
 .agit .nm{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -6443,7 +6445,7 @@ const agIO=typeof IntersectionObserver==='function'?new IntersectionObserver(es=
    if(e.isIntersecting&&slot){
     if(!slot.firstElementChild)slot.innerHTML=gsvg(card.dataset.agk,'',slot.dataset.agFilter);
     const i=+card.dataset.agPat;if(!pattern&&Number.isInteger(i)&&i>=0&&i<SYMS.length)slot.insertAdjacentHTML('beforebegin',patSVG(i));
-   }else if(!e.isIntersecting){if(slot?.firstElementChild)slot.replaceChildren();if(pattern)pattern.remove()}
+   } // Keep mounted SVGs on reverse scroll; the existing pause flag stops offscreen animation.
   }
   card.toggleAttribute('data-ag-paused',!e.isIntersecting)
  }
@@ -6483,6 +6485,7 @@ function bgInject(host,list,key){
  const identity=[avatar,name,username].filter(Boolean);
  if(!layer){
   layer=document.createElement('div');layer.className='agbg agBackdrop';host.prepend(layer);
+  layer.addEventListener('touchmove',handleOrbitTouchMove,{passive:false});
   agObserved.add(layer);if(agIO){layer.setAttribute('data-ag-paused','');agIO.observe(layer)}
  }
  // Keep the identity of the exact gift in each bubble, not merely the artwork type.
@@ -6625,7 +6628,7 @@ document.addEventListener('touchstart',e=>{
  if(orbitDrag?.returning)finishOrbitDrag(orbitDrag);
  orbitTouch={bubble,id:t.identifier,x:t.clientX,y:t.clientY,at:performance.now(),drag:null};
 },{capture:true,passive:true});
-document.addEventListener('touchmove',e=>{
+function handleOrbitTouchMove(e){
  const p=orbitTouch;if(!p)return;
  const t=Array.from(e.touches).find(t=>t.identifier===p.id);
  if(!t||e.touches.length!==1||!p.bubble.isConnected||!e.cancelable){if(p.drag)releaseOrbitDrag(p.drag);clearOrbitTouch();return}
@@ -6639,7 +6642,7 @@ document.addEventListener('touchmove',e=>{
  }
  e.preventDefault();e.stopPropagation();
  p.drag.moved=true;orbitGhostPosition(p.drag,t.clientX,t.clientY);
-},{capture:true,passive:false});
+}
 document.addEventListener('touchend',e=>{
  const p=orbitTouch;if(!p)return;
  const t=Array.from(e.changedTouches).find(t=>t.identifier===p.id);if(!t)return;
@@ -6745,7 +6748,8 @@ function drawProfileWindows(){
   const count=Math.ceil(meta.list.length/4),height=count*step-7;
   const scale=gr.width/width||1,visibleStep=step*scale;
   const clipTop=Math.max(0,er.top+el.clientTop*scale),clipBottom=Math.min(innerHeight,er.top+(el.clientTop+el.clientHeight)*scale);
-  const low=Math.max(0,Math.floor((clipTop-gr.top)/visibleStep)-3),high=Math.min(count-1,Math.floor((clipBottom-gr.top)/visibleStep)+3);
+  const stable=count<=16;
+  const low=stable?0:Math.max(0,Math.floor((clipTop-gr.top)/visibleStep)-4),high=stable?count-1:Math.min(count-1,Math.floor((clipBottom-gr.top)/visibleStep)+4);
   const live=clipBottom>clipTop,
    playLow=live?Math.max(0,Math.floor((clipTop-gr.top)/visibleStep)):-1,
    playHigh=live?Math.min(count-1,Math.floor((clipBottom-gr.top-1)/visibleStep)):-1;
@@ -6754,7 +6758,7 @@ function drawProfileWindows(){
  for(const {grid,st,step,width,height,low,high,playLow,playHigh} of plans){
   if(height!==st.h){grid.style.height=height+'px';st.h=height}
   const resized=st.width!==width;st.width=width;
-  for(const [i,row] of st.rows)if((i<low||i>high)&&!row.contains(document.activeElement)){row.remove();st.rows.delete(i)}
+  for(const [i,row] of st.rows)if((i<low||i>high)&&!row.contains(document.activeElement)&&row!==st.touchRow){row.remove();st.rows.delete(i)}
   for(let i=low;i<=high;i++){
    let row=st.rows.get(i);
    if(!row){
@@ -6770,18 +6774,48 @@ function drawProfileWindows(){
     grid.insertBefore(row,next?.[1]||null);st.rows.set(i,row);
    }else if(resized)row.style.top=(i*step)+'px';
   }
-  for(const [i,row] of st.rows)for(const card of row.children)card.toggleAttribute('data-ag-live',playLow>=0&&i>=playLow&&i<=playHigh);
+  for(const [i,row] of st.rows)for(const card of row.children){const live=playLow>=0&&i>=playLow&&i<=playHigh;if(card.hasAttribute('data-ag-live')!==live)card.toggleAttribute('data-ag-live',live)};
  }
 }
-const agSwipeTimers=new WeakMap();
-document.addEventListener('scroll',e=>{
- const root=e.target;if(!root?.matches?.('#screen,.gfL'))return;
- let use=false;for(const grid of agActiveGrids)if(grid.isConnected&&grid.__agWindow.el===root){use=true;break}
- if(!use)return;
- if(!root.classList.contains('gift-swipe'))root.classList.add('gift-swipe');
+const agSwipeTimers=new WeakMap(),agTouchRoots=new Map();
+function agProfileRoot(root){return !!root&&root.matches?.('#screen,.gfL')&&[...agActiveGrids].some(grid=>grid.isConnected&&grid.__agWindow.el===root)}
+function profileScrollBusy(root){
+ root.classList.add('gift-swipe');
  clearTimeout(agSwipeTimers.get(root));
- agSwipeTimers.set(root,setTimeout(()=>{root.classList.remove('gift-swipe');const work=agPendingProfiles.get(root);agPendingProfiles.delete(root);if(root.isConnected)work?.();scheduleProfiles()},195));
- scheduleProfiles();
+ if(agTouchRoots.has(root))return;
+ agSwipeTimers.set(root,setTimeout(()=>{
+  if(agTouchRoots.has(root)||!root.isConnected)return;
+  root.classList.remove('gift-swipe');const work=agPendingProfiles.get(root);agPendingProfiles.delete(root);
+  work?.();scheduleProfiles()
+ },300));
+}
+// Start guarding before the native scroller moves. A new finger cancels the
+// idle timer even between two opposing flings, so a sync cannot reset momentum.
+document.addEventListener('touchstart',e=>{
+ const root=e.target.closest?.('#screen,.gfL');if(!agProfileRoot(root))return;
+ let state=agTouchRoots.get(root);if(!state){state={ids:new Set(),grid:null};agTouchRoots.set(root,state)}
+ for(const t of e.changedTouches)state.ids.add(t.identifier);
+ const row=e.target.closest?.('.agVLine'),grid=row?.closest('.agVirtual');
+ if(grid?.__agWindow){state.grid=grid;grid.__agWindow.touchRow=row}
+ profileScrollBusy(root)
+},{capture:true,passive:true});
+function profileTouchEnd(e){
+ for(const [root,state] of agTouchRoots){
+  for(const t of e.changedTouches)state.ids.delete(t.identifier);
+  if(state.ids.size)continue;
+  if(state.grid?.__agWindow)state.grid.__agWindow.touchRow=null;
+  agTouchRoots.delete(root);profileScrollBusy(root)
+ }
+}
+document.addEventListener('touchend',profileTouchEnd,{capture:true,passive:true});
+document.addEventListener('touchcancel',profileTouchEnd,{capture:true,passive:true});
+document.addEventListener('visibilitychange',()=>{
+ if(!document.hidden)return;
+ for(const [root,state] of agTouchRoots){if(state.grid?.__agWindow)state.grid.__agWindow.touchRow=null;agTouchRoots.delete(root);profileScrollBusy(root)}
+});
+document.addEventListener('scroll',e=>{
+ const root=e.target;if(!agProfileRoot(root))return;
+ profileScrollBusy(root);scheduleProfiles();
 },{capture:true,passive:true});
 document.addEventListener('keydown',e=>{if((e.key===' '||e.key==='Enter')&&e.target.matches?.('.agVirtual .agc[role="button"]')){e.preventDefault();e.target.click()}});
 window.addEventListener('resize',scheduleProfiles,{passive:true});
