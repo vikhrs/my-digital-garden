@@ -11,7 +11,7 @@ const roots=['','android/app/src/main/assets/www/'];
   const ch={state:'joined',socket:{isConnected:()=>true}};
   const win={__rtCh:ch,__rtT:'room',__rtState:'SUBSCRIBED'};
   const g={window:win,fam:{topic:'room'},me:'a',sinceT:0,famP:null,view:'chat',call:null,pendingCall:null,document:{hidden:false},
-   Date:{now:()=>time},NET_IV:x=>x,localStorage:{},Math,
+   Date:{now:()=>time},NET_IV:x=>x,localStorage:{},Math:Object.assign(Object.create(Math),{random:()=>0}),
    setInterval:f=>{interval=f;return ++id},clearInterval(){},rtStart(){retries++},
    sbGet:async(topic,since)=>{calls.push({topic,since,t:time});if(delayError)throw Error('network');if(hold)await hold;return events.splice(0)},
    gotEvent:async e=>{g.sinceT=Math.max(g.sinceT,e.time)},drawChatList(){}};
@@ -47,7 +47,9 @@ const roots=['','android/app/src/main/assets/www/'];
   assert.equal(calls.length,21,'stale channel cannot fetch for a replaced session');
   win.__rtCh=channel;win.__rtState='SUBSCRIBED';
   time+=20000;delayError=true;interval();await settle();assert.equal(calls.length,22);
-  delayError=false;await step(1);assert.equal(calls.length,23,'HTTP error uses fast retry even with healthy WebSocket');
+  delayError=false;await step(1);assert.equal(calls.length,22,'no retry before outage backoff');
+  run('pull(true)');await settle();assert.equal(calls.length,22,'realtime wake cannot bypass backoff');
+  await step(1);assert.equal(calls.length,23,'HTTP error retries after a bounded pause');
   await step(1);assert.equal(calls.length,23,'success returns to low idle frequency');
   // Background and logout safety.
   g.document.hidden=true;await step(43);assert.equal(calls.length,23);

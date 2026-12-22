@@ -79,3 +79,6 @@ require("./gift-native-scroll.test.cjs");
 require("./section-scroll.test.cjs");
 
 require("./themed-icons.test.cjs");
+
+require("./relay-pressure.test.cjs");
+require("./realtime-receive.test.cjs");

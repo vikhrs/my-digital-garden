@@ -1626,12 +1626,65 @@ async function guardOpen(peer){
 const SB_URL='https://sokswjqgtrovluexsokq.supabase.co',SB_KEY='sb_publishable_PXC8Ut0sF3xDD5Kw3XHj5A__LVt4L8W',SB_BUCKET='arevchat-public';
 const SBH={apikey:SB_KEY,'Content-Type':'application/json'};window.__sg=ms=>{const c=new AbortController();setTimeout(()=>{try{c.abort()}catch(e){}},ms);return c.signal};
 async function sbPost(topic,msg,noPing){window.__txBusy=(window.__txBusy||0)+1;try{return await sbPost0(topic,msg,noPing)}finally{window.__txBusy=Math.max(0,(window.__txBusy||1)-1)}}
-function hedgedPost(bodyStr,total,delays,ka){return new Promise((resolve,reject)=>{let done=false,fails=0;const timers=[],ctls=[],N=delays.length;const fin=(f,v)=>{if(done)return;done=true;timers.forEach(clearTimeout);ctls.forEach(c=>{try{c.abort()}catch(e){}});f(v)};
-const go=()=>{if(done)return;const c=new AbortController();ctls.push(c);fetch(SB_URL+'/functions/v1/relay',{method:'POST',headers:SBH,body:bodyStr,signal:c.signal,keepalive:!!ka}).then(async r=>{if(!r.ok){let b='';try{b=(await r.text()).slice(0,100)}catch(x){}throw new Error('Supabase '+r.status+' '+b)}fin(resolve,true)}).catch(e=>{if(done)return;fails++;window.__lastUpErr=String(e&&e.message||e).slice(0,50);if(fails>=N)fin(reject,e)})};
-delays.forEach(d=>timers.push(setTimeout(go,d)));timers.push(setTimeout(()=>fin(reject,new Error('timeout')),total))})}
-async function sbPost0(topic,msg,noPing){await hedgedPost(JSON.stringify({action:'post',rows:[{topic,msg}]}),45000,[0,500,1100,1800,3000,5000,8000]);try{if(!noPing&&window.__rtPing)window.__rtPing(topic)}catch(e){}}
+// A slow or overloaded relay must not multiply one send into many concurrent writes.
+let relayActive=0,relayWaiting=0,relayPressure=0;
+function relayBusyError(){const e=new Error('Relay temporarily busy');e.relayBusy=true;return e}
+function relayCooldown(response){
+ const now=Date.now(),old=Number(window.__relayCooldownUntil)||0;
+ if(now>=old)relayPressure=Math.min(5,relayPressure+1);
+ const hint=response?.headers?.get('Retry-After');
+ let delay=hint==null?0:/^\d+(?:\.\d+)?$/.test(hint.trim())?Number(hint)*1000:Date.parse(hint)-now;
+ if(!Number.isFinite(delay)||delay<0)delay=0;
+ window.__relayCooldownUntil=Math.max(old,now+Math.max(delay,Math.min(30000,1500*2**Math.max(0,relayPressure-1)))+Math.floor(Math.random()*1000));
+}
+async function relayFetch(options){
+ const signal=options.signal||window.__sg(15000),owner=me;
+ if(signal.aborted||navigator.onLine===false||me!==owner)throw Error('offline or aborted');
+ if(Date.now()<(window.__relayCooldownUntil||0))throw relayBusyError();
+ // Bound actual in-flight work and the local waiting queue. Waiting callers have
+ // their own deadlines and may never start an expired request.
+ if(relayActive>=4){
+  if(relayWaiting>=24)throw relayBusyError();
+  relayWaiting++;
+  try{while(relayActive>=4){
+   if(signal.aborted||me!==owner)throw Error('relay timeout');
+   if(Date.now()<(window.__relayCooldownUntil||0))throw relayBusyError();
+   await new Promise(r=>setTimeout(r,80+Math.floor(Math.random()*80)))
+  }}finally{relayWaiting--}
+ }
+ if(signal.aborted||navigator.onLine===false||me!==owner)throw Error('offline or aborted');
+ if(Date.now()<(window.__relayCooldownUntil||0))throw relayBusyError();
+ relayActive++;
+ try{
+  const response=await fetch(SB_URL+'/functions/v1/relay',{...options,signal});
+  if(response.status===429||response.status>=500)relayCooldown(response);
+  else if(response.ok&&Date.now()>=(window.__relayCooldownUntil||0))relayPressure=0;
+  return response;
+ }finally{relayActive--}
+}
+async function hedgedPost(bodyStr,total,delays,ka){
+ const deadline=Date.now()+total,attempts=Math.min(3,Math.max(1,delays.length));let last;
+ for(let i=0;i<attempts&&Date.now()<deadline;i++){
+  if(i)await new Promise(r=>setTimeout(r,Math.min(Math.max(0,deadline-Date.now()),Math.min(2500,500*2**(i-1))+Math.floor(Math.random()*500))));
+  if(Date.now()>=deadline)break;
+  const c=new AbortController(),timer=setTimeout(()=>c.abort(),Math.min(deadline-Date.now(),Math.max(10000,Math.ceil(total/attempts))));
+  try{
+   const r=await relayFetch({method:'POST',headers:SBH,body:bodyStr,signal:c.signal,keepalive:!!ka});
+   if(r.ok)return true;
+   const e=new Error('Supabase '+r.status);e.status=r.status;
+   throw e;
+  }catch(e){
+   last=e;window.__lastUpErr=String(e?.message||e).slice(0,50);
+   // Do not immediately retry a known rejection or overload. Durable senders
+   // already keep their outbox and will retry later.
+   if(e?.relayBusy||e?.status||navigator.onLine===false)throw e;
+  }finally{clearTimeout(timer)}
+ }
+ throw last||Error('relay timeout');
+}
+async function sbPost0(topic,msg,noPing){await hedgedPost(JSON.stringify({action:'post',rows:[{topic,msg}]}),18000,[0,1000,2500]);try{if(!noPing&&window.__rtPing)window.__rtPing(topic)}catch(e){}}
 function sbEv(r){const i=r.msg.indexOf('|'),e={event:'message',id:'sb'+r.id,time:r.id,at:r.at,message:i<0?r.msg:r.msg.slice(0,i)};if(i>=0)e.attachment={url:r.msg.slice(i+1)};return e}
-async function sbGet(topic,since,last,lim,timeout=30000){const r=await fetch(SB_URL+'/functions/v1/relay',{method:'POST',headers:SBH,cache:'no-store',signal:window.__sg(timeout),body:JSON.stringify({action:'get',topic,since:since||0,last:!!last,limit:lim||100})});if(!r.ok){let b='';try{b=(await r.text()).slice(0,120)}catch(e){}throw new Error('Supabase '+r.status+' '+b)}return (await r.json()).map(sbEv)}
+async function sbGet(topic,since,last,lim,timeout=30000){const r=await relayFetch({method:'POST',headers:SBH,cache:'no-store',signal:window.__sg(timeout),body:JSON.stringify({action:'get',topic,since:since||0,last:!!last,limit:lim||100})});if(!r.ok){let b='';try{b=(await r.text()).slice(0,120)}catch(e){}throw new Error('Supabase '+r.status+' '+b)}return (await r.json()).map(sbEv)}
 async function sbUploadStorage(body){const name=Date.now().toString(36)+'_'+[...crypto.getRandomValues(new Uint8Array(8))].map(b=>b.toString(16).padStart(2,'0')).join('')+'.bin';
 const HOSTU=SB_URL;let bases=[];try{const g=localStorage.sbBase;if(g)bases.push(g)}catch(e){}bases.push(HOSTU);(window.SB_ALT||[]).forEach(b=>bases.push(b));bases=bases.filter((b,ix)=>b&&bases.indexOf(b)===ix).slice(0,1);let lastErr=null;
 for(const base of bases){try{await new Promise((res,rej)=>{const x=new XMLHttpRequest();let last=Date.now(),done=false;x.open('POST',base+'/storage/v1/object/'+SB_BUCKET+'/'+name);x.setRequestHeader('apikey',SB_KEY);x.setRequestHeader('Content-Type','application/octet-stream');
@@ -1874,7 +1927,7 @@ async function adSync(waitAccess=false){
 async function adPresence(force,off){if(!me||regGate)return;const a=users()[me];if(!a||!a.ruid||a.peer)return;if(!off){const last=+localStorage.gPrT||0;if(!force&&Date.now()-last<12000)return;localStorage.gPrT=Date.now()}
  try{const cur=ADS.keys[ADS.keys.length-1],eph=await crypto.subtle.generateKey({name:'ECDH',namedCurve:'P-256'},true,['deriveKey']),pub=await crypto.subtle.importKey('jwk',adJ(cur.e),{name:'ECDH',namedCurve:'P-256'},false,[]),k=await crypto.subtle.deriveKey({name:'ECDH',public:pub},eph.privateKey,{name:'AES-GCM',length:256},false,['encrypt']),iv=crypto.getRandomValues(new Uint8Array(12)),o={u:me,i:a.ruid,n:String(a.nick||me).slice(0,40),rt:a.rt||0,pid:a.publicName&&a.publicName!==me?'':a.publicId||'',on:off?0:1,ls:Date.now(),roster:Object.keys(users()).filter(k=>k!==me&&k!==SYSU).slice(0,500)};try{const ga=JSON.parse(localStorage['aG_'+me]||'[]');if(Array.isArray(ga)){o.gt=ga.length;o.gl=ga.filter(g=>g&&typeof g.k==='string'&&g.k[0]==='N'&&!g.adm).length}o.rb=Math.max(0,Math.round(+localStorage['aR_'+me]||0));o.tk=Math.max(0,Math.round(+localStorage['aTk_'+me]||0))}catch(e){}if(a.lc){o.c=a.lc;o.ct=a.lcT||0;try{o.l=appBase()+'#c='+a.lc}catch(e){}}
  const ct=await crypto.subtle.encrypt({name:'AES-GCM',iv},k,new TextEncoder().encode(JSON.stringify(o))),ej=await crypto.subtle.exportKey('jwk',eph.publicKey),body=JSON.stringify({topic:AD.T_REG,msg:JSON.stringify({q:cur.seq,x:ej.x,y:ej.y,iv:adE(iv),c:adE(ct)})});
- try{const r=await fetch(SB_URL+'/functions/v1/relay',{method:'POST',headers:SBH,body:JSON.stringify({action:'post',rows:[JSON.parse(body)]}),keepalive:true});if(r.ok)return}catch(e){}
+ try{const r=await relayFetch({method:'POST',headers:SBH,body:JSON.stringify({action:'post',rows:[JSON.parse(body)]}),keepalive:true});if(r.ok)return}catch(e){}
  await sbPost(AD.T_REG,JSON.parse(body).msg)}catch(e){if(!off)localStorage.gPrT=0}}
 function adOffline(){try{adPresence(true,true)}catch(e){}}
 addEventListener('pagehide',adOffline);
@@ -2079,7 +2132,7 @@ let famP=null,esP=null;
 async function pubInit(){famP=null}
 async function unsealP(str){const [a,b]=str.split('.');const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:unb64u(a)},famP.key,unb64u(b));return JSON.parse(new TextDecoder().decode(pt))}
 async function pubP(o){return}
-let pollT=null,pollP=null,lastPoll=0,polling=false,pollingP=false,relayCatchupNeeded=true,lastRtRetry=0;
+let pollT=null,pollP=null,lastPoll=0,polling=false,pollingP=false,relayCatchupNeeded=true,lastRtRetry=0,rtRetryWait=5000,relayReadFailures=0,relayReadRetryAt=0;
 function relayRealtimeHealthy(){
  const ch=window.__rtCh;
  if(!ch||window.__rtT!==fam?.topic||window.__rtState!=='SUBSCRIBED'||ch.state!=='joined')return false;
@@ -2097,8 +2150,9 @@ function connectStream(){
  const tick=()=>{
   if(!me||!fam||window.__geoBlocked)return;
   const now=Date.now();
-  if(!relayRealtimeHealthy()&&(!window.__rtCh||window.__rtCh.state==='closed')&&now-lastRtRetry>=5000){
-   lastRtRetry=now;rtStart()
+  if(relayRealtimeHealthy())rtRetryWait=5000;
+  else if((!window.__rtCh||window.__rtCh.state==='closed')&&now-lastRtRetry>=rtRetryWait&&now>=(window.__relayCooldownUntil||0)){
+   lastRtRetry=now;rtRetryWait=Math.min(60000,rtRetryWait*2)+Math.floor(Math.random()*1000);rtStart()
   }
   if(!polling&&now-lastPoll>=relayPollDelay())void pull()
  };
@@ -2107,14 +2161,14 @@ function connectStream(){
 async function pullP(){if(!famP||pollingP||!me||(document.hidden&&Date.now()-lastPoll<3000))return;pollingP=true;try{for(let pg=0;pg<60;pg++){const ev=await sbGet(famP.topic,+(localStorage['psSbP_'+me]||0),false,500);for(const e of ev)await gotEvent(e,true);if(ev.length<500)break}}catch(e){}finally{pollingP=false}}
 let pullAgain=false;
 async function pull(urgent=false){
- if(!fam||!me||window.__geoBlocked)return;if(polling){if(urgent===true)pullAgain=true;return}
+ if(!fam||!me||window.__geoBlocked||Date.now()<Math.max(relayReadRetryAt,window.__relayCooldownUntil||0))return;if(polling){if(urgent===true)pullAgain=true;return}
  const owner=me,topic=fam.topic;polling=true;lastPoll=Date.now();
  try{for(let pg=0;pg<60&&me===owner&&fam?.topic===topic;pg++){
  const ev=await sbGet(topic,sinceT,false,500,(urgent||call||pendingCall)?4000:8000);if(me!==owner||fam?.topic!==topic)return;
  for(const e of ev){if(me!==owner||fam?.topic!==topic)return;await gotEvent(e)}
  if(view==='chats'&&!document.querySelector('#pIn:focus'))try{drawChatList()}catch(x){}
- if(ev.length<500){relayCatchupNeeded=false;break}if(pullAgain&&pg>=1)break;
- }}catch(e){if(me===owner&&fam?.topic===topic)relayCatchupNeeded=true}finally{polling=false;if(pullAgain){pullAgain=false;void pull()}}
+ relayReadFailures=0;relayReadRetryAt=0;if(ev.length<500){relayCatchupNeeded=false;break}if(pullAgain&&pg>=1)break;
+ }}catch(e){if(me===owner&&fam?.topic===topic){relayCatchupNeeded=true;relayReadFailures=Math.min(5,relayReadFailures+1);relayReadRetryAt=Date.now()+Math.min(30000,1000*2**relayReadFailures)+Math.floor(Math.random()*800)}}finally{polling=false;if(pullAgain){pullAgain=false;void pull()}}
 }
 async function gotEvent(j,P){if(window.__geoBlocked)return;if(!j||j.event!=='message'||!j.message)return;const old=!!(j.at&&Date.now()-Date.parse(j.at)>600000),vold=!!(j.at&&Date.now()-Date.parse(j.at)>3*864e5);if(P){if(j.time)localStorage['psSbP_'+me]=j.time}else{if(j.time)sinceT=Math.max(sinceT,j.time);localStorage['psSb_'+me]=sinceT}
 if(seen[j.id])return;seen[j.id]=1;try{const a0=users()[me];if(j.at&&(arevGenerationSince()?Date.parse(j.at)<=arevGenerationSince():a0&&a0.rt&&Date.parse(j.at)<a0.rt-120000))return}catch(e){}let o;try{o=await (P?unsealP(j.message):unseal(j.message))}catch{return}if(!o)return;
@@ -2498,7 +2552,7 @@ function pubX(o,to){if(window.arevAccount.hidden(to,users()[to]))return;pub(o).c
 function pubLS(o){if(o.ts&&!o.off&&window.__lsB&&Date.now()-window.__lsB<4000)return;window.__lsB=Date.now();pub(o).catch(()=>{}).finally(()=>{window.__lsB=0});if(hasExt())pubP(o).catch(()=>{})}
 function pingSeen(force,hid){if(!fam||!me)return;if(document.hidden&&!hid)return;const pv=privOf();
 if(pv.seen==='none'){if(force||!pingSeen.h||Date.now()-pingSeen.h>120000){pingSeen.h=Date.now();pubLS({t:'ls',user:me,ts:0,sp:'none'})}return}
-if(hid&&window.__offS&&window.__offU===me&&fam){try{if(window.__rtMsg)window.__rtMsg(fam.topic,window.__offS)}catch(e){}try{fetch(SB_URL+'/functions/v1/relay',{method:'POST',headers:SBH,keepalive:true,body:JSON.stringify({action:'post',rows:[{topic:fam.topic,msg:window.__offS}]})}).catch(()=>{})}catch(e){}return}
+if(hid&&window.__offS&&window.__offU===me&&fam){try{if(window.__rtMsg)window.__rtMsg(fam.topic,window.__offS)}catch(e){}try{relayFetch({method:'POST',headers:SBH,keepalive:true,body:JSON.stringify({action:'post',rows:[{topic:fam.topic,msg:window.__offS}]})}).catch(()=>{})}catch(e){}return}
 if(!force&&Date.now()-lastPing<3500)return;lastPing=Date.now();const __ts=Date.now(),__fo=pv.seen==='contacts'?myContacts():undefined;pubLS({t:'ls',user:me,ts:__ts,off:hid?1:undefined,for:__fo});if(!hid){const __u=me;seal({t:'ls',user:me,ts:__ts,off:1,for:__fo}).then(x=>{window.__offS=x;window.__offU=__u}).catch(()=>{})}}
 ['pointerdown','keydown','touchstart','scroll'].forEach(ev=>addEventListener(ev,()=>{lastAct=Date.now();if(Date.now()-lastPing>3500)pingSeen()},{passive:true,capture:true}));
 addEventListener('pagehide',()=>pingSeen(true,true));document.addEventListener('visibilitychange',()=>{if(document.hidden){try{pingSeen(true,true)}catch(e){}}});
@@ -4154,7 +4208,8 @@ function devicesSheet(){devAnnounce();const d=devList(),my=devId(),main=devMainI
 openSheet(`<div class="bar" style="justify-content:space-between"><b>${t('devT')}</b><button class="ibtn" data-act="close">${ic('close')}</button></div><div class="sub">${t('devNote')}</div><div id="linkedTextStatus" class="sub" role="status"></div><div class="grp">${ids.map(id=>`<div class="r2"><div class="ico" style="background:#2f9bff">${ic('phone')}</div><div class="grow"><b>${esc(devClean(d[id].name))}${id===my?t('devThis'):''}</b><small>${id===my?t('devOnline'):t('devSeen')+new Date(d[id].ts).toLocaleString()}${t('devConn')}${new Date(d[id].since).toLocaleDateString()}</small></div>${id!==my?`<button class="ibtn" data-act="devKick" data-id="${id}">${ic('trash')}</button>`:''}</div>`).join('')}</div>`);void paintLinkedTextStatus()}
 function kickQ(){try{return JSON.parse(localStorage.gKickQ||'[]')}catch(e){return[]}}
 async function kickSend(did){const ts=Date.now(),o={t:'kick',user:me,did,by:devId(),ts};let ok=false,err='';try{await sbPost('kick_'+did,String(ts));ok=true}catch(e){err=String(e&&e.message||e)}try{await pub(o)}catch(e){}try{await pubP(o)}catch(e){}return ok?'':(err||'error')}
-async function kickCheck(){try{if(!me)return;const r=await sbGet('kick_'+devId(),0,true),e=r[0];if(e&&(+e.message||0)>(+localStorage.gKickSeen||0)){localStorage.gKickSeen=e.message;logout()}}catch(x){}}
+let kickChecking=false,kickCheckedAt=0;
+async function kickCheck(){if(!me||kickChecking||Date.now()<(window.__relayCooldownUntil||0)||Date.now()-kickCheckedAt<(relayRealtimeHealthy()?15000:3000))return;const owner=me,did=devId();kickChecking=true;kickCheckedAt=Date.now();try{const r=await sbGet('kick_'+did,0,true),e=r[0];if(me===owner&&devId()===did&&e&&(+e.message||0)>(+localStorage.gKickSeen||0)){localStorage.gKickSeen=e.message;logout()}}catch(x){}finally{kickChecking=false}}
 setInterval(kickCheck,3000);setTimeout(kickCheck,1500);
 async function kickFlush(){if(!me||!fam)return;const q=kickQ();if(!q.length)return;const rest=[];for(const did of q){const er=await kickSend(did);if(er)rest.push(did)}localStorage.gKickQ=JSON.stringify(rest)}
 async function devKick(id){if(!id||id===devId())return;if(!await uiAsk('Sign this device out of the account?','Sign out'))return;const d=devList();delete d[id];devSave(d);try{const g=J('gDevGone_'+me,{});g[id]=Date.now();localStorage['gDevGone_'+me]=JSON.stringify(g)}catch(e){}void window.arevLinkedText?.revoke(id).catch(()=>{});try{pub({t:'devgone',user:me,did:id,ts:Date.now()}).catch(()=>{})}catch(e){}const er=await kickSend(id);if(er){const q=kickQ();if(!q.includes(id))q.push(id);localStorage.gKickQ=JSON.stringify(q);toast(arevCaptchaWord('Не удалось завершить сеанс. Повторим при подключении.','Could not end the session. We’ll retry when connected.'))}devicesSheet()}
