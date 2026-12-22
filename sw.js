@@ -88,15 +88,103 @@ footer{font-size:12px;color:#91a794;text-align:center;letter-spacing:.3px}
 </script>
 </body></html>`;
 const offlineResponse=()=>new Response(offlinePage,{status:503,headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','Content-Security-Policy':"default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; form-action 'none'"}});
-self.addEventListener('install',event=>event.waitUntil(self.skipWaiting()));
-self.addEventListener('activate',event=>event.waitUntil(self.clients.claim()));
+// Cache the immutable public application shell only. Never cache API, auth,
+// chat/media responses, user-specific navigations or cross-origin resources.
+const SHELL_PREFIX='arev-shell:'+app.pathname+':';
+const SHELL_CACHE=SHELL_PREFIX+'151-offline';
+const SHELL_URL=new URL('index.html',app).href;
+const SHELL_FILES=[
+ "manifest.webmanifest?v=2",
+ "assets/icons/arevchat-launch-round.png",
+ "js/altcha-3.9.0.js?v=144-web1",
+ "js/report.js?v=144-web1",
+ "js/signup-consent.js?v=144-web1",
+ "js/about.css?v=150",
+ "js/directory.css?v=144-web1",
+ "js/about.js?v=150",
+ "js/startup.js?v=144-web1",
+ "js/instant-tap.js?v=144-web1",
+ "js/supabase.js?v=144-web1",
+ "js/peerjs.js?v=144-web1",
+ "js/chat-history.js?v=146-sync-wake",
+ "js/media-target.js?v=161",
+ "js/account-sync.js?v=169-account",
+ "js/history-transfer.js?v=169-account",
+ "js/account-status.js?v=170-offline",
+ "js/account-reuse.js?v=144-web1",
+ "js/app-release.js?build=169",
+ "js/sent-sound.js?v=153",
+ "js/linked-text.js?v=169-sync3",
+ "js/device-auth.js?v=169-account",
+ "js/directory.js?v=144-web1",
+ "js/aurora.css?v=150-winter-gala",
+ "web-call-push/messenger.mjs",
+ "assets/icons/arevchat-pwa-192.png",
+ "assets/icons/arevchat-pwa-512.png",
+ "assets/audio/arev-ringback.mp3",
+ "web-call-push/binding-store.js",
+ "web-call-push/call-events.js",
+ "web-call-push/client.mjs",
+ "web-call-push/firebase-config.js"
+];
+const SHELL_ASSETS=new Set(SHELL_FILES.map(path=>new URL(path,app).href));
+const offlineClients=new Set();
+const isOffline=()=>typeof navigator!=='undefined'&&navigator.onLine===false;
+async function shellFetch(url){
+ const r=await fetch(url,{cache:'reload',credentials:'omit',redirect:'error'});
+ if(!r.ok||r.type==='opaque'||r.type==='opaqueredirect'||r.redirected)throw Error('Missing public app asset');
+ return r;
+}
+async function prepareShell(){
+ const cache=await caches.open(SHELL_CACHE);
+ try{
+  // Each release has its own complete cached bundle. A half-downloaded update
+  // never replaces a working older cache or activates a broken worker.
+  const urls=[SHELL_URL,...SHELL_ASSETS];
+  for(let i=0;i<urls.length;i+=6){
+   const group=urls.slice(i,i+6);
+   const responses=await Promise.all(group.map(shellFetch));
+   await Promise.all(group.map((url,j)=>cache.put(url,responses[j])));
+  }
+ }catch(error){await caches.delete(SHELL_CACHE);throw error}
+}
+self.addEventListener('install',event=>event.waitUntil(prepareShell().then(()=>self.skipWaiting())));
+self.addEventListener('activate',event=>event.waitUntil((async()=>{
+ for(const name of await caches.keys())if(name.startsWith(SHELL_PREFIX)&&name!==SHELL_CACHE)await caches.delete(name);
+ await self.clients.claim();
+})()));
+async function cachedShell(url){try{return await (await caches.open(SHELL_CACHE)).match(url)}catch(_){return undefined}}
+async function network(request,timeout){
+ const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),timeout);
+ try{return await fetch(request,{signal:ctrl.signal})}finally{clearTimeout(timer)}
+}
+async function openMessenger(event){
+ const client=event.resultingClientId||event.clientId;
+ if(client)offlineClients.delete(client);
+ // If the device is online, always request the current web build.
+ if(!isOffline())try{const r=await network(event.request,4500);if(r.status<500)return r}catch(_){}
+ const saved=await cachedShell(SHELL_URL);
+ if(saved){if(client){if(offlineClients.size>=64)offlineClients.delete(offlineClients.values().next().value);offlineClients.add(client)}return saved}
+ // First-ever offline load can't render code which was never downloaded.
+ // This is the only case where a connection screen is necessary.
+ return offlineResponse();
+}
+async function loadAsset(event,url){
+ const cached=await cachedShell(url);
+ if(cached&&(isOffline()||offlineClients.has(event.clientId)))return cached;
+ try{const response=await network(event.request,2500);if(response.ok||!cached)return response}catch(error){if(!cached)throw error}
+ return cached;
+}
 self.addEventListener('fetch',event=>{
- if(event.request.mode!=='navigate'||event.request.method!=='GET')return;
+ if(event.request.method!=='GET')return;
  const url=new URL(event.request.url);
- if(url.origin!==app.origin||(url.pathname!==app.pathname&&url.pathname!==app.pathname+'index.html'))return;
- // Always load the current site from the network. Do not retain account
- // responses, chat history or attachments in a service-worker cache.
- event.respondWith(fetch(event.request).then(r=>r.status>=500?offlineResponse():r).catch(offlineResponse));
+ if(url.origin!==app.origin)return;
+ if(event.request.mode==='navigate'){
+  if(url.pathname===app.pathname||url.pathname===app.pathname+'index.html')event.respondWith(openMessenger(event));
+  return;
+ }
+ // Exact URL allowlist (including versions), and never media or arbitrary requests.
+ if(SHELL_ASSETS.has(url.href))event.respondWith(loadAsset(event,url.href));
 });
 self.addEventListener('push',event=>{
  let p={};

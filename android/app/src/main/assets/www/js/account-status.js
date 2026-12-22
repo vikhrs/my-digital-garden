@@ -100,6 +100,10 @@
  }
  async function state(u,a,{fresh=false}={}){
   const stopped=local(u,a);if(stopped)return stopped;
+  // Offline only opens an already saved local session; never ignore a recorded denial.
+  if(typeof navigator!=='undefined'&&navigator.onLine===false){
+   const last=remembered(u,a);return ['deleted','missing','stale','blocked'].includes(last)?last:'unknown';
+  }
   const canonical=a?.publicId&&NAME.test(a.publicName||'')?a.publicName:u;
   const [p]=await Promise.all([profile(canonical),fresh?Promise.race([adSync(true),new Promise(r=>setTimeout(r,4700))]):null]);
   // Check again after consuming the latest signed admin log, and never turn a
