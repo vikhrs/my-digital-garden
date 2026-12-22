@@ -2,7 +2,7 @@
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
 for(const path of ['index.html','android/app/src/main/assets/www/index.html']){
  const html=fs.readFileSync(path,'utf8');
- assert.match(html,/layer\.addEventListener\('touchmove',handleOrbitTouchMove,\{passive:false\}\)/);
+ assert.doesNotMatch(html,/handleOrbitTouchMove/);
  assert.doesNotMatch(html,/else if\(!e.isIntersecting\)\{if\(slot\?\.firstElementChild\)slot\.replaceChildren/);
  const start=html.indexOf('const agWindowMeta=new Map();'),end=html.indexOf("document.addEventListener('keydown',e=>{if((e.key===' '",start);
  const handlers={},timers=new Map(),frames=new Map();let id=0,now=0,top=0,created=0,removed=0,applied=0;
