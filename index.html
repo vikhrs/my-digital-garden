@@ -1631,40 +1631,50 @@ const SB_URL='https://sokswjqgtrovluexsokq.supabase.co',SB_KEY='sb_publishable_P
 const SBH={apikey:SB_KEY,'Content-Type':'application/json'};window.__sg=ms=>{const c=new AbortController();setTimeout(()=>{try{c.abort()}catch(e){}},ms);return c.signal};
 async function sbPost(topic,msg,noPing){window.__txBusy=(window.__txBusy||0)+1;try{return await sbPost0(topic,msg,noPing)}finally{window.__txBusy=Math.max(0,(window.__txBusy||1)-1)}}
 // A slow or overloaded relay must not multiply one send into many concurrent writes.
-let relayActive=0,relayWaiting=0,relayPressure=0;
+let relayActive=0,relayBackground=0,relayWaiting=0,relayPressure=0;
+const relayLaneCooldown={write:0,read:0,bulk:0}, relayLanePressure={write:0,read:0,bulk:0};
 function relayBusyError(){const e=new Error('Relay temporarily busy');e.relayBusy=true;return e}
-function relayCooldown(response){
- const now=Date.now(),old=Number(window.__relayCooldownUntil)||0;
- if(now>=old)relayPressure=Math.min(5,relayPressure+1);
+function relayLane(options){
+ try{const b=JSON.parse(options.body);if(b.action==='get')return b.topic?.startsWith('fc_')?'bulk':'read';if(b.action==='post'&&b.rows?.length&&b.rows.every(r=>r.topic?.startsWith('fc_')))return 'bulk'}catch(_){}
+ return 'write';
+}
+function relayBlocked(lane){return Date.now()<Math.max(Number(window.__relayCooldownUntil)||0,relayLaneCooldown[lane]||0)}
+function relayCooldown(response,lane){
+ const now=Date.now(),local=response.status===429&&response.headers?.get('X-Relay-Scope')==='lane';
+ const old=local?relayLaneCooldown[lane]:(Number(window.__relayCooldownUntil)||0);
+ if(local){if(now>=old)relayLanePressure[lane]=Math.min(5,relayLanePressure[lane]+1)}
+ else if(now>=old)relayPressure=Math.min(5,relayPressure+1);
  const hint=response?.headers?.get('Retry-After');
  let delay=hint==null?0:/^\d+(?:\.\d+)?$/.test(hint.trim())?Number(hint)*1000:Date.parse(hint)-now;
  if(!Number.isFinite(delay)||delay<0)delay=0;
- window.__relayCooldownUntil=Math.max(old,now+Math.max(delay,Math.min(30000,1500*2**Math.max(0,relayPressure-1)))+Math.floor(Math.random()*1000));
+ const pressure=local?relayLanePressure[lane]:relayPressure;
+ const until=Math.max(old,now+Math.max(delay,Math.min(30000,(local?500:1500)*2**Math.max(0,pressure-1)))+Math.floor(Math.random()*1000));
+ if(local)relayLaneCooldown[lane]=until;else window.__relayCooldownUntil=until;
 }
 async function relayFetch(options){
- const signal=options.signal||window.__sg(15000),owner=me;
+ const signal=options.signal||window.__sg(15000),owner=me,lane=relayLane(options),bg=lane!=='write';
+ const full=()=>relayActive>=4||(bg&&relayBackground>=3);
  if(signal.aborted||navigator.onLine===false||me!==owner)throw Error('offline or aborted');
- if(Date.now()<(window.__relayCooldownUntil||0))throw relayBusyError();
- // Bound actual in-flight work and the local waiting queue. Waiting callers have
- // their own deadlines and may never start an expired request.
- if(relayActive>=4){
+ if(relayBlocked(lane))throw relayBusyError();
+ // One client slot is reserved for ordinary message/signalling writes.
+ if(full()){
   if(relayWaiting>=24)throw relayBusyError();
   relayWaiting++;
-  try{while(relayActive>=4){
+  try{while(full()){
    if(signal.aborted||me!==owner)throw Error('relay timeout');
-   if(Date.now()<(window.__relayCooldownUntil||0))throw relayBusyError();
+   if(relayBlocked(lane))throw relayBusyError();
    await new Promise(r=>setTimeout(r,80+Math.floor(Math.random()*80)))
   }}finally{relayWaiting--}
  }
  if(signal.aborted||navigator.onLine===false||me!==owner)throw Error('offline or aborted');
- if(Date.now()<(window.__relayCooldownUntil||0))throw relayBusyError();
- relayActive++;
+ if(relayBlocked(lane))throw relayBusyError();
+ relayActive++;if(bg)relayBackground++;
  try{
   const response=await fetch(SB_URL+'/functions/v1/relay',{...options,signal});
-  if(response.status===429||response.status>=500)relayCooldown(response);
-  else if(response.ok&&Date.now()>=(window.__relayCooldownUntil||0))relayPressure=0;
+  if(response.status===429||response.status>=500)relayCooldown(response,lane);
+  else if(response.ok){if(Date.now()>=(window.__relayCooldownUntil||0))relayPressure=0;if(Date.now()>=relayLaneCooldown[lane])relayLanePressure[lane]=0}
   return response;
- }finally{relayActive--}
+ }finally{relayActive--;if(bg)relayBackground--}
 }
 async function hedgedPost(bodyStr,total,delays,ka){
  const deadline=Date.now()+total,attempts=Math.min(3,Math.max(1,delays.length));let last;

@@ -13,6 +13,7 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
     try{
      if(mode==='hold')await new Promise((resolve,reject)=>{pending.push(resolve);options.signal.addEventListener('abort',()=>reject(Error('aborted')),{once:true})});
      if(mode==='error')throw Error('network');
+     if(mode==='bulk429')return {ok:false,status:429,headers:{get:k=>k==='X-Relay-Scope'?'lane':k==='Retry-After'?'1':null}};
      return {ok:mode!=='overload',status:mode==='overload'?429:200,headers:{get:()=>mode==='overload'?'7':null}};
     }finally{active--}
    }});
@@ -28,6 +29,18 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
   await assert.rejects(run('relayFetch({method:"POST"})'),/busy/);
   assert.equal(starts,calls,'read and write both honor Retry-After');
   now+=7000;mode='ok';assert.equal(await run('hedgedPost("payload",18000,[0,1000,2500])'),true);
+  // A media-specific 429 must not block a normal message.
+  mode='bulk429'; await assert.rejects(run(`hedgedPost(JSON.stringify({action:'post',rows:[{topic:'fc_demo',msg:'chunk'}]}),18000,[0])`),/429/);
+  mode='ok'; const beforeLane=starts;
+  await assert.rejects(run(`relayFetch({body:JSON.stringify({action:'get',topic:'fc_demo'})})`),/busy/);
+  assert.equal(starts,beforeLane);
+  assert.equal(await run(`hedgedPost(JSON.stringify({action:'post',rows:[{topic:'chat',msg:'text'}]}),18000,[0])`),true);
+  now+=2000;
+  // Background work cannot occupy the reserved message slot.
+  mode='hold';const bulk=Array.from({length:4},()=>run(`relayFetch({body:JSON.stringify({action:'get',topic:'fc_demo'})})`));
+  await sleep(30);assert.equal(active,3);
+  const priority=run(`relayFetch({body:JSON.stringify({action:'post',rows:[{topic:'chat'}]})})`);
+  await sleep(30);assert.equal(active,4);pending.splice(0).forEach(f=>f());await sleep(180);pending.splice(0).forEach(f=>f());await Promise.all([...bulk,priority]);
   // Simulate multiple background tasks and user operations racing on one device.
   mode='hold';const jobs=Array.from({length:10},()=>run('relayFetch({method:"POST"})'));
   await sleep(30);assert.equal(active,4);assert.equal(maxActive,4);
