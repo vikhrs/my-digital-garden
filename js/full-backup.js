@@ -17,14 +17,16 @@
  let authLoading=null;
  function authReady(){return !!(window.AndroidHost||window.google?.accounts?.oauth2)}
  function preload(){if(authReady())return Promise.resolve(true);if(authLoading)return authLoading;authLoading=new Promise(resolve=>{const s=document.createElement('script');s.id='arevGoogleAuth';s.src='https://accounts.google.com/gsi/client';s.async=true;const done=ok=>{clearTimeout(timer);if(!ok)s.remove();resolve(ok)};const timer=setTimeout(()=>done(false),15000);s.onload=()=>done(authReady());s.onerror=()=>done(false);document.head.appendChild(s)}).finally(()=>{authLoading=null});return authLoading}
- // This must run synchronously in the click handler, before any async disk work.
+ // Preload ahead of the menu. A click starts OAuth synchronously whenever the
+ // SDK is ready; a cold/slow network never disables the menu beforehand.
  function authorize(q,force=false){check(q);if(!force&&hasToken(q))return Promise.resolve();if(authPending)return Promise.reject(Error('google_busy'));return new Promise((resolve,reject)=>{
-  const finish=(t,e)=>{if(!authPending)return;clearTimeout(authPending.timer);authPending=null;if(!t||!live(q)){reject(Error(e||'google_auth'));return}token=t;tokenOwner=q.owner;expires=Date.now()+45*60*1000;resolve()};
-  authPending={finish,timer:setTimeout(()=>finish(null,'google_auth'),180000)};
-  try{if(window.AndroidHost){if(typeof window.AndroidHost.authorizeDrive!=='function')return finish(null,'android_google_update');window.AndroidHost.authorizeDrive();return}
-   const oauth=window.google?.accounts?.oauth2;if(!oauth){preload();return finish(null,'google_loading')}
+  const request={};const finish=(t,e)=>{if(authPending!==request)return;clearTimeout(request.timer);authPending=null;if(!t||!live(q)){reject(Error(e||'google_auth'));return}token=t;tokenOwner=q.owner;expires=Date.now()+45*60*1000;resolve()};
+  request.finish=finish;request.timer=setTimeout(()=>finish(null,'google_auth'),180000);authPending=request;
+  function start(){if(authPending!==request)return;if(!live(q))return finish(null,'account_changed');try{if(window.AndroidHost){if(typeof window.AndroidHost.authorizeDrive!=='function')return finish(null,'android_google_update');window.AndroidHost.authorizeDrive();return}
+   const oauth=window.google?.accounts?.oauth2;if(!oauth)return finish(null,'google_loading');
    oauth.initTokenClient({client_id:CLIENT,scope:SCOPE,include_granted_scopes:false,callback:r=>{if(r?.error||!r?.access_token||!oauth.hasGrantedAllScopes(r,SCOPE))return finish(null,r?.error==='access_denied'?'google_cancelled':'google_auth');finish(r.access_token)},error_callback:e=>finish(null,e?.type==='popup_closed'?'google_cancelled':'google_auth')}).requestAccessToken({prompt:'select_account'});
-  }catch(_){finish(null,'google_auth')}
+  }catch(_){finish(null,'google_auth')}}
+  if(authReady())start();else preload().then(ok=>ok?start():finish(null,'google_loading'),()=>finish(null,'google_loading'));
  })}
  window.__arevDriveAuthorized=(t,e)=>authPending?.finish(t,e);
  async function drive(q,path,opt={}){check(q);if(!hasToken(q))throw Error('google_auth');const abort=new AbortController(),timer=setTimeout(()=>abort.abort(),120000);let response;try{response=await fetch(path,{...opt,headers:{Authorization:'Bearer '+token,...opt.headers},cache:'no-store',signal:abort.signal})}finally{clearTimeout(timer)}check(q);if(response.status===401){token='';throw Error('google_auth')}if(!response.ok){let reason='';try{reason=(await response.json()).error?.errors?.[0]?.reason||''}catch(_){}throw Error(response.status===404?'not_found':response.status===507||reason==='storageQuotaExceeded'?'storage_full':response.status===412?'claim_busy':'drive_error')}return response}
@@ -98,4 +100,7 @@
   await localWrite(q,'last',summary(d));return {rooms:report?.rooms||0,files:parts.length,savedAt:d.savedAt};
  }
  window.arevBackup=Object.freeze({create,restore,current,preload,authReady});
+ // Download the official SDK asynchronously while the messenger starts.
+ // No account selection or access request is made until the user taps.
+ if(typeof document!=='undefined'&&document.head)void preload();
 })();
