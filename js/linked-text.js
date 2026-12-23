@@ -155,6 +155,8 @@
     if(peer&&peer!==SYSU&&await guardRecord(s.q[0],peer))continue;
     const batch=[];
     for(const m of ms){
+     // Never backfill pre-link history automatically. Use Backup code.
+     if(!Number.isFinite(m.t)||m.t<p.t)continue;
      const mk=k+'|'+m.id,sig=fingerprint(m);
      if(hs[mk]===sig)continue;
      const l=enc.encode(JSON.stringify(m)).length;if(l>stateMax/2)continue;
@@ -221,7 +223,7 @@
     if(!Array.isArray(r)||typeof r[0]!=='string')continue;
     const peer=r[0].split('::').find(u=>u!==s.q[0]);
     if(peer&&peer!==SYSU&&await guardRecord(s.q[0],peer))continue;
-    rooms.push(r)
+    rooms.push([r[0],r[1],Array.isArray(r[2])?r[2].filter(m=>Number.isFinite(m?.t)&&m.t>=p.t):[],r[3]])
    }
    const cutoffs={};
    for(const [k,t] of Object.entries(h.cutoffs||{})){
@@ -246,7 +248,7 @@
  function mediaTick(s,p){
   if(!users()[s.q[0]]?.publicId||!window.arevHistoryTransfer?.missingLinked||!p.accountPeer||!p.peer||!p.confirmed||mediaBusy.has(p))return;
   const live=()=>active(s.q)&&s.v.pairs.includes(p)&&usable(s.q,p)&&!revoked(s.q,p);
-  const allowed=async r=>{const peer=r.k.split('::').find(u=>u!==s.q[0]);return !peer||peer===SYSU||!await guardRecord(s.q[0],peer)};
+  const allowed=async r=>{const message=msgs(r.k).find(m=>m.id===r.id&&m.from===r.from&&!m.del);if(!message||!Number.isFinite(message.t)||message.t<p.t)return false;const peer=r.k.split('::').find(u=>u!==s.q[0]);return !peer||peer===SYSU||!await guardRecord(s.q[0],peer)};
   const task=(async()=>{
    if(!live())return;
    // Only one transfer per pair at a time. Existing sign-in attachment
@@ -274,7 +276,7 @@
    }
    const now=Date.now(),scan=mediaScan.get(p)||{at:0,offset:0};if(now-scan.at<10000)return;
    scan.at=now;mediaScan.set(p,scan);
-   const rows=window.arevHistoryTransfer.collect(s.q[0]).rooms.flatMap(([k,,ms])=>ms.filter(m=>m.mid&&!m.del).map(m=>({k,id:m.id,from:m.from,key:JSON.stringify([k,m.id,m.from])})));
+   const rows=window.arevHistoryTransfer.collect(s.q[0]).rooms.flatMap(([k,,ms])=>ms.filter(m=>m.mid&&!m.del&&Number.isFinite(m.t)&&m.t>=p.t).map(m=>({k,id:m.id,from:m.from,key:JSON.stringify([k,m.id,m.from])})));
    if(!rows.length)return;
    const n=Math.min(12,rows.length);
    for(let i=0;i<n&&live();i++){

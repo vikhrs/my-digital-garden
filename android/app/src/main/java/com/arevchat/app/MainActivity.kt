@@ -23,6 +23,10 @@ import android.view.View
 import java.util.concurrent.atomic.AtomicBoolean
 import org.json.JSONObject
 import com.google.firebase.messaging.FirebaseMessaging
+import com.google.android.gms.auth.api.identity.Identity
+import com.google.android.gms.auth.api.identity.AuthorizationRequest
+import com.google.android.gms.auth.api.identity.AuthorizationResult
+import com.google.android.gms.common.api.Scope
 import java.io.ByteArrayInputStream
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -53,6 +57,7 @@ class MainActivity : Activity() {
     private var lastPushTokenAt = 0L
     private val captureQueue = ArrayDeque<PermissionRequest>()
     private var capture: PermissionRequest? = null
+    private var driveRequestPage: Int? = null
     private var pickerReply: ValueCallback<Array<Uri>>? = null
     private val asked by lazy { getSharedPreferences("permission-history", MODE_PRIVATE) }
 
@@ -405,6 +410,12 @@ class MainActivity : Activity() {
     }
     override fun onActivityResult(code: Int, result: Int, data: Intent?) {
         super.onActivityResult(code, result, data)
+        if(code == GOOGLE_DRIVE_AUTH) {
+            if(result!=RESULT_OK || data==null) finishDriveAuth(null)
+            else runCatching { Identity.getAuthorizationClient(this).getAuthorizationResultFromIntent(data) }
+                .onSuccess { finishDriveResult(it) }.onFailure { finishDriveAuth(null) }
+            return
+        }
         if(code == SAVE_DOCUMENT) {
             attachmentSaver.result(if(result==RESULT_OK) data?.data else null)
             return
@@ -420,6 +431,32 @@ class MainActivity : Activity() {
         } else null
         finishPicker(items)
     }
+    internal fun authorizeDrive() = runOnUiThread {
+        if(!trusted || driveRequestPage!=null) return@runOnUiThread
+        driveRequestPage=launchPage
+        val request=AuthorizationRequest.builder().setRequestedScopes(listOf(Scope(DRIVE_APPDATA))).build()
+        runCatching {
+            Identity.getAuthorizationClient(this).authorize(request)
+                .addOnSuccessListener(this) { result ->
+                    if(!trusted || driveRequestPage!=launchPage) { finishDriveAuth(null); return@addOnSuccessListener }
+                    if(result.hasResolution()) {
+                        val pending=result.pendingIntent
+                        if(pending==null) finishDriveAuth(null)
+                        else runCatching { startIntentSenderForResult(pending.intentSender,GOOGLE_DRIVE_AUTH,null,0,0,0) }
+                            .onFailure { finishDriveAuth(null) }
+                    } else finishDriveResult(result)
+                }.addOnFailureListener(this) { finishDriveAuth(null) }
+        }.onFailure { finishDriveAuth(null) }
+    }
+    private fun finishDriveResult(result:AuthorizationResult) {
+        finishDriveAuth(if(result.grantedScopes.contains(DRIVE_APPDATA)) result.accessToken else null)
+    }
+    private fun finishDriveAuth(token:String?) {
+        val page=driveRequestPage; driveRequestPage=null
+        if(trusted && page==launchPage) web.evaluateJavascript(
+            "window.__arevDriveAuthorized?.(${JSONObject.quote(token ?: "")},${JSONObject.quote(if(token.isNullOrBlank()) "google_auth" else "")})",null)
+    }
+
     internal fun createDownloadDocument(name: String,mime: String): Boolean {
         return runCatching {
             startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
@@ -842,6 +879,8 @@ class MainActivity : Activity() {
         private const val PICK = 113
         private const val STARTUP = 114
         private const val SAVE_DOCUMENT = 115
+        private const val GOOGLE_DRIVE_AUTH = 116
+        private const val DRIVE_APPDATA = "https://www.googleapis.com/auth/drive.appdata"
         private const val STARTUP_PROGRESS = "startup-permissions-step-v1"
         private val capturePermissions = mapOf(
             PermissionRequest.RESOURCE_VIDEO_CAPTURE to CAMERA,
@@ -874,6 +913,7 @@ class PushBridge(private val activity: MainActivity) {
     @JavascriptInterface fun presented(cid: String) { activity.presented(cid) }
 }
 class HostBridge(private val activity: MainActivity) {
+    @JavascriptInterface fun authorizeDrive() = activity.authorizeDrive()
     @JavascriptInterface fun appVersion(): String = activity.installedVersion()
     @JavascriptInterface fun launchShellRendered() = activity.launchShellRendered()
     @JavascriptInterface fun startupRendered() = activity.startupRendered()

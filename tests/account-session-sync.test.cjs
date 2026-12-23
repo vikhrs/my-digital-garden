@@ -49,7 +49,7 @@ const a=device('dandroid12345'),b=device('dbrowser12345',false),stranger=device(
  a.store.set('aGC_mokka',JSON.stringify({pin:'g2',bg:[]}));
  a.store.set('aR_mokka','25');a.x.ADS.gr['123:gift:mokka']=1;
  a.data[room]=[{id:'old-chat',from:peer,to:owner,text:'old message',t:now-10000,ok:true}];
- const ready=await a.run('codeSheetPrepare(me,users()[me],codeSheetKey(me,users()[me]))');assert.equal(ready,'ready');
+ const issued=await a.run('codePush(true,()=>window.arevHistoryTransfer.pack(me,users()[me].lc))');assert.equal(issued.ready,true);
  const rec=await a.run('codeLast(users()[me].lc)');assert.ok(rec.history);
  await b.run('login("AAAA-BBBB-CCCC")');assert.equal(b.err.textContent,'');
  assert.equal(b.gifts().length,2);assert.equal(b.store.get('aGC_mokka'),a.store.get('aGC_mokka'));assert.equal(b.store.get('aR_mokka'),'25');
@@ -65,14 +65,14 @@ const a=device('dandroid12345'),b=device('dbrowser12345',false),stranger=device(
  a.store.set('aG_mokka',JSON.stringify(a.gifts().filter(g=>g.id!=='legacy-bind')));
  for(let i=0;i<4;i++){await a.api.tick();await b.api.tick()}
  // Existing linked devices should recover an older message absent at login.
- a.data[room].push({id:'backfill',from:peer,to:owner,text:'additional history',t:now-5000,ok:true});
+ a.data[room].push({id:'backfill',from:peer,to:owner,text:'additional history',t:now+1,ok:true});
  a.store.set('aG_mokka',JSON.stringify([...a.gifts(),gift('g3','N2')]));
  for(let i=0;i<4;i++){await a.api.tick();await b.api.tick()}
  assert.ok(b.data[room].some(m=>m.id==='backfill'));
  assert.equal(b.gifts().length,3);
  // Backfilled media, with no usable original locator, is repaired from the
  // linked source's cached bytes through an authenticated encrypted file.
- a.data[room].push({id:'media-old',mid:'file-cache',from:peer,to:owner,text:'',kind:'image',mime:'image/png',t:now-1000,ok:true});
+ a.data[room].push({id:'media-old',mid:'file-cache',from:peer,to:owner,text:'',kind:'image',mime:'image/png',t:now+2,ok:true});
  a.files.set('file-cache',new Blob([Buffer.from('actual media bytes')],{type:'image/png'}));
  for(let i=0;i<12;i++){fakeNow+=11000;await a.api.tick();await b.api.tick();await new Promise(r=>setTimeout(r,10))}
  assert.equal(await b.files.get('file-cache')?.text(),'actual media bytes');
@@ -93,7 +93,7 @@ const a=device('dandroid12345'),b=device('dbrowser12345',false),stranger=device(
  assert.equal(stranger.account.apply(owner,a.account.capture(owner)),false);
  assert.equal(stranger.gifts().length,0);
  // A delete cutoff on one linked device also applies on the other.
- a.marks[room]=now;for(let i=0;i<4;i++){await a.api.tick();await b.api.tick()}
+ a.marks[room]=now+3;for(let i=0;i<4;i++){await a.api.tick();await b.api.tick()}
  assert.equal(b.data[room].length,0);
  assert.ok(events.every(e=>!e.message.includes('old message')&&!e.message.includes('heart')));
  await a.api.revoke('dbrowser12345');
@@ -114,7 +114,7 @@ const a=device('dandroid12345'),b=device('dbrowser12345',false),stranger=device(
  legacyA.db[owner].lc='DDDDEEEEFFFF';legacyA.db[owner].lcT=fakeNow;legacyA.db[owner].rt=now-5000;
  legacyA.store.set('aG_mokka',JSON.stringify([gift('old-g1','heart'),gift('old-g2','N1')]));
  legacyA.data[room]=[{id:'legacy-history',from:peer,to:owner,text:'historic chat',t:now-6000,ok:true}];
- assert.equal(await legacyA.run('codeSheetPrepare(me,users()[me],codeSheetKey(me,users()[me]))'),'ready');
+ assert.equal((await legacyA.run('codePush(true,()=>window.arevHistoryTransfer.pack(me,users()[me].lc))')).ready,true);
  await legacyB.run('login("DDDD-EEEE-FFFF")');assert.equal(legacyB.err.textContent,'');
  assert.equal(legacyB.gifts().length,0);
  assert.equal(legacyB.data[room][0].id,'legacy-history');

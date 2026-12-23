@@ -68,10 +68,10 @@ function fixture(){
  assert.deepEqual(Array.from(row.matchAll(/data-act="([^"]+)"/g),m=>m[1]),['codeSheet']);
  assert.doesNotMatch(codeSource,/historyImport|Перенести переписки/);
  assert.equal(await a.run('codePush(false)'),false);assert.equal(f.entries.length,0);
- assert.equal(await a.run('codeSheetPrepare(me,users()[me],codeSheetKey(me,users()[me]))'),'ready');
+ assert.equal((await a.run('codePush(true,()=>window.arevHistoryTransfer.pack(me,users()[me].lc))')).ready,true);
  assert.ok(f.entries.some(x=>x.topic.startsWith('hist_')));
  const before=f.entries.length;
- assert.equal(await a.run('codeSheetPrepare(me,users()[me],codeSheetKey(me,users()[me]))'),'ready');
+ assert.equal((await a.run('codePush(true,()=>window.arevHistoryTransfer.pack(me,users()[me].lc))')).ready,true);
  assert.equal(f.entries.length,before,'prepared snapshot must not be republished');
  const b=f.device({alice:{ruid:generation,peer:true,hash:'peer:'}});
  b.ctx.me=null;
@@ -129,10 +129,10 @@ function fixture(){
  assert.equal(report.rooms,1);assert.equal(report.stored,0);
  const second=f.device();await second.run('login("AAAA-BBBB-CCCC")');
  assert.match(second.err.textContent,/used or expired/);assert.equal(second.trace.length,0);
- const g=fixture(),clean=g.device({alice:fresh()}),newDevice=g.device();
+ const g=fixture(),clean=g.device({alice:fresh()},{[room]:[{id:'old',from:other,text:'never auto transfer',t:1}]}),newDevice=g.device();
  assert.equal(await clean.run('codeSheetPrepare(me,users()[me],codeSheetKey(me,users()[me]))'),'ready');
  await newDevice.run('login("AAAA-BBBB-CCCC")');
- assert.deepEqual(newDevice.trace,['start','open chats']);
+ assert.deepEqual(newDevice.trace,['start','open chats']);assert.equal(newDevice.stored[room],undefined);assert.ok(!g.entries.some(e=>e.topic.startsWith('hist_')));
  const h=fixture(),old=h.device({alice:fresh()}),next=h.device();
  await old.run('codeWrite(users()[me].lc,{u:me,r:users()[me].ruid,t:users()[me].lcT})');
  await next.run('login("AAAA-BBBB-CCCC")');
@@ -235,7 +235,7 @@ function fixture(){
    b64u:x=>Buffer.from(x).toString('base64'),unb64u:x=>Buffer.from(x,'base64'),arevGenerationSince:()=>0,
    window:{
     arevAccount:{state:()=>{trace.push('account');return network.account.promise}},
-    arevHistoryTransfer:{pack:()=>{trace.push('history');return network.history.promise},publishMedia:()=>trace.push('media')},
+    arevHistoryTransfer:{packAccount:()=>{trace.push('history');return network.history.promise},publishMedia:()=>trace.push('media')},
     arevLinkedText:{issue:()=>{trace.push('link');return network.link.promise}}
    },
    sbGet:async()=>{

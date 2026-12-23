@@ -89,6 +89,11 @@
   if(rooms.some(r=>r[2].some(m=>!m.del&&typeof m.mid==='string'&&mediaId.test(m.mid))))descriptor.media={...newLocation(),v:2};
   previous={owner,uid,code,sum,descriptor,rooms};return descriptor
  }
+ // Sign-in transfers account state only; chat restoration is a separate operation.
+ async function packAccount(owner,code){
+  const uid=String(users()[owner]?.ruid||'');const account=window.arevAccountData?.capture(owner);if(!account)return null;
+  return publish(await encode({v:1,owner,uid,rooms:[],cutoffs:{},account}),()=>me===owner&&users()[owner]?.lc===code&&String(users()[owner]?.ruid||'')===uid)
+ }
  function mediaMessage(k,m){
   return own(me,k)&&msgs(k).some(x=>x.id===m.id&&x.mid===m.mid&&x.from===m.from&&!x.del);
  }
@@ -423,5 +428,5 @@
   }
   return saved
  }
- window.arevHistoryTransfer=Object.freeze({pack,collect,fetch:fetchHistory,apply,publishMedia,receiveMedia,resumePublishedMedia,sourceStatus,recoverAvailable,missingLinked,shareLinked,acceptLinked});
+ window.arevHistoryTransfer=Object.freeze({pack,packAccount,collect,fetch:fetchHistory,apply,publishMedia,receiveMedia,resumePublishedMedia,sourceStatus,recoverAvailable,missingLinked,shareLinked,acceptLinked});
 })();
