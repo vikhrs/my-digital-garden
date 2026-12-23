@@ -14,9 +14,11 @@
  const CLIENT='668784159384-2i05oa7plm5mmkoed8qu2ho0jnohq0q9.apps.googleusercontent.com',SCOPE='https://www.googleapis.com/auth/drive.appdata',DRIVE='https://www.googleapis.com/drive/v3',UPLOAD='https://www.googleapis.com/upload/drive/v3';
  let token='',expires=0,tokenOwner='',authPending=null;
  const hasToken=q=>token&&tokenOwner===q.owner&&Date.now()<expires;
- function preload(){if(window.AndroidHost||window.google?.accounts?.oauth2||document.getElementById?.('arevGoogleAuth'))return;const s=document.createElement('script');s.id='arevGoogleAuth';s.src='https://accounts.google.com/gsi/client';s.async=true;document.head.appendChild(s)}
+ let authLoading=null;
+ function authReady(){return !!(window.AndroidHost||window.google?.accounts?.oauth2)}
+ function preload(){if(authReady())return Promise.resolve(true);if(authLoading)return authLoading;authLoading=new Promise(resolve=>{const s=document.createElement('script');s.id='arevGoogleAuth';s.src='https://accounts.google.com/gsi/client';s.async=true;const done=ok=>{clearTimeout(timer);if(!ok)s.remove();resolve(ok)};const timer=setTimeout(()=>done(false),15000);s.onload=()=>done(authReady());s.onerror=()=>done(false);document.head.appendChild(s)}).finally(()=>{authLoading=null});return authLoading}
  // This must run synchronously in the click handler, before any async disk work.
- function authorize(q){check(q);if(hasToken(q))return Promise.resolve();if(authPending)return Promise.reject(Error('google_busy'));return new Promise((resolve,reject)=>{
+ function authorize(q,force=false){check(q);if(!force&&hasToken(q))return Promise.resolve();if(authPending)return Promise.reject(Error('google_busy'));return new Promise((resolve,reject)=>{
   const finish=(t,e)=>{if(!authPending)return;clearTimeout(authPending.timer);authPending=null;if(!t||!live(q)){reject(Error(e||'google_auth'));return}token=t;tokenOwner=q.owner;expires=Date.now()+45*60*1000;resolve()};
   authPending={finish,timer:setTimeout(()=>finish(null,'google_auth'),180000)};
   try{if(window.AndroidHost){if(typeof window.AndroidHost.authorizeDrive!=='function')return finish(null,'android_google_update');window.AndroidHost.authorizeDrive();return}
@@ -86,7 +88,7 @@
    if(previous&&previous.id!==id)try{await removeSnapshot(q,previous.id)}catch(_){}return info;
   }catch(e){if(live(q)){try{const d=await latest(q,id);if(d){const info=summary(d);await localWrite(q,'last',info);await localWrite(q,'pending',null);return info}await removeSnapshot(q,id);await localWrite(q,'pending',null)}catch(_){}}throw e}
  }
- async function restore(progress){const q=scope();if(window.__memStorage)throw Error('local_storage');await authorize(q);
+ async function restore(progress){const q=scope();if(window.__memStorage)throw Error('local_storage');await authorize(q,true);
   const d=await latest(q);if(!d){token='';throw Error('no_backup')}const k=await key(d.key),chunks=[];
   for(let i=0;i<d.parts;i++){check(q);progress?.('download',i,d.parts);const encrypted=await download(q,d.files[i]),clear=await decrypt(q,d.id,i,d.parts,k,encrypted);if(clear.length!==Math.min(CHUNK,d.bytes-i*CHUNK))throw Error('corrupt_backup');chunks.push(new Blob([clear]))}
   const {history,parts}=await decodeArchive(q,new Blob(chunks));check(q);let report;const ok=await window.arevHistoryTransfer.apply(q.u,history,r=>report=r);check(q);if(!ok)throw Error('local_storage');
@@ -95,5 +97,5 @@
   // Keep the complete Drive copy available for another device or another restore.
   await localWrite(q,'last',summary(d));return {rooms:report?.rooms||0,files:parts.length,savedAt:d.savedAt};
  }
- window.arevBackup=Object.freeze({create,restore,current,preload});
+ window.arevBackup=Object.freeze({create,restore,current,preload,authReady});
 })();

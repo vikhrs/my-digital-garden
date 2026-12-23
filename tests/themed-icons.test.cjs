@@ -28,3 +28,5 @@ for(const path of ['index.html','android/app/src/main/assets/www/index.html']){
 }
 assert.match(fs.readFileSync('index.html','utf8'),/js\/aurora.css\?v=159-themed-subpages/);
 assert.match(fs.readFileSync('sw.js','utf8'),/js\/aurora.css\?v=159-themed-subpages/);
+
+for(const path of ["js/device-auth.js","android/app/src/main/assets/www/js/device-auth.js"]){const auth=fs.readFileSync(path,"utf8");assert.match(auth,/function codeRow\(\).*return row\('lock',/);assert.doesNotMatch(auth,/function codeRow\(\).*🔒/)}

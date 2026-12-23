@@ -22,7 +22,7 @@ function fixture(){
     return {ok:true,arrayBuffer:async()=>data.buffer.slice(data.byteOffset,data.byteOffset+data.byteLength)}
    },
    me:account[owner]?owner:null,arevAuthBusy:false,ADS:{},localStorage:{},devKey:async()=>({}),
-   arevCaptchaWord:(_a,b)=>b,X:x=>x,arevCaptchaSolve:async()=> 'fixture-proof',
+   arevCaptchaWord:(_a,b)=>b,X:x=>x,row:(_i,_c,title,sub,act)=>`<div data-act="${act}">${title}${sub}</div>`,arevCaptchaSolve:async()=> 'fixture-proof',
    arevCaptchaPost:async(action,proof,{topic})=>{
     assert.equal(action,'login');assert.equal(proof,'fixture-proof');return {row:entries.findLast(e=>e.topic===topic)};
    },
