@@ -411,7 +411,7 @@ class MainActivity : Activity() {
     override fun onActivityResult(code: Int, result: Int, data: Intent?) {
         super.onActivityResult(code, result, data)
         if(code == GOOGLE_DRIVE_AUTH) {
-            if(result!=RESULT_OK || data==null) finishDriveAuth(null)
+            if(result!=RESULT_OK || data==null) finishDriveAuth(null,"google_cancelled")
             else runCatching { Identity.getAuthorizationClient(this).getAuthorizationResultFromIntent(data) }
                 .onSuccess { finishDriveResult(it) }.onFailure { finishDriveAuth(null) }
             return
@@ -451,10 +451,10 @@ class MainActivity : Activity() {
     private fun finishDriveResult(result:AuthorizationResult) {
         finishDriveAuth(if(result.grantedScopes.contains(DRIVE_APPDATA)) result.accessToken else null)
     }
-    private fun finishDriveAuth(token:String?) {
+    private fun finishDriveAuth(token:String?,error:String="google_auth") {
         val page=driveRequestPage; driveRequestPage=null
         if(trusted && page==launchPage) web.evaluateJavascript(
-            "window.__arevDriveAuthorized?.(${JSONObject.quote(token ?: "")},${JSONObject.quote(if(token.isNullOrBlank()) "google_auth" else "")})",null)
+            "window.__arevDriveAuthorized?.(${JSONObject.quote(token ?: "")},${JSONObject.quote(if(token.isNullOrBlank()) error else "")})",null)
     }
 
     internal fun createDownloadDocument(name: String,mime: String): Boolean {

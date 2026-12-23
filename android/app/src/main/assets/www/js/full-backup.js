@@ -23,7 +23,7 @@
   authPending={finish,timer:setTimeout(()=>finish(null,'google_auth'),180000)};
   try{if(window.AndroidHost){if(typeof window.AndroidHost.authorizeDrive!=='function')return finish(null,'android_google_update');window.AndroidHost.authorizeDrive();return}
    const oauth=window.google?.accounts?.oauth2;if(!oauth){preload();return finish(null,'google_loading')}
-   oauth.initTokenClient({client_id:CLIENT,scope:SCOPE,include_granted_scopes:false,callback:r=>{if(r?.error||!r?.access_token||!oauth.hasGrantedAllScopes(r,SCOPE))return finish(null,'google_auth');finish(r.access_token)},error_callback:()=>finish(null,'google_auth')}).requestAccessToken({prompt:'select_account'});
+   oauth.initTokenClient({client_id:CLIENT,scope:SCOPE,include_granted_scopes:false,callback:r=>{if(r?.error||!r?.access_token||!oauth.hasGrantedAllScopes(r,SCOPE))return finish(null,r?.error==='access_denied'?'google_cancelled':'google_auth');finish(r.access_token)},error_callback:e=>finish(null,e?.type==='popup_closed'?'google_cancelled':'google_auth')}).requestAccessToken({prompt:'select_account'});
   }catch(_){finish(null,'google_auth')}
  })}
  window.__arevDriveAuthorized=(t,e)=>authPending?.finish(t,e);

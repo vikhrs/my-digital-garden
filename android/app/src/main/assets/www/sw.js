@@ -91,7 +91,7 @@ const offlineResponse=()=>new Response(offlinePage,{status:503,headers:{'Content
 // Cache the immutable public application shell only. Never cache API, auth,
 // chat/media responses, user-specific navigations or cross-origin resources.
 const SHELL_PREFIX='arev-shell:'+app.pathname+':';
-const SHELL_CACHE=SHELL_PREFIX+'164-drive-backup';
+const SHELL_CACHE=SHELL_PREFIX+'165-drive-backup';
 const SHELL_URL=new URL('index.html',app).href;
 const SHELL_FILES=[
  "manifest.webmanifest?v=2",
@@ -109,14 +109,14 @@ const SHELL_FILES=[
  "js/chat-history.js?v=146-sync-wake",
  "js/media-target.js?v=161",
  "js/account-sync.js?v=169-account",
- "js/history-transfer.js?v=164-drive",
+ "js/history-transfer.js?v=165-drive",
  "js/account-status.js?v=170-offline",
  "js/account-reuse.js?v=144-web1",
  "js/app-release.js?build=169",
  "js/sent-sound.js?v=153",
- "js/linked-text.js?v=164-drive",
- "js/full-backup.js?v=164-drive",
- "js/device-auth.js?v=164-drive",
+ "js/linked-text.js?v=165-drive",
+ "js/full-backup.js?v=165-drive",
+ "js/device-auth.js?v=165-drive",
  "js/directory.js?v=144-web1",
  "js/aurora.css?v=159-themed-subpages",
  "web-call-push/messenger.mjs",
