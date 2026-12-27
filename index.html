@@ -705,8 +705,10 @@ if(typeof window.AndroidHost?.launchShellRendered==='function'){
   <div class="logo">ArevChat</div><div class="sub" data-t="tagline"></div>
   <section id="accTiles" hidden inert></section>
   <div id="passBox" style="display:none!important" inert><input id="lCode" placeholder="Login code (XXXX-XXXX-XXXX)" autocapitalize="characters" autocomplete="off" spellcheck="false"><div class="sub">Get the code in <b>Settings → Privacy → Login code</b> on the device where you are already logged in.</div></div>
-  <a class="btn" href="js/vivo-login.html" style="display:block;text-decoration:none;text-align:center">Войти через Google</a>
-  <div class="sub">Google — вход и регистрация. Предварительная проверка нового сервера.</div>
+  <div id="vivoGoogleButton" style="display:flex;justify-content:center;margin:20px 0"></div>
+  <div id="vivoGoogleStatus" class="sub" role="status" aria-live="polite">Загрузка Google…</div>
+  <section id="vivoGoogleProfile" hidden><div id="vivoGoogleName" class="sub"></div><button type="button" class="btn ghost" id="vivoGoogleLogout">Выйти</button></section>
+  <script defer src="js/vivo-auth.js?v=1"></script>
   <div class="err" id="lErr"></div>
 </div>
 <div class="card hidden" id="pageReg" inert style="display:none!important">
@@ -953,17 +955,7 @@ async function arevCaptchaTransfer(topic){
  return arevCaptchaPost('transfer',proof,topic?{topic}:{});
 }
 async function serverLogin(u,p){try{const r=await fetch('/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({user:u,password:p})});if(!r.ok)return null;return await r.json()}catch(e){return null}}
-function renderAuthTiles(){
- const section=$('#accTiles');if(!section)return;section.hidden=true;section.replaceChildren();return;
- const list=accList(),db=users(),W=arevCaptchaWord;
- section.hidden=!list.length;
- const reg=$('#regToSaved');if(reg){reg.hidden=!list.length;reg.textContent=W('К сохранённым аккаунтам','Back to saved accounts')}
- const code=$('#pageLogin [data-act="loginMenu"]');
- if(code)code.textContent=list.length?W('Войти по коду','Sign in with a code'):t('login');
- const markup=list.length?`<h2 id="accTilesTitle">${esc(W('Аккаунты на этом устройстве','Accounts on this device'))}</h2><div class="auth-saved-list">${list.map(u=>`<button class="auth-saved-item" type="button" data-saved-login="${esc(u)}"><span class="av" aria-hidden="true" style="width:38px;height:38px;font-size:16px">${esc((Array.from(String(db[u]?.nick||u))[0]||'?').toUpperCase())}</span><span class="auth-saved-names"><strong>${esc(db[u]?.nick||u)}</strong><small>@${esc(u)}</small></span><span class="auth-saved-arrow" aria-hidden="true">›</span></button>`).join('')}</div>`:'';
- if(section.__savedMarkup===markup)return;
- section.__savedMarkup=markup;section.innerHTML=markup;
-}
+function renderAuthTiles(){const section=$('#accTiles');if(section){section.hidden=true;section.replaceChildren()}}
 $('#accTiles').addEventListener('click',event=>{
  const button=event.target.closest('button[data-saved-login]');
  if(!button||me||regGate)return;
