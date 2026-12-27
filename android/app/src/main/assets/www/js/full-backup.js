@@ -102,5 +102,5 @@
  window.arevBackup=Object.freeze({create,restore,current,preload,authReady});
  // Download the official SDK asynchronously while the messenger starts.
  // No account selection or access request is made until the user taps.
- if(typeof document!=='undefined'&&document.head)void preload();
+ // Load Google authorization only when a user opens an explicit backup or restore action.
 })();

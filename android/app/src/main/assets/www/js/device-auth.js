@@ -207,14 +207,14 @@ async function login(cArg){
   E.textContent='';localStorage.gLoginPend='1';await start(rec.u,history);
   if(rec.link)try{await window.arevLinkedText?.accept(rec.u,rec.r,rec.link)}catch(_){}
   if(mediaJob)runCodeMedia(mediaJob,history);
-  if(me===rec.u&&typeof openSheet==='function')backupSheet(true);
+  // Google Drive restore is voluntary and starts only from the user's menu or settings.
  }catch(e){E.textContent=e?.message||w('Не удалось войти.','Sign-in failed.')}finally{arevAuthBusy=false}
 }
 
 
 // Backup is a complete on-demand snapshot in the user's own Google Drive.
 let backupBusy=false;
-function backupRow(){return row('lock','#34c759',esc(codeWord('Резервная копия','Backup')),esc(codeWord('Сохранить чаты и вложения в Google Drive','Save chats and attachments to Google Drive')),'backupSheet')}
+function backupRow(){return row('lock','#34c759',esc(codeWord('Резервная копия','Backup')),esc(codeWord('Сохранить чаты и вложения в Google Drive','Save chats and attachments to Google Drive')),'backupSheet')+row('lock','#34c759',esc(codeWord('Восстановить из Google Drive','Restore from Google Drive')),esc(codeWord('Переписки и вложения','Chats and attachments')),'backupMenu')}
 function backupMenu(){window.arevBackup?.preload();openSheet(`<div id="backupMenuBox"><div class="bar" style="justify-content:space-between"><b>${esc(codeWord('Меню','Menu'))}</b><button class="ibtn" data-act="close">${ic('close')}</button></div><div class="grp">${row('lock','#34c759',esc(codeWord('Восстановить из Google Drive','Restore from Google Drive')),esc(codeWord('Переписки и вложения','Chats and attachments')),'backupEnter')}</div><div class="sub" id="backupMenuStatus" role="status" style="line-height:1.5"></div></div>`)}
 // A manual restore starts directly from the menu. Never open a second sheet;
 // when Google's window closes, this exact menu is still present.
