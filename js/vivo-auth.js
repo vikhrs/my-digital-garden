@@ -34,7 +34,7 @@ function mount(){
  const consentRoot=document.getElementById('rConsent');
  const consent=()=>Boolean(window.arevSignupConsent?.read());
  let googleReady=false;
- function syncConsent(){const ready=consent();btn.hidden=!!session||!ready||!googleReady;if(!session&&googleReady)show(ready?'':'Подтвердите условия и возраст для регистрации.');}
+ function syncConsent(){const ready=consent();btn.hidden=!!session||!googleReady;btn.inert=!ready;btn.style.opacity=ready?'1':'.5';if(!session&&googleReady)show(ready?'':'Подтвердите условия и возраст для регистрации.');}
  consentRoot?.addEventListener('change',syncConsent);
  const oldRegister=document.querySelector('#pageReg [data-act="register"]');if(oldRegister)new MutationObserver(syncConsent).observe(oldRegister,{attributes:true,attributeFilter:['disabled']});
  const form=document.getElementById('vivoUsernameForm'),input=document.getElementById('vivoUsername');
