@@ -707,8 +707,8 @@ if(typeof window.AndroidHost?.launchShellRendered==='function'){
   <div id="passBox" style="display:none!important" inert><input id="lCode" placeholder="Login code (XXXX-XXXX-XXXX)" autocapitalize="characters" autocomplete="off" spellcheck="false"><div class="sub">Get the code in <b>Settings → Privacy → Login code</b> on the device where you are already logged in.</div></div>
   <div id="vivoGoogleButton" style="display:flex;justify-content:center;margin:20px 0"></div>
   <div id="vivoGoogleStatus" class="sub" role="status" aria-live="polite">Загрузка Google…</div>
-  <section id="vivoGoogleProfile" hidden><div id="vivoGoogleName" class="sub"></div><button type="button" class="btn ghost" id="vivoGoogleLogout">Выйти</button></section>
-  <script defer src="js/vivo-auth.js?v=1"></script>
+  <section id="vivoGoogleProfile" hidden><div id="vivoGoogleName" class="sub"></div><form id="vivoUsernameForm" hidden><label for="vivoUsername">Имя пользователя</label><input id="vivoUsername" required minlength="3" maxlength="20" pattern="[a-z0-9_]{3,20}" autocapitalize="none" autocomplete="off" placeholder="username"><button class="btn" type="submit">Продолжить</button></form><button type="button" class="btn ghost" id="vivoGoogleLogout">Выйти</button></section>
+  <script defer src="js/vivo-auth.js?v=2"></script>
   <div class="err" id="lErr"></div>
 </div>
 <div class="card hidden" id="pageReg" inert style="display:none!important">
