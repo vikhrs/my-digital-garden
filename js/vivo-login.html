@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta name="robots" content="noindex,nofollow">
+<title>ArevChat — проверка входа</title>
+<style>
+:root{color-scheme:light dark;font-family:system-ui,-apple-system,sans-serif}
+body{margin:0;min-height:100dvh;display:grid;place-items:center;background:light-dark(#eef2f8,#101218);color:light-dark(#1d2434,#eef2fa);padding:20px;box-sizing:border-box}
+main{width:min(100%,420px);box-sizing:border-box;padding:28px;border:1px solid light-dark(#dce2ed,#333845);border-radius:24px;background:light-dark(#fff,#1a1e27);box-shadow:0 12px 40px #0001}
+h1{margin:0 0 8px;font-size:26px;letter-spacing:-.03em}p{line-height:1.55;margin:10px 0;color:light-dark(#4a5365,#b9c3d6)}#google-button{margin:24px 0}#status{padding:12px 14px;border-radius:12px;background:light-dark(#f2f5fa,#262b36);overflow-wrap:anywhere;white-space:pre-wrap}#status[data-kind=ok]{color:light-dark(#12653b,#8ce8af)}#status[data-kind=error]{color:light-dark(#a32323,#ffabab)}button{font:inherit;padding:10px 14px;border:1px solid currentColor;border-radius:10px;background:transparent;color:inherit;cursor:pointer}a{color:light-dark(#205bcc,#9cbfff)}#profile{overflow-wrap:anywhere}small{display:block;color:light-dark(#596476,#bbc4d4);line-height:1.5}
+</style>
+</head>
+<body>
+<main>
+<h1>ArevChat</h1>
+<p>Проверка входа через Google на сервере Vivo. Это отдельная тестовая страница, не вход в действующий мессенджер.</p>
+<div id="google-button"></div>
+<p id="status" role="status" aria-live="polite">Загрузка Google…</p>
+<section id="profile" hidden><p><strong id="name"></strong></p><p id="email"></p><small id="uid"></small><p>Профиль подтверждён запросом к серверу Vivo.</p><button id="logout" type="button">Завершить проверку</button></section>
+<p><a href="https://api.arevchat.com/health" target="_blank" rel="noopener noreferrer">Проверить доступность API</a></p>
+<small>Токен хранится только в памяти этой страницы во время запроса. Для публикации мессенджера ещё нужно перенести сообщения и остальные функции.</small>
+<p><a href="/">Назад в мессенджер</a></p>
+</main>
+<script>
+'use strict';
+const CLIENT_ID = '3202816749-8dkl9baqef3cflpnjrcb3dmjevokpvo5.apps.googleusercontent.com';
+const API = 'https://api.arevchat.com';
+const status = document.getElementById('status');
+const profile = document.getElementById('profile');
+const button = document.getElementById('google-button');
+let busy = false;
+function show(message, kind='') { status.textContent=message; status.dataset.kind=kind; }
+async function api(path, options) {
+  const controller = new AbortController();
+  const timer = setTimeout(()=>controller.abort(), 25000);
+  try {
+    const response = await fetch(API+path, {...options, mode:'cors', credentials:'omit', cache:'no-store', redirect:'error', signal:controller.signal});
+    if (!response.ok) throw new Error('API вернул HTTP '+response.status+'.');
+    if (!(response.headers.get('content-type')||'').includes('application/json')) throw new Error('API вернул не JSON. Возможно, Serveo показывает страницу предупреждения.');
+    return await response.json();
+  } finally { clearTimeout(timer); }
+}
+async function credentialReceived(result) {
+  if (busy) return;
+  if (!result || typeof result.credential !== 'string' || !result.credential) { show('Google не вернул токен. Попробуйте снова.', 'error'); return; }
+  busy=true;
+  profile.hidden=true;
+  show('Проверяем Google-токен на Vivo…');
+  try {
+    const login = await api('/auth/google',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({credential:result.credential})});
+    if (typeof login.token !== 'string' || !login.token || !login.user || typeof login.user.id !== 'string') throw new Error('Некорректный ответ авторизации.');
+    const me = await api('/auth/me',{method:'GET',headers:{Authorization:'Bearer '+login.token}});
+    if (!me || me.id !== login.user.id) throw new Error('Проверка профиля не подтвердила аккаунт.');
+    document.getElementById('name').textContent=String(me.name||'');
+    document.getElementById('email').textContent=String(me.email||'');
+    document.getElementById('uid').textContent='ID: '+me.id;
+    profile.hidden=false;
+    button.hidden=true;
+    show('Вход через Google на сервере Vivo выполнен.', 'ok');
+  } catch (error) {
+    show(error instanceof TypeError ? 'Не удалось получить ответ API. Проверьте CORS, соединение Vivo и предупреждение Serveo.' : error.name==='AbortError' ? 'Сервер не ответил за 25 секунд.' : error.message, 'error');
+  } finally { busy=false; }
+}
+document.getElementById('logout').addEventListener('click',()=>{profile.hidden=true; button.hidden=false; for(const id of ['name','email','uid']) document.getElementById(id).textContent=''; show('Проверка завершена. Можно войти снова.'); if(window.google?.accounts?.id) google.accounts.id.disableAutoSelect();});
+function initGoogle() {
+  if (location.origin !== 'https://web.arevchat.com') { show('Откройте страницу на https://web.arevchat.com: только этот адрес разрешён в Google Cloud.', 'error'); return; }
+  if (!window.google?.accounts?.id) { show('Не удалось загрузить Google Identity Services.', 'error'); return; }
+  google.accounts.id.initialize({client_id:CLIENT_ID,callback:credentialReceived,ux_mode:'popup',auto_select:false});
+  google.accounts.id.renderButton(button,{theme:'outline',size:'large',text:'signin_with',shape:'pill',locale:'ru'});
+  show('Выберите Google-аккаунт.');
+}
+const script = document.createElement('script');
+script.src='https://accounts.google.com/gsi/client';
+script.async=true; script.onload=initGoogle; script.onerror=()=>show('Не удалось загрузить Google. Проверьте сеть.', 'error');
+document.head.appendChild(script);
+</script>
+</body>
+</html>
