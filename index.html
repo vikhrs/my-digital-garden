@@ -703,13 +703,13 @@ if(typeof window.AndroidHost?.launchShellRendered==='function'){
 <div id="auth">
 <div class="card" id="pageLogin">
   <div class="logo">ArevChat</div><div class="sub" data-t="tagline"></div>
-  <section id="accTiles" aria-labelledby="accTilesTitle" hidden></section>
-  <div id="passBox" style="display:none"><input id="lCode" placeholder="Login code (XXXX-XXXX-XXXX)" autocapitalize="characters" autocomplete="off" spellcheck="false"><div class="sub">Get the code in <b>Settings → Privacy → Login code</b> on the device where you are already logged in.</div></div>
-  <button class="btn" data-act="loginMenu">Log in</button>
-  <button class="btn ghost" data-act="toReg" data-t="register"></button>
+  <section id="accTiles" hidden inert></section>
+  <div id="passBox" style="display:none!important" inert><input id="lCode" placeholder="Login code (XXXX-XXXX-XXXX)" autocapitalize="characters" autocomplete="off" spellcheck="false"><div class="sub">Get the code in <b>Settings → Privacy → Login code</b> on the device where you are already logged in.</div></div>
+  <a class="btn" href="js/vivo-login.html" style="display:block;text-decoration:none;text-align:center">Войти через Google</a>
+  <div class="sub">Google — вход и регистрация. Предварительная проверка нового сервера.</div>
   <div class="err" id="lErr"></div>
 </div>
-<div class="card hidden" id="pageReg">
+<div class="card hidden" id="pageReg" inert style="display:none!important">
   <div class="logo">ArevChat</div><div class="sub" data-t="register"></div>
   <input id="rNick" data-p="nickname" autocomplete="name" maxlength="40">
   <input id="rUser" data-p="username" autocapitalize="none" autocomplete="off">
@@ -954,7 +954,7 @@ async function arevCaptchaTransfer(topic){
 }
 async function serverLogin(u,p){try{const r=await fetch('/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({user:u,password:p})});if(!r.ok)return null;return await r.json()}catch(e){return null}}
 function renderAuthTiles(){
- const section=$('#accTiles');if(!section)return;
+ const section=$('#accTiles');if(!section)return;section.hidden=true;section.replaceChildren();return;
  const list=accList(),db=users(),W=arevCaptchaWord;
  section.hidden=!list.length;
  const reg=$('#regToSaved');if(reg){reg.hidden=!list.length;reg.textContent=W('К сохранённым аккаунтам','Back to saved accounts')}
@@ -971,7 +971,7 @@ $('#accTiles').addEventListener('click',event=>{
  if(!accList().includes(u)){renderAuthTiles();return}
  accPick(u);
 });
-function authPage(m){window.arevSignupConsent?.reset();$('#pageLogin').classList.toggle('hidden',m!=='login');$('#pageReg').classList.toggle('hidden',m!=='reg');$('#lErr').textContent='';$('#rErr').textContent='';renderAuthTiles()}
+function authPage(m){window.arevSignupConsent?.reset();$('#pageLogin').classList.remove('hidden');$('#pageReg').classList.add('hidden');$('#lErr').textContent='';$('#rErr').textContent='';renderAuthTiles()}
 function seedBots(){return;const db=users();if(db.__botsSeeded||Object.values(db).filter(x=>x.bot).length>=100)return;
 const M=['Alexander','Dmitry','Maxim','Ivan','Artyom','Mikhail','Nikita','Egor','Kirill','Andrey','Ilya','Roman','Sergey','Vladimir','Pavel'];
 const F=['Anastasia','Maria','Darya','Anna','Ekaterina','Victoria','Polina','Alisa','Sofia','Elizaveta','Ksenia','Valeria','Yulia','Olga','Tatiana'];
@@ -4078,7 +4078,7 @@ const szRow=k=>`<div class="szr"><small>Size</small><input type="range" min="0.5
 function designSheet(){const off=localStorage.psDecorOff==='1';
 openSheet(`<div class="bar" style="justify-content:space-between"><b>Design settings</b><button class="ibtn" data-act="close">${ic('close')}</button></div><div class="sub">Combine the decorations any way you like, resize each one or turn them all off at once.</div><div class="grp">${swRow('🎛','#8e8e93','All decorations','Master switch','all',!off)}</div>${fxSheetHTML()}`)}
 document.addEventListener('input',e=>{const i=e.target;if(i&&i.dataset&&i.dataset.sz){const k=i.dataset.sz;localStorage['psSz_'+k]=i.value;decSzLoad();const l=$('#szv_'+k);if(l)l.textContent=Math.round(i.value*100)+'%';if(k==='palm'){const p=$('#decPalm');if(p)p.style.setProperty('--ps',decZ.palm)}if(k==='garl'){const g=$('#decGarl');if(g)g.innerHTML=garlandSVG()}}});
-function privacySheet(){openSheet(`<div class="bar" style="justify-content:space-between"><b>${X('Privacy')}</b><button class="ibtn" data-act="close">${ic('close')}</button></div><div class="grp">${row('user','#34c759',X('Accounts'),accList().length+' '+X('on this device'),'accounts')}${row('phone','#00e5ff',X('Devices'),X('View and sign out'),'devices')}${row('micoff','#8e8e93',X('Blocked'),blkList().length+' '+X('people'),'blockedList')}</div><div class="grp">${codeRow()}${backupRow()}</div>`)}
+function privacySheet(){openSheet(`<div class="bar" style="justify-content:space-between"><b>${X('Privacy')}</b><button class="ibtn" data-act="close">${ic('close')}</button></div><div class="grp">${row('user','#34c759',X('Accounts'),accList().length+' '+X('on this device'),'accounts')}${row('phone','#00e5ff',X('Devices'),X('View and sign out'),'devices')}${row('micoff','#8e8e93',X('Blocked'),blkList().length+' '+X('people'),'blockedList')}</div><div class="grp">${backupRow()}</div>`)}
 /* chat attach + camera */
 let camOvS=null,camOvFacing='environment',camOvMode='photo',camOvRec=null,camOvChunks=[],camOvT0=0,camOvTick=null;
 function attachSheetOld(){if(!chat)return;const d=mediaTarget();openSheet(`<div class="bar" style="justify-content:space-between"><b>Attach</b><button class="ibtn" data-act="close">${ic('close')}</button></div><div class="agrid"><div class="atile" data-act="attCam"><span>📷</span><small>Camera</small></div><label class="atile"><span>🖼</span><small>Photo</small><input type="file" id="attP" accept="image/*" multiple style="display:none"></label><label class="atile"><span>🎬</span><small>Video</small><input type="file" id="attV" accept="video/*" multiple style="display:none"></label></div><div class="sub">Camera: take photos or videos right here and switch cameras with the 🔄 button.</div>`);for(const i of document.querySelectorAll('#sheetBox #attP,#sheetBox #attV'))mediaPicks.set(i,d);const c=$('#sheetBox [data-act=attCam]');if(c)mediaMenus.set(c,d)}
@@ -4313,7 +4313,7 @@ case 'impMenu':deviceGate('Confirm it’s you to import the backup.').then(ok=>{
 case 'impTxtGo':impTxtGo();return true;
 case 'accAdd':try{localStorage.gAddFrom=me;sessionStorage.setItem('gAddFlow','1');localStorage.gView='chats';localStorage.removeItem('gChat');localStorage.removeItem('gChatMe')}catch(e){}logout(true);return true;
 
-case 'codeSheet':codeSheet(false);return true;
+case 'codeSheet':return true;
 case 'backupSheet':backupSheet();return true;
 case 'backupMenu':backupMenu();return true;
 case 'backupEnter':void backupRestoreFromMenu();return true;
