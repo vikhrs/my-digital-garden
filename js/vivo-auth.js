@@ -31,7 +31,11 @@ function mount(){
  const btn=document.getElementById('vivoGoogleButton'),status=document.getElementById('vivoGoogleStatus'),panel=document.getElementById('vivoGoogleProfile'),out=document.getElementById('vivoGoogleLogout');
  if(!btn||!status||!panel||!out)return;
  const show=(s)=>{status.textContent=s;};
- out.addEventListener('click',()=>{signOut();btn.hidden=false;panel.hidden=true;show('Выберите Google-аккаунт.');});
+ const form=document.getElementById('vivoUsernameForm'),input=document.getElementById('vivoUsername');
+ async function profileRequest(method,username){if(!session)throw Error('Сначала войдите через Google.');return json('/profile/me',{method,headers:{Authorization:'Bearer '+session.token,...(method==='POST'?{'Content-Type':'application/json'}:{})},...(method==='POST'?{body:JSON.stringify({username})}:{})});}
+ function renderProfile(p){if(!p||p.id!==session?.user.id)throw Error('Профиль не подтверждён.');form.hidden=!!p.username;show(p.username?'Аккаунт @'+p.username+' создан. Подключение чатов ещё не завершено.':'Выберите уникальное имя пользователя.');}
+ form.addEventListener('submit',async e=>{e.preventDefault();if(!session)return;const user=session.user.id;try{const p=await profileRequest('POST',input.value.trim().toLowerCase());if(session?.user.id===user)renderProfile(p);}catch(e){if(session?.user.id===user)show(e.message==='API: HTTP 409'?'Имя уже занято или было задано ранее.':e.message);}});
+ out.addEventListener('click',()=>{signOut();btn.hidden=false;panel.hidden=true;form.hidden=true;input.value='';show('Выберите Google-аккаунт.');});
  async function receive(result){
   if(busy)return;
   show('Проверяем аккаунт на Vivo…');
@@ -39,7 +43,7 @@ function mount(){
    const user=await signIn(result?.credential);
    document.getElementById('vivoGoogleName').textContent=user.name||user.email||user.id;
    btn.hidden=true;panel.hidden=false;
-   show('Аккаунт подтверждён. Подключение функций мессенджера к новому серверу ещё не завершено.');
+   const p=await profileRequest('GET');if(session?.user.id===user.id)renderProfile(p);
   }catch(e){show(e.name==='AbortError'?'Сервер не ответил за 25 секунд.':e instanceof TypeError?'Нет ответа API. Проверьте Vivo и Serveo.':e.message);}
  }
  if(location.origin!=='https://web.arevchat.com'){show('Google-вход доступен на web.arevchat.com.');return;}
