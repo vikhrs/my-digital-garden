@@ -1,0 +1,52 @@
+(function(){
+'use strict';
+const API='https://api.arevchat.com';
+const CLIENT_ID='3202816749-8dkl9baqef3cflpnjrcb3dmjevokpvo5.apps.googleusercontent.com';
+let session=null, busy=false, generation=0;
+async function json(path,options){
+ const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),25000);
+ try{
+  const res=await fetch(API+path,{...options,signal:controller.signal,mode:'cors',credentials:'omit',cache:'no-store',redirect:'error'});
+  if(!res.ok)throw Error('API: HTTP '+res.status);
+  if(!/application\/json/i.test(res.headers.get('content-type')||''))throw Error('API вернул не JSON. Проверьте Serveo.');
+  return await res.json();
+ }finally{clearTimeout(timer)}
+}
+async function signIn(credential){
+ if(typeof credential!=='string'||!credential)throw Error('Google не вернул токен.');
+ if(busy)throw Error('Вход уже выполняется.');
+ busy=true;session=null;const current=++generation;
+ try{
+  const result=await json('/auth/google',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({credential})});
+  if(typeof result.token!=='string'||!result.token||typeof result.user?.id!=='string'||!result.user.id)throw Error('Некорректный ответ авторизации.');
+  const me=await json('/auth/me',{headers:{Authorization:'Bearer '+result.token}});
+  if(me?.id!==result.user.id)throw Error('Аккаунт не подтверждён сервером.');
+  if(current!==generation)throw Error('Вход отменён.');
+  session={token:result.token,user:Object.freeze({id:me.id,name:String(me.name||''),email:String(me.email||'')})};
+  return session.user;
+ }finally{busy=false}
+}
+function signOut(){++generation;session=null;window.google?.accounts?.id?.disableAutoSelect();}
+function mount(){
+ const btn=document.getElementById('vivoGoogleButton'),status=document.getElementById('vivoGoogleStatus'),panel=document.getElementById('vivoGoogleProfile'),out=document.getElementById('vivoGoogleLogout');
+ if(!btn||!status||!panel||!out)return;
+ const show=(s)=>{status.textContent=s;};
+ out.addEventListener('click',()=>{signOut();btn.hidden=false;panel.hidden=true;show('Выберите Google-аккаунт.');});
+ async function receive(result){
+  if(busy)return;
+  show('Проверяем аккаунт на Vivo…');
+  try{
+   const user=await signIn(result?.credential);
+   document.getElementById('vivoGoogleName').textContent=user.name||user.email||user.id;
+   btn.hidden=true;panel.hidden=false;
+   show('Аккаунт подтверждён. Подключение функций мессенджера к новому серверу ещё не завершено.');
+  }catch(e){show(e.name==='AbortError'?'Сервер не ответил за 25 секунд.':e instanceof TypeError?'Нет ответа API. Проверьте Vivo и Serveo.':e.message);}
+ }
+ if(location.origin!=='https://web.arevchat.com'){show('Google-вход доступен на web.arevchat.com.');return;}
+ const script=document.createElement('script');
+ script.src='https://accounts.google.com/gsi/client';script.async=true;
+ script.onload=()=>{try{window.google.accounts.id.initialize({client_id:CLIENT_ID,callback:receive,ux_mode:'popup',auto_select:false});window.google.accounts.id.renderButton(btn,{theme:'outline',size:'large',text:'signin_with',shape:'pill',locale:'ru'});show('Выберите Google-аккаунт.');}catch(e){show('Не удалось запустить Google-вход.');}};
+ script.onerror=()=>show('Не удалось загрузить Google.');document.head.appendChild(script);
+}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mount,{once:true});else mount();
+})();
