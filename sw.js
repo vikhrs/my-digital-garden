@@ -91,7 +91,7 @@ const offlineResponse=()=>new Response(offlinePage,{status:503,headers:{'Content
 // Cache the immutable public application shell only. Never cache API, auth,
 // chat/media responses, user-specific navigations or cross-origin resources.
 const SHELL_PREFIX='arev-shell:'+app.pathname+':';
-const SHELL_CACHE=SHELL_PREFIX+'171-google-login';
+const SHELL_CACHE=SHELL_PREFIX+'172-google-startup';
 const SHELL_URL=new URL('index.html',app).href;
 const SHELL_FILES=[
  "manifest.webmanifest?v=2",
@@ -103,7 +103,7 @@ const SHELL_FILES=[
  "js/about.css?v=150",
  "js/directory.css?v=144-web1",
  "js/about.js?v=150",
- "js/startup.js?v=144-web1",
+ "js/startup.js?v=172-google",
  "js/instant-tap.js?v=144-web1",
  "js/supabase.js?v=144-web1",
  "js/peerjs.js?v=144-web1",
