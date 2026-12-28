@@ -7,7 +7,7 @@
  const valid=(u,profile,pid)=>username.test(u)&&!(profile?regBad(u):!pid&&regBad(u))&&!window.arevAccount.local(u,profile,pid);
  async function lookup(q,{exact=false,signal}={}){
   if(!username.test(q))return [];
-  const transport=window.AreVOriginalTransport?.active();
+  const transport=window.AreVOriginalBindings?.transport();
   if(!transport)throw Error('Sign in to ArevChat first');
   let data;
   try{data=exact?[await transport.lookup(q)]:await transport.search(q)}catch(e){if(exact&&(e.status===404||e.message==='API: HTTP 404'))return [];throw e}
@@ -27,7 +27,7 @@
    const img=local[u]?av(u,46):`<div class="av" style="width:46px;height:46px;font-size:19px">${esc((Array.from(d.nick)[0]||'?').toUpperCase())}</div>`;
    return `<button type="button" class="chat arev-directory-result" data-directory-user="${esc(u)}">${img}<span class="arev-directory-label"><b>${n}${vb(u)}</b><small>@${esc(u)}</small></span></button>`;
   }).join('');
-  const msg=state?.status==='pending'?locale('Ищем пользователей…','Searching for people…'):state?.status==='error'?locale('Поиск по серверу недоступен. Попробуй ещё раз.','Server search unavailable. Try again.'):
+  const msg=state?.status==='pending'?locale('Ищем пользователей…','Searching for people…'):state?.status==='error'?(state.retryable?locale('Нет связи с сервером. Поиск возобновится автоматически.','Server is temporarily unavailable. Search will retry.'):locale('Не удалось выполнить поиск. Попробуй ещё раз.','Search failed. Try again.')):
     !sorted.length&&q?(q.length<3?locale('Введи ещё символы','Type at least 3 characters'):username.test(q)?locale('Пользователь не найден','No users found'):locale('Введи @имя пользователя','Enter a username')):'';
   const notice=msg?`<div class="arev-directory-note" role="status">${esc(msg)}${state?.status==='error'?' <button type="button" data-directory-retry>'+esc(locale('Повторить','Retry'))+'</button>':''}</div>`:'';
   const html=cards+notice;
@@ -44,9 +44,9 @@
    query?.ctl.abort();clearTimeout(query?.timer);
    const state={q,owner,ctl:new AbortController(),status:'pending',rows:[]};query=state;
    state.timer=setTimeout(async()=>{
-    const slow=setTimeout(()=>state.ctl.abort(),6500);
+    const slow=setTimeout(()=>state.ctl.abort(),15000);
     try{state.rows=await lookup(q,{signal:state.ctl.signal});state.status='done';state.done=Date.now()}
-    catch(e){state.status='error'}
+    catch(e){state.status='error';state.retryable=e instanceof TypeError||e?.name==='AbortError'||/offline|failed to fetch|network|HTTP 50[234]/i.test(String(e?.message||''));if(state.retryable&&query===state&&me===owner&&view==='chats'&&norm(pq)===q){state.timer=setTimeout(()=>{if(query===state&&me===owner&&view==='chats'&&norm(pq)===q){query=null;drawPeople()}},12000)}}
     finally{clearTimeout(slow)}
     if(query===state&&me===owner&&view==='chats'&&norm(pq)===q)drawPeople();
    },240);
