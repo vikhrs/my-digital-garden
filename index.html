@@ -701,17 +701,24 @@ if(typeof window.AndroidHost?.launchShellRendered==='function'){
 <linearGradient id="g1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#00e5ff"/><stop offset="1" stop-color="#8b5cf6"/></linearGradient></defs></svg>
 
 <div id="auth">
-<div class="card" id="pageLogin">
-  <div class="logo">ArevChat</div><div class="sub" data-t="tagline"></div>
+<div id="pageLogin" class="vivo-flat-login">
+  <div class="vivoBrand"><img src="assets/icons/arevchat-launch-round.png" width="56" height="56" alt=""><h1>ArevChat</h1></div>
   <section id="accTiles" hidden inert></section>
   <div id="passBox" hidden inert style="display:none!important"><input id="lCode" autocomplete="off"></div>
-  <div id="rConsent"></div>
-  <div id="vivoGoogleButton" hidden></div>
-  <div id="vivoGoogleStatus" class="sub" role="status" aria-live="polite">Загрузка Google…</div>
-  <section id="vivoGoogleProfile" hidden><div id="vivoGoogleName" class="sub"></div><form id="vivoUsernameForm" hidden><label for="vivoUsername">Имя пользователя</label><input id="vivoUsername" required minlength="3" maxlength="20" pattern="[a-z0-9_]{3,20}" autocapitalize="none" autocomplete="off" placeholder="username"><button class="btn" type="submit">Продолжить</button></form><button type="button" class="btn ghost" id="vivoGoogleLogout">Выйти</button></section>
-  <script defer src="js/vivo-auth.js?v=3"></script>
-  <style>#vivoGoogleButton{display:flex;justify-content:center;margin:14px auto;width:100%;min-height:44px}#vivoGoogleButton[hidden],#vivoGoogleProfile[hidden],#vivoUsernameForm[hidden]{display:none!important}#vivoGoogleStatus:empty{display:none}#vivoGoogleStatus{line-height:1.45}#vivoUsernameForm label{font-size:13px}</style>
-  <div class="err" id="lErr"></div>
+  <div class="vivoActions">
+    <button id="vivoConsentStart" type="button" class="vivoGooglePill">Войти через Google</button>
+    <div id="vivoGoogleStatus" class="sub" role="status" aria-live="polite"></div>
+    <section id="vivoGoogleProfile" hidden><div id="vivoGoogleName" class="sub"></div><form id="vivoUsernameForm" hidden><label for="vivoUsername">Имя пользователя</label><input id="vivoUsername" required minlength="3" maxlength="20" pattern="[a-z0-9_]{3,20}" autocapitalize="none" autocomplete="off" placeholder="username"><button class="btn" type="submit">Продолжить</button></form><button type="button" class="btn ghost" id="vivoGoogleLogout">Выйти</button></section>
+    <div class="vivoLegalLinks"><a href="https://arevchat.com/privacy/" target="_blank" rel="noopener noreferrer">Конфиденциальность</a><a href="https://arevchat.com/terms/" target="_blank" rel="noopener noreferrer">Условия использования</a></div>
+    <div class="err" id="lErr"></div>
+  </div>
+  <dialog id="vivoConsentDialog" aria-labelledby="vivoConsentTitle">
+    <div class="vivoDialogHeading"><strong id="vivoConsentTitle">Вход через Google</strong><button type="button" id="vivoConsentClose" aria-label="Закрыть">×</button></div>
+    <div id="rConsent"></div>
+    <div id="vivoGoogleButton" hidden></div>
+    <div id="vivoConsentStatus" class="sub" role="status" aria-live="polite"></div>
+  </dialog>
+  <script defer src="js/vivo-auth.js?v=4"></script>
 </div>
 <div class="card hidden" id="pageReg" inert style="display:none!important">
   <div class="logo">ArevChat</div><div class="sub" data-t="register"></div>
@@ -7111,5 +7118,27 @@ const b=e.target.closest&&e.target.closest('[data-ib]');if(b){e.preventDefault()
 })();
 </script>
 <link rel="stylesheet" href="js/aurora.css?v=159-themed-subpages">
+<style id="vivoFlatLoginCss">
+html body #auth #pageLogin.vivo-flat-login {width:min(100%,420px);height:100%;min-height:360px;align-self:stretch;display:grid;grid-template-rows:minmax(0,1.1fr) auto minmax(0,.64fr) auto;grid-template-columns:100%;padding:12px 10px max(16px,env(safe-area-inset-bottom));margin:0;background:transparent!important;border:0!important;box-shadow:none!important;border-radius:0!important}
+html body #auth #pageLogin[hidden],html body #auth #pageLogin.hidden{display:none!important}
+#pageLogin .vivoBrand{grid-row:2;display:flex;align-items:center;justify-content:center;gap:12px;min-width:0;color:var(--ar-festive-title,#fae3aa)}
+#pageLogin .vivoBrand img{width:56px;height:56px;border-radius:50%;object-fit:contain;flex:none}
+#pageLogin .vivoBrand h1{font-size:clamp(29px,7vw,37px);font-weight:750;line-height:1;letter-spacing:-1.3px;margin:0;color:inherit}
+#pageLogin .vivoActions{grid-row:4;width:100%;text-align:center;align-self:end}
+#pageLogin .vivoGooglePill{min-height:54px;width:100%;display:flex;align-items:center;justify-content:center;gap:10px;border:0;border-radius:999px;background:#fff;color:#202124;font:650 16px system-ui,-apple-system,sans-serif;cursor:pointer;box-shadow:0 6px 24px #0002}
+#pageLogin .vivoGooglePill:active{transform:scale(.985)}
+#pageLogin .vivoLegalLinks{margin:22px 0 0;display:flex;justify-content:center;flex-wrap:wrap;gap:10px 20px;font-size:12px;line-height:1.55}
+#pageLogin .vivoLegalLinks a{color:var(--ar-muted,#c2d5ca);text-decoration:underline;text-underline-offset:3px}
+#pageLogin #vivoGoogleButton{display:flex;justify-content:center;margin:14px auto;width:100%;min-height:44px}
+#pageLogin [hidden]{display:none!important}
+#pageLogin #vivoGoogleStatus:empty,#pageLogin #vivoConsentStatus:empty,#pageLogin #lErr:empty{display:none!important}
+#pageLogin #vivoGoogleStatus,#pageLogin #vivoConsentStatus{line-height:1.45}
+#pageLogin #vivoUsernameForm label{font-size:13px}
+#pageLogin #vivoConsentDialog{color:var(--ar-text,#f4f4f4);background:var(--ar-card,#17372c);border:1px solid var(--ar-line,#496658);border-radius:24px;width:min(calc(100% - 32px),440px);padding:22px;max-height:calc(100dvh - 40px);overflow:auto;box-shadow:0 20px 70px #0006}
+#pageLogin #vivoConsentDialog::backdrop{background:#0009;backdrop-filter:blur(4px)}
+#pageLogin .vivoDialogHeading{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:19px}
+#pageLogin #vivoConsentClose{background:transparent;color:inherit;border:0;min-width:44px;min-height:44px;border-radius:50%;font:400 28px system-ui;cursor:pointer}
+@media(max-height:520px){html body #auth #pageLogin.vivo-flat-login{min-height:315px;grid-template-rows:minmax(0,.8fr) auto minmax(0,.3fr) auto}#pageLogin .vivoLegalLinks{margin-top:12px}}
+</style>
 <script type="module" src="web-call-push/messenger.mjs"></script>
 </body></html>
