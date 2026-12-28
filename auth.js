@@ -73,7 +73,7 @@ function mount(){
  window.visualViewport?.addEventListener('resize',fitLoginViewport,{passive:true});
  window.addEventListener('pageshow',fitLoginViewport);
 
- const buttonWidth=host=>Math.min(400,Math.max(200,Math.floor(host.parentElement?.clientWidth||page.clientWidth-32||360)));
+ const buttonWidth=host=>Math.min(400,Math.max(200,Math.floor((host.parentElement?.clientWidth||page.clientWidth-32||360)/1.25)-16));
  const stepOpen=()=>page.classList.contains('vivo-step-open');
  const modeNow=()=>stepOpen()?'register':'login';
  const show=s=>{(stepOpen()?notice:status).textContent=s;};
