@@ -4776,22 +4776,21 @@ function applyTimePicker(){
  w.value=toLocalInput(r.getTime());
  schedWhenUpd();closeTpk();
 }
+const msgMenuWords={en:{replyMsg:'Reply',fwdMsg:'Forward',pinMsg:'Pin',unpin:'Unpin',editMsg:'Edit',copyMsg:'Copy',delMine:'Delete for me',delMsg:'Delete for everyone',reactions:'Reactions'},ru:{replyMsg:'Ответить',fwdMsg:'Переслать',pinMsg:'Закрепить',unpin:'Открепить',editMsg:'Изменить',copyMsg:'Копировать',delMine:'Удалить у меня',delMsg:'Удалить у всех',reactions:'Реакции'},hy:{replyMsg:'Պատասխանել',fwdMsg:'Փոխանցել',pinMsg:'Ամրացնել',unpin:'Ապամրացնել',editMsg:'Խմբագրել',copyMsg:'Պատճենել',delMine:'Ջնջել ինձ մոտ',delMsg:'Ջնջել բոլորի մոտ',reactions:'Արձագանքներ'},el:{replyMsg:'Απάντηση',fwdMsg:'Προώθηση',pinMsg:'Καρφίτσωμα',unpin:'Ξεκαρφίτσωμα',editMsg:'Επεξεργασία',copyMsg:'Αντιγραφή',delMine:'Διαγραφή για εμένα',delMsg:'Διαγραφή για όλους',reactions:'Αντιδράσεις'},ar:{replyMsg:'رد',fwdMsg:'إعادة توجيه',pinMsg:'تثبيت',unpin:'إلغاء التثبيت',editMsg:'تعديل',copyMsg:'نسخ',delMine:'حذف لدي',delMsg:'حذف لدى الجميع',reactions:'التفاعلات'}};
+const msgMenuPaths={replyMsg:'<path d="M10 9 5 14l5 5M5 14h9a5 5 0 0 0 5-5V7"/>',fwdMsg:'<path d="m14 5 6 6-6 6M20 11h-8a7 7 0 0 0-7 7"/>',pinMsg:'<path d="m15 4 5 5-3 1-3 5-1 1-5-5 1-1 5-3 1-3ZM8 16l-4 4"/>',unpin:'<path d="m3 3 18 18M15 4l5 5-3 1-1 2M8 16l-4 4m7-8-2 2 4 4 1-2"/>',editMsg:'<path d="m14 5 5 5M5 19l4-1L20 7l-4-4L5 14z"/>',copyMsg:'<rect x="8" y="7" width="12" height="13" rx="2"/><path d="M16 7V5a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h2"/>',delMine:'<path d="M4 7h16M9 7V4h6v3m-9 0 1 13h10l1-13M10 10v7m4-7v7"/>',delMsg:'<path d="M4 7h16M9 7V4h6v3m-9 0 1 13h10l1-13M10 11l4 4m0-4-4 4"/>'};
 function msgMenu(id){
  const {m}=findMsg(id);if(!m)return;
- const own=m.from===me;
- const rx=m.rx||{};
- let h='<div class="prx">'+RX.map(e=>'<button type="button" data-act="rx" data-id="'+id+'" data-v="'+e+'" aria-pressed="'+(rx[me]===e)+'"'+(rx[me]===e?' class="on"':'')+'>'+e+'</button>').join('')+'</div>';
+ const own=m.from===me,rx=m.rx||{},words=msgMenuWords[lang]||msgMenuWords.en;
+ const act=(a,label=a,red=false)=>'<button type="button" class="pi'+(red?' red':'')+'" data-act="'+a+'" data-id="'+esc(String(id))+'"><svg class="menu-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">'+msgMenuPaths[label]+'</svg><span class="menu-label" data-nt>'+esc(words[label])+'</span></button>';
+ let h='<div class="prx" role="group" aria-label="'+esc(words.reactions)+'">'+RX.map(e=>'<button type="button" data-act="rx" data-id="'+esc(String(id))+'" data-v="'+e+'" aria-label="'+e+'" aria-pressed="'+(rx[me]===e)+'"'+(rx[me]===e?' class="on"':'')+'>'+e+'</button>').join('')+'</div>';
  if(m.kind!=='call'){
- h+='<div class="pi" data-act="replyMsg" data-id="'+id+'"><span>↩️</span>Reply</div>';
- h+='<div class="pi" data-act="fwdMsg" data-id="'+id+'"><span>➦</span>Forward</div>';
- h+='<div class="pi" data-act="pinMsg" data-id="'+id+'"><span>📌</span>'+(m.pin?t('unpin'):t('pin'))+'</div>';
- if(own&&m.text&&!m.kind&&!m.mid&&!m.fav&&!m.sys)h+='<div class="pi" data-act="editMsg" data-id="'+id+'"><span>✏️</span>Edit</div>';
- if(m.text)h+='<div class="pi" data-act="copyMsg" data-id="'+id+'"><span>📋</span>'+t('copy')+'</div>';
- h+='<div class="pi red" data-act="delMine" data-id="'+id+'"><span>🗑️</span>Delete for me</div>';
- if(own)h+='<div class="pi red" data-act="delMsg" data-id="'+id+'"><span>🗑️</span>Delete from everyone</div>';
+ h+='<div class="menu-actions">'+act('replyMsg')+act('fwdMsg')+act('pinMsg',m.pin?'unpin':'pinMsg');
+ if(own&&m.text&&!m.kind&&!m.mid&&!m.fav&&!m.sys)h+=act('editMsg');
+ if(m.text)h+=act('copyMsg');
+ h+='</div><div class="menu-destructive">'+act('delMine','delMine',true)+(own?act('delMsg','delMsg',true):'')+'</div>';
  }
- const p=popShow(h,'msg',true);
- if(m.kind==='call'&&(m.dir==='out'||m.st==='missed'))p.classList.add('arev-call-reactions');
+ const p=popShow(h,'msg arev-modern-msg',true);document.querySelector('#popBk')?.classList.add('arev-message-backdrop');
+ if(m.kind==='call')p.classList.add('arev-call-reactions');
  let el=null;try{el=document.querySelector('#ml :is(.bubble,.callmsg)[data-id="'+CSS.escape(String(id))+'"]')}catch(e){}
  const W=window.innerWidth,H=window.innerHeight,w=p.offsetWidth,ph=p.offsetHeight;
  if(el){
@@ -7234,7 +7233,7 @@ document.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest
 const b=e.target.closest&&e.target.closest('[data-ib]');if(b){e.preventDefault();const o=document.getElementById('ibr');if(b.dataset.ib==='x')close();else if(o)window.open(o.dataset.u,'_blank','noopener')}},true);
 })();
 </script>
-<link rel="stylesheet" href="js/aurora.css?v=200-ruby">
+<link rel="stylesheet" href="js/aurora.css?v=201-message-menu">
 <style id="vivoFlatLoginCss">
 html body #auth #pageLogin.vivo-flat-login {position:relative;width:min(100%,436px);height:100%;min-height:360px;align-self:stretch;display:grid;grid-template-rows:minmax(0,1.1fr) auto minmax(0,.64fr) auto;grid-template-columns:100%;padding:12px 10px max(16px,env(safe-area-inset-bottom));margin:0;background:transparent!important;border:0!important;box-shadow:none!important;border-radius:0!important}
 html body #auth #pageLogin[hidden],html body #auth #pageLogin.hidden{display:none!important}

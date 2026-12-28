@@ -1109,3 +1109,23 @@ html[data-appearance]:not([data-appearance="winter"]):is([data-theme="dark"],[da
 /* Ruby: a non-seasonal warm burgundy palette. */
 html[data-appearance="ruby"][data-theme="dark"]{--ap-bg:#1e1219;--ap-card:#321e29;--ap-raised:#472836;--ap-line:#654252;--ap-text:#fff0f3;--ap-muted:#e0bac5;--ap-accent:#f8b0bc;--ap-on:#391b27;--ap-wash:#572438;--ap-send:#6a3044;--ap-send-edge:#8f5268;--ap-surface:#482737}
 html[data-appearance="ruby"][data-theme="light"]{--ap-bg:#fff2f4;--ap-card:#fffafa;--ap-raised:#f7dfe6;--ap-line:#e6c1cd;--ap-text:#4c2636;--ap-muted:#80596a;--ap-accent:#a13d58;--ap-on:#fff;--ap-wash:#f5d5df;--ap-send:#f5dbe3;--ap-send-edge:#d9a8b8;--ap-surface:#fff8fa}
+
+/* Compact contextual message menu. Local reaction and action dispatch remain unchanged. */
+html:is([data-theme="dark"],[data-theme="light"],:root) body #pop.msg.arev-modern-msg {
+ width:min(320px,calc(100vw - 20px));min-width:0!important;max-width:calc(100vw - 20px)!important;max-height:calc(100dvh - 24px);padding:7px!important;overflow-y:auto;overscroll-behavior:contain;border-radius:22px!important;
+ background:linear-gradient(150deg,color-mix(in srgb,var(--ar-raised,var(--card)) 65%,var(--ar-card,var(--card))),var(--ar-card,var(--card)))!important;color:var(--ar-text,var(--text))!important;
+ border:1px solid color-mix(in srgb,var(--ar-line,var(--line)) 85%,transparent)!important;box-shadow:0 12px 40px #0005,inset 0 1px 0 #ffffff17!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;
+}
+html body #popBk.big.arev-message-backdrop {background:rgba(0,0,0,.32)!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+html body #pop.msg.arev-modern-msg .prx {display:grid;grid-template-columns:repeat(8,minmax(34px,1fr));gap:1px;width:100%;min-width:0;padding:2px 0 7px;margin:0 0 3px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;border-bottom:1px solid var(--ar-line,var(--line))}
+html body #pop.msg.arev-modern-msg .prx::-webkit-scrollbar {display:none}
+html body #pop.msg.arev-modern-msg .prx button{min-width:34px;min-height:44px;padding:0;border-radius:12px;font-size:23px}
+html body #pop.msg.arev-modern-msg.arev-call-reactions .prx{border:0;padding:0;margin:0}
+html body #pop.msg.arev-modern-msg .menu-actions,html body #pop.msg.arev-modern-msg .menu-destructive{display:grid;gap:1px}
+html body #pop.msg.arev-modern-msg .menu-destructive{margin-top:4px;padding-top:4px;border-top:1px solid var(--ar-line,var(--line))}
+html:is([data-theme="dark"],[data-theme="light"],:root) body #pop.msg.arev-modern-msg button.pi{display:flex;width:100%;min-height:42px;gap:12px;align-items:center;padding:8px 11px;border:0;border-radius:11px;background:transparent;color:var(--ar-text,var(--text));text-align:start;font:500 14px/1.35 system-ui,sans-serif;cursor:pointer;white-space:normal;touch-action:manipulation}
+html body #pop.msg.arev-modern-msg .pi .menu-icon{width:20px;height:20px;flex:none;color:var(--ar-accent,var(--a))}
+html body #pop.msg.arev-modern-msg .pi .menu-label{font:inherit;width:auto;text-align:start;min-width:0;flex:1;overflow-wrap:anywhere;white-space:normal}
+html body #pop.msg.arev-modern-msg .pi:is(:active,:focus-visible){background:color-mix(in srgb,var(--ar-accent,var(--a)) 12%,transparent);outline:none}
+html:is([data-theme="dark"],[data-theme="light"],:root) body #pop.msg.arev-modern-msg .pi.red,html body #pop.msg.arev-modern-msg .pi.red .menu-icon{color:var(--ar-alert,var(--red,#ff8294))!important}
+html[dir="rtl"] body #pop.msg.arev-modern-msg .pi .menu-icon{transform:scaleX(-1)}
