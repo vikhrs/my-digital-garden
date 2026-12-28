@@ -91,7 +91,7 @@ const offlineResponse=()=>new Response(offlinePage,{status:503,headers:{'Content
 // Cache the immutable public application shell only. Never cache API, auth,
 // chat/media responses, user-specific navigations or cross-origin resources.
 const SHELL_PREFIX='arev-shell:'+app.pathname+':';
-const SHELL_CACHE=SHELL_PREFIX+'199-original-vivo-appearance';
+const SHELL_CACHE=SHELL_PREFIX+'200-original-vivo-ruby';
 const SHELL_URL=new URL('index.html',app).href;
 const SHELL_FILES=[
  "manifest.webmanifest?v=2",
@@ -130,7 +130,7 @@ const SHELL_FILES=[
  "js/vivo-original-backup.js?v=original-vivo-1",
  "js/vivo-original-backup-ui.js?v=original-vivo-1",
  "js/vivo-original-push.js?v=original-vivo-1",
- "js/aurora.css?v=199-appearance",
+ "js/aurora.css?v=200-ruby",
  "assets/icons/arevchat-pwa-192.png",
  "assets/icons/arevchat-pwa-512.png",
  "assets/audio/arev-ringback.mp3",
