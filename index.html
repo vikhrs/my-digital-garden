@@ -33,7 +33,6 @@ html.arev-boot,html.arev-boot body{background:#06110e}
 html.arev-web #arevBoot{display:none!important}
 html.arev-web.arev-web-restore:not(.hasme) #auth{display:none!important}
 html.arev-web.arev-web-restore:not(.hasme) #app{display:flex!important;pointer-events:none;user-select:none}
-html.arev-web.arev-web-restore:not(.hasme) #screen:empty::before{content:'';display:block;height:105px;margin:12px 4px;background:linear-gradient(90deg,transparent 58px,color-mix(in srgb,var(--text,#eee) 12%,transparent) 58px 195px,transparent 195px) 0 8px/100% 10px no-repeat,linear-gradient(90deg,transparent 58px,color-mix(in srgb,var(--text,#eee) 7%,transparent) 58px 250px,transparent 250px) 0 30px/100% 8px no-repeat,radial-gradient(circle at 22px 23px,color-mix(in srgb,var(--text,#eee) 10%,transparent) 21px,transparent 22px) 0 0/100% 48px repeat-y;opacity:.7}
 
 html.arev-boot #auth,html.arev-boot #app{visibility:hidden!important}
 html:is(.arev-boot,.arev-opened) #arevBoot{position:fixed;inset:0;z-index:2147483647;display:grid;place-items:center;background:#06110e;color:#eef3f8;font:500 14px system-ui}
@@ -803,7 +802,7 @@ if(typeof window.AndroidHost?.launchShellRendered==='function'){
   <script defer src="js/vivo-original-gifts.js?v=original-vivo-1"></script>
   <script defer src="js/vivo-original-stories.js?v=original-vivo-1"></script>
   <script defer src="js/vivo-original-favorites.js?v=original-vivo-1"></script>
-  <script defer src="js/vivo-original-bindings.js?v=original-vivo-1"></script>
+  <script defer src="js/vivo-original-bindings.js?v=original-vivo-5"></script>
   <script defer src="js/vivo-original-backup.js?v=original-vivo-1"></script>
   <script defer src="js/vivo-original-backup-ui.js?v=original-vivo-1"></script>
   <script defer src="js/vivo-original-push.js?v=original-vivo-1"></script>
@@ -824,7 +823,7 @@ if(typeof window.AndroidHost?.launchShellRendered==='function'){
 
 <div id="app">
   <div id="arevAudioDock" hidden><button type="button" id="arevAudioPill" data-act="expandCall"><span id="arevAudioGlyph"></span><span id="arevAudioTime">0:00</span></button></div>
-  <header><div class="logo">ArevChat</div><button id="backupChatMenu" class="ibtn" type="button" aria-label="Menu" data-act="backupMenu" style="margin-left:auto;display:none"><svg class="i" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="12" cy="19" r="1.7"/></svg></button><div id="meAv"></div></header>
+  <header><div class="logo" id="arevSectionTitle" data-nt>Chat</div><button id="backupChatMenu" class="ibtn" type="button" aria-label="Menu" data-act="backupMenu" style="margin-left:auto;display:none"><svg class="i" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="12" cy="19" r="1.7"/></svg></button><div id="meAv"></div></header>
   <div id="screen"></div>
   <div id="rpBar" style="display:none"><div class="rpq"><b id="rpN"></b><span id="rpX"></span></div><button class="ibtn" data-act="rpCancel">✕</button></div>
   <div id="composer"><button type="button" class="ibtn" data-act="attach" id="attB" aria-haspopup="true"><span id="attIc"></span></button><input type="file" id="attIn" accept="image/*,video/*" style="display:none"><textarea id="cIn" data-p="message" maxlength="1500" rows="1" enterkeyhint="enter" autocapitalize="sentences"></textarea><button class="ibtn" data-act="sched" id="schedB" title="Scheduled send"></button><button class="ibtn" data-act="recCircle" id="recCB"></button><button class="ibtn" data-act="recVoice" id="recVB"></button><button class="ibtn accent" data-act="send" id="sendB"></button></div>
@@ -988,7 +987,9 @@ async function hashPw(pw,salt){try{const b=new TextEncoder().encode(salt+':'+pw)
 
 function applyCustom(){const r=document.documentElement.style,keys={bg:'--bg',card:'--card',text:'--text',a:'--a',a2:'--a2'};if(theme==='custom'){const c=customTheme();Object.keys(keys).forEach(k=>r.setProperty(keys[k],c[k]))}else Object.values(keys).forEach(v=>r.removeProperty(v))}
 function customTheme(){let c={};try{c=JSON.parse(localStorage.psCustom||'{}')}catch(e){}return Object.assign({bg:'#05030f',card:'#0e0a26',text:'#ece8ff',a:'#00e5ff',a2:'#8b5cf6'},c)}
-function applyAll(){try{fixSysLang()}catch(e){}document.documentElement.dataset.theme=theme;(function(){var f=appFont,id='gf_'+f.replace(/\W/g,'');if(!document.getElementById(id)){var l=document.createElement('link');l.id=id;l.rel='stylesheet';l.href='https://fonts.googleapis.com/css2?family='+encodeURIComponent(f).replace(/%20/g,'+')+':wght@400;500;600;700;800&display=swap';document.head.appendChild(l)}document.documentElement.style.setProperty('--font',"'"+f+"','Noto Sans Armenian','Noto Sans Arabic',system-ui,sans-serif")})();applyCustom();document.documentElement.lang=lang;document.documentElement.dir=RTL.includes(lang)?'rtl':'ltr';
+const arevSectionTitles={en:{chats:'Chat',profile:'Profile',settings:'Settings',games:'Games',mesh:'Mesh'},ru:{chats:'Чаты',profile:'Профиль',settings:'Настройки',games:'Игры',mesh:'Mesh'},hy:{chats:'Զրույց',profile:'Պրոֆիլ',settings:'Կարգավորումներ',games:'Խաղեր',mesh:'Mesh'},el:{chats:'Συνομιλία',profile:'Προφίλ',settings:'Ρυθμίσεις',games:'Παιχνίδια',mesh:'Mesh'},ar:{chats:'الدردشة',profile:'الملف الشخصي',settings:'الإعدادات',games:'الألعاب',mesh:'Mesh'}};
+function updateSectionTitle(){const el=$('#arevSectionTitle');if(!el)return;const words=arevSectionTitles[lang]||arevSectionTitles.en,word=words[view]||words.chats;if(el.textContent!==word)el.textContent=word;}
+function applyAll(){updateSectionTitle();try{fixSysLang()}catch(e){}document.documentElement.dataset.theme=theme;(function(){var f=appFont,id='gf_'+f.replace(/\W/g,'');if(!document.getElementById(id)){var l=document.createElement('link');l.id=id;l.rel='stylesheet';l.href='https://fonts.googleapis.com/css2?family='+encodeURIComponent(f).replace(/%20/g,'+')+':wght@400;500;600;700;800&display=swap';document.head.appendChild(l)}document.documentElement.style.setProperty('--font',"'"+f+"','Noto Sans Armenian','Noto Sans Arabic',system-ui,sans-serif")})();applyCustom();document.documentElement.lang=lang;document.documentElement.dir=RTL.includes(lang)?'rtl':'ltr';
 $$('[data-t]').forEach(e=>e.textContent=t(e.dataset.t));$$('[data-p]').forEach(e=>e.placeholder=t(e.dataset.p));
 $$('.nb').forEach(b=>b.innerHTML=ic({chats:'chat',mesh:'mesh',profile:'user',settings:'gear'}[b.dataset.view]));
 $('#sendB').innerHTML=ic('send');if($('#schedB'))$('#schedB').innerHTML=ic('clock');if($('#attIc'))$('#attIc').innerHTML=ic('clip');$('#attB').setAttribute('aria-label',lang==='ru'?'Прикрепить':'Attach');$('#recVB').innerHTML=ic('mic');$('#recCB').innerHTML=ic('cam');$('#recX').innerHTML=ic('close');$('#recS').innerHTML=ic('send');}
@@ -1104,7 +1105,7 @@ const avg=p=>{const v=Object.values(p.ratings||{});return v.length?(v.reduce((a,
 
 
 function render(){try{renderInner();updateNavBadge()}catch(e){console.error(e);$('#screen').innerHTML='<div class="card"><b>Error</b><div class="sub">'+esc(e.message)+'</div></div>'}}
-function renderInner(){const nv=document.querySelector('nav');if(nv)nv.style.display=view==='chat'?'none':'';const hd=document.querySelector('#app>header');if(hd)hd.style.display=view==='chat'?'none':'';const bm=$('#backupChatMenu');if(bm){bm.style.display=view==='chats'?'':'none';bm.setAttribute('aria-label',codeWord('Меню','Menu'))}const s=$('#screen');if(view!=='profile'||s.__agProfileOwner!==me||!s.querySelector('.hero')){s.className='';s.innerHTML='';s.__agProfileOwner=null}$('#composer').style.display='none';
+function renderInner(){updateSectionTitle();const nv=document.querySelector('nav');if(nv)nv.style.display=view==='chat'?'none':'';const hd=document.querySelector('#app>header');if(hd)hd.style.display=view==='chat'?'none':'';const bm=$('#backupChatMenu');if(bm){bm.style.display=view==='chats'?'':'none';bm.setAttribute('aria-label',codeWord('Меню','Menu'))}const s=$('#screen');if(view!=='profile'||s.__agProfileOwner!==me||!s.querySelector('.hero')){s.className='';s.innerHTML='';s.__agProfileOwner=null}$('#composer').style.display='none';
 if(view==='chats')return renderChats();
 if(view==='chat')return renderChat();
 if(view==='profile')return renderProfile();
