@@ -31,11 +31,15 @@ jobs:
           mkdir -p "$site"
           git archive HEAD -- \
             index.html admin.html db.js manifest.webmanifest sw.js assets css js \
+            vivo-clean/index.html vivo-clean/style.css vivo-clean/auth.js vivo-clean/consent.js \
+            vivo-clean/messenger.js vivo-clean/icon.png \
             web-call-push/binding-store.js web-call-push/call-events.js \
             web-call-push/client.mjs web-call-push/firebase-config.js \
             web-call-push/messenger.mjs web-call-push/sw.js |
             tar -x -C "$site"
           test -s "$site/index.html"
+          test -s "$site/vivo-clean/index.html"
+          test -s "$site/vivo-clean/messenger.js"
           test -s "$site/js/device-auth.js"
           test -s "$site/js/directory.js"
           test -s "$site/js/history-transfer.js"
