@@ -24,7 +24,7 @@
  const content=async()=>{
   if(typeof authPage!=='function'||typeof codeEnsure!=='function'||typeof window.arevSignupConsent?.read!=='function')throw Error('startup assets');
   await window.arevInitialRender;
-  if(!document.getElementById('pageLogin')?.querySelector('[data-act=loginMenu]'))throw Error('startup layout');
+  if(!document.getElementById('pageLogin')?.querySelector('[data-act=loginMenu], #vivoGoogleButton'))throw Error('startup layout');
  };
  Promise.all([content(),window.__arevLaunchReady]).then(()=>{
   if(failed)return;
