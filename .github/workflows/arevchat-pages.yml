@@ -25,12 +25,15 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          for f in auth.js complete-ui.js consent.js device-vault.js drive-backup.js features.js group-call.js messenger.js original-icons.js original-shell.js sw.js server/*.cjs; do node --check "$f"; done
+          for f in auth.js complete-ui.js consent.js device-vault.js drive-backup.js features.js favorites.js organizations-ui.js group-call.js messenger.js original-icons.js original-shell.js sw.js server/*.cjs; do node --check "$f"; done
           node tests/vivo-devices.cjs
           node tests/vivo-gifts.cjs
           node tests/vivo-main.cjs
           node tests/vivo-account.cjs
-          if grep -Ei 'supabase\.co|supabase\.createClient|@supabase' index.html auth.js complete-ui.js device-vault.js drive-backup.js features.js group-call.js messenger.js original-shell.js sw.js; then exit 1; fi
+          node tests/vivo-favorites.cjs
+          node tests/vivo-gift-games.cjs
+          node tests/vivo-organizations.cjs
+          if grep -Ei 'supabase\.co|supabase\.createClient|@supabase' index.html auth.js complete-ui.js device-vault.js drive-backup.js features.js favorites.js organizations-ui.js group-call.js messenger.js original-shell.js sw.js; then exit 1; fi
       - name: Stage public web files
         shell: bash
         run: |
@@ -39,7 +42,7 @@ jobs:
           mkdir -p "$site"
           git archive HEAD -- \
             index.html admin.html auth.js complete-ui.js consent.js device-vault.js \
-            drive-backup.js features.js gifts.svg group-call.js icon.png manifest.webmanifest \
+            drive-backup.js features.js favorites.js organizations-ui.js gifts.svg group-call.js icon.png manifest.webmanifest \
             messenger.js original-appearance.css original-icons.js original-shell.js style.css sw.js \
             assets/icons/arevchat-launch-round.png assets/icons/arevchat-pwa-192.png assets/icons/arevchat-pwa-512.png | tar -x -C "$site"
           test -s "$site/index.html"

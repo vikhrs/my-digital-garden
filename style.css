@@ -376,3 +376,47 @@ html[data-ui-density=compact] #messenger #chats li button{min-height:59px;paddin
 html[data-decor=on] #messenger #profilePanel .hero::after{content:"";position:absolute;inset:0;pointer-events:none;z-index:-1;background:radial-gradient(circle at 12% 18%,rgba(180,198,255,.55) 0 1px,transparent 2px),radial-gradient(circle at 84% 29%,rgba(180,198,255,.42) 0 1.5px,transparent 2.5px),radial-gradient(circle at 74% 77%,rgba(180,198,255,.38) 0 1px,transparent 2px);animation:prismTwinkle 4s ease-in-out infinite alternate}
 @keyframes prismTwinkle{from{opacity:.3}to{opacity:1}}
 @media(prefers-reduced-motion:reduce){html[data-decor=on] #messenger #profilePanel .hero::after{animation:none}}
+
+/* Native chat shortcuts and private notes, retaining Prism. */
+#messenger #specialChats{order:5;display:flex;flex-direction:column;min-height:0}#messenger #specialChats[hidden],#messenger #sidebar.archive-mode #specialChats{display:none!important}#messenger #specialChats .specialChat{width:100%;display:flex;align-items:center;text-align:left;gap:12px;padding:12px 3px;min-height:68px;border:0;border-bottom:1px solid var(--pr-line)!important;background:transparent!important;color:var(--pr-text)}#messenger #specialChats .archiveGlyph img{width:40px;height:40px;border-radius:50%;object-fit:contain}#messenger .specialDialog{width:min(calc(100vw - 24px),520px);max-height:88dvh;overflow:hidden;padding:0!important;display:flex;flex-direction:column;gap:0}#messenger .specialDialog:not([open]){display:none}#messenger .specialHead{display:flex;align-items:center;gap:10px;padding:10px 12px;border-bottom:1px solid var(--pr-line);font-size:17px}#messenger .specialHead strong{flex:1}#messenger .specialMessages{min-height:160px;max-height:55dvh;overflow:auto;display:flex;flex-direction:column;gap:10px;padding:14px}#messenger .specialMessages .bubble{display:flex;flex-direction:column;padding:10px 12px;border:1px solid var(--pr-line);border-radius:16px;gap:6px;max-width:90%;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--pr-text);background:var(--pr-card)}#messenger .favoriteBubble{align-self:flex-end;background:var(--pr-send)!important}#messenger .accountEvent{align-self:flex-start}#messenger .specialMessages small{font-size:11px;color:var(--pr-muted)}#messenger .specialDialog>.status{margin:8px 14px}#messenger #favoriteForm{border-top:1px solid var(--pr-line);display:flex;align-items:flex-end;gap:8px;padding:12px}#messenger #favoriteDraft{flex:1;min-width:0;resize:vertical;max-height:120px}#messenger #favoriteForm button{width:auto;min-width:65px;margin:0}#messenger #favoritesMessages .linkBtn{align-self:flex-end;padding:6px 8px;min-height:32px}
+#messenger .favoriteFileBar{display:flex;gap:12px;padding:4px 14px}#messenger .favoriteFileBar [hidden]{display:none!important}#messenger .favoriteMedia{display:flex;flex-direction:column;gap:6px;max-width:100%}#messenger .favoriteMedia img,#messenger .favoriteMedia video{max-width:100%;max-height:250px;object-fit:contain;border-radius:12px}#messenger .favoriteMedia audio{max-width:100%}
+
+/* FREE_GIFT_GAMES_START */
+#giftDialog .giftGames{border:1px solid var(--pr-line,#343847);border-radius:20px;padding:13px;margin:17px 0;background:var(--pr-bg,#0d0e13)}
+#giftDialog .giftGames h3{margin:0 0 7px;letter-spacing:-.02em}
+#giftDialog #giftTickets{font-size:13px;color:var(--pr-accent,#aebeff);font-variant-numeric:tabular-nums;margin:0 0 12px}
+#giftDialog .giftWheelWrap{position:relative;width:min(100%,240px);aspect-ratio:1;margin:7px auto 16px}
+#giftDialog #giftWheel{width:100%;height:100%;display:grid;place-items:center;transform-origin:50% 50%}
+#giftDialog #giftWheel>svg{width:100%;height:100%;display:block}
+#giftDialog #giftWheel .giftArt{animation:none!important;filter:none}
+#giftDialog .giftWheelPointer{position:absolute;z-index:2;top:-3px;left:calc(50% - 9px);width:18px;height:20px;clip-path:polygon(0 0,100% 0,50% 100%);background:var(--pr-accent,#aebeff)}
+#giftDialog #giftSpinResult{font-size:13px;min-height:1.2em;color:var(--pr-text,#f6f7fb);margin:8px 0}
+#giftDialog #giftSpin:disabled{opacity:.5}
+#giftDialog .giftGamesInfo{font-size:12px;line-height:1.5;color:var(--pr-muted,#abb2c4)}
+#giftDialog .giftTasksPanel{margin:13px 0 0;border-top:1px solid var(--pr-line,#343847);padding:11px 0 0}
+#giftDialog .giftTasksPanel summary{cursor:pointer;min-height:34px;font-weight:650;color:var(--pr-text,#f6f7fb)}
+#giftDialog .giftTaskRow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;padding:11px 0;border-bottom:1px solid var(--pr-line,#343847)}
+#giftDialog .giftTaskInfo{display:grid;gap:5px;min-width:0}
+#giftDialog .giftTaskInfo strong{font-size:12px;white-space:normal;overflow-wrap:anywhere}
+#giftDialog .giftTaskInfo small{font-size:11px;color:var(--pr-muted,#abb2c4)}
+#giftDialog .giftTaskInfo progress{appearance:none;accent-color:var(--pr-accent,#aebeff);display:block;height:5px;width:100%;border:0;border-radius:4px;overflow:hidden;background:var(--pr-panel,#1d202c)}
+#giftDialog .giftTaskInfo progress::-webkit-progress-bar{background:var(--pr-panel,#1d202c)}
+#giftDialog .giftTaskInfo progress::-webkit-progress-value{background:var(--pr-accent,#aebeff)}
+#giftDialog .giftTaskRow button{font-size:12px;min-height:40px;padding:8px 10px;border:1px solid var(--pr-line,#343847);border-radius:12px;background:var(--pr-panel,#1d202c)!important;white-space:nowrap;max-width:126px}
+#giftDialog .giftTaskRow button:disabled{opacity:.48}
+/* FREE_GIFT_GAMES_END */
+
+/* Verification / organization features — matching Prism surfaces. */
+#messenger .arFeatureDialog{max-width:min(440px,calc(100vw - 28px))}
+#messenger .arFeatureDialog label{display:grid;gap:8px;margin:14px 0}
+#messenger .arFeatureDialog textarea{min-height:80px;width:100%;resize:vertical}
+#messenger .arFeatureDialog label:has(input[type=checkbox]){grid-template-columns:1fr auto;align-items:start}
+#messenger .arFeatureDialog select,#messenger .arFeatureDialog input:not([type=checkbox]){width:100%;min-width:0}
+#messenger .arFeatureDialog .primary{margin:8px 0}
+#messenger .arVerifiedBadges{display:inline-flex;gap:5px;margin-left:6px;vertical-align:middle;align-items:center}
+#messenger .arVerifyBadge{color:#121724;background:var(--badge-color);display:inline-grid;place-items:center;font-size:12px;font-weight:800;border-radius:50%;width:19px;height:19px;flex-shrink:0}
+#messenger .arFeaturesLabel{display:block;color:var(--muted);padding:10px 0 4px}
+#messenger .arFeatures .rowGlyph{color:var(--accent)}
+#messenger #adminContent video{max-width:100%;max-height:300px;border:1px solid var(--line);border-radius:8px}
+
+#messenger #specialChats{order:5}#messenger #chats{order:6}#messenger #empty{order:7}#messenger .arFeaturesLabel{display:block;color:var(--pr-muted);margin:7px 0 2px}
