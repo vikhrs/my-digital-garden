@@ -346,3 +346,33 @@ html body #messenger:not([hidden]){height:100dvh!important;max-height:none!impor
 #messenger .archiveChevron{color:var(--pr-muted);font-size:22px;padding-right:6px}
 #messenger #sidebar.archive-mode #storyBar{display:none}
 #messenger #sidebar.archive-mode #newGroup{visibility:hidden}
+/* Remove duplicate brand header from the authenticated screens. */
+html body #messenger:not([hidden]),html:not([data-theme=light]):not([data-theme=blue]):not([data-theme=red]) body #messenger:not([hidden]){grid-template-rows:0 minmax(0,1fr) 0!important}
+html body #messenger.in-chat:not([hidden]),html:not([data-theme=light]):not([data-theme=blue]):not([data-theme=red]) body #messenger.in-chat:not([hidden]){grid-template-rows:0 minmax(0,1fr)!important}
+#messenger #sidebar,#messenger #profilePanel,#messenger #settingsPanel,#messenger #conversation{grid-row:2}
+#messenger #settingsPanel .sectionHeading{font-size:30px;letter-spacing:-.04em;margin:0 0 18px;font-weight:740;color:var(--pr-text)}
+#messenger #securityDialog .settingsRows{gap:0;border-bottom:1px solid var(--pr-line);margin:14px 0}
+#messenger #securityDialog .archiveGlyph,#messenger #securityDialog .rowGlyph{width:36px;height:36px;border:1px solid var(--pr-line);border-radius:11px;color:var(--pr-accent);display:grid;place-items:center;flex:none}
+#messenger #securityDialog .rowGlyph svg{width:22px;height:22px}
+#messenger #securityDialog .settingsRows button{display:flex;align-items:center;gap:12px;padding:12px 0;border:0;border-bottom:1px solid var(--pr-line);border-radius:0;background:transparent;color:var(--pr-text)}
+#messenger #securityDialog .settingsRows .grow{flex:1}
+#messenger #securityDialog .settingsRows .grow b,#messenger #securityDialog .settingsRows .grow small{display:block}
+#messenger #securityDialog .settingsRows .grow small{color:var(--pr-muted);font-size:12px;margin-top:3px}
+#messenger #securityDialog .danger{width:100%;margin-top:5px}
+#messenger #securityDialog .linkBtn,#messenger #notificationsDialog .linkBtn,#messenger #designDialog .linkBtn,#messenger #chatSettingsDialog .linkBtn,#messenger #languageDialog .linkBtn{display:block;width:100%;text-align:center}
+#messenger dialog label:has(input[type=checkbox]){display:flex;align-items:center;gap:12px;line-height:1.55;min-height:44px}
+#messenger dialog label input[type=checkbox]{flex:none;width:20px;height:20px;accent-color:var(--pr-accent);padding:0!important}
+#messenger #chatSettingsPreview{padding:16px;display:grid;gap:12px;border:1px solid var(--pr-line);border-radius:17px;background-color:var(--pr-bg);background-size:cover;background-position:center;margin:15px 0 20px}
+#messenger #chatSettingsPreview>div{max-width:85%;justify-self:start;background:var(--pr-incoming);border:1px solid var(--pr-line);border-radius:var(--preview-radius,18px);font-size:var(--preview-font,15px);padding:9px 13px;color:var(--pr-text)}
+#messenger #chatSettingsPreview>div:last-child{justify-self:end;background:var(--pr-send)}
+#messenger #chatSettingsDialog input[type=range]{accent-color:var(--pr-accent);padding:0!important;border:0!important;width:100%;background:transparent!important;height:32px}
+#messenger #chatSettingsDialog output{color:var(--pr-accent);font-variant-numeric:tabular-nums}
+#messenger #conversation #messages{background-image:var(--chat-wall,none);background-size:cover;background-position:center;background-repeat:no-repeat}
+html body #messenger #messages .bubble{font-size:var(--chat-font,15px)!important;border-radius:var(--chat-radius,18px) var(--chat-radius,18px) var(--chat-radius,18px) min(var(--chat-radius,18px),6px)!important}
+html body #messenger #messages .bubble.mine{border-radius:var(--chat-radius,18px) var(--chat-radius,18px) min(var(--chat-radius,18px),6px) var(--chat-radius,18px)!important}
+#messenger #compose textarea#draft{width:0;flex:1;resize:vertical;min-height:48px;max-height:120px;line-height:1.35;font:inherit}
+html[data-ui-density=compact] #messenger .original-panel .r2{min-height:52px;padding-block:8px}
+html[data-ui-density=compact] #messenger #chats li button{min-height:59px;padding-block:7px}
+html[data-decor=on] #messenger #profilePanel .hero::after{content:"";position:absolute;inset:0;pointer-events:none;z-index:-1;background:radial-gradient(circle at 12% 18%,rgba(180,198,255,.55) 0 1px,transparent 2px),radial-gradient(circle at 84% 29%,rgba(180,198,255,.42) 0 1.5px,transparent 2.5px),radial-gradient(circle at 74% 77%,rgba(180,198,255,.38) 0 1px,transparent 2px);animation:prismTwinkle 4s ease-in-out infinite alternate}
+@keyframes prismTwinkle{from{opacity:.3}to{opacity:1}}
+@media(prefers-reduced-motion:reduce){html[data-decor=on] #messenger #profilePanel .hero::after{animation:none}}
