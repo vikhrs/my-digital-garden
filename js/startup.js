@@ -20,7 +20,7 @@
   status.textContent=ru?'Не удалось открыть ArevChat.':'Could not open ArevChat.';
   const retry=document.getElementById('arevBootRetry');retry.hidden=false;retry.textContent=ru?'Повторить':'Try again';retry.onclick=()=>location.reload();
  };
- const guard=setTimeout(fail,12000);
+ const started=Date.now();let guard=setTimeout(function waitForRestore(){if(window.__arevRestoringSession&&Date.now()-started<120000){guard=setTimeout(waitForRestore,5000);return}fail()},12000);
  const content=async()=>{
   if(typeof authPage!=='function'||typeof codeEnsure!=='function'||typeof window.arevSignupConsent?.read!=='function')throw Error('startup assets');
   await window.arevInitialRender;

@@ -487,7 +487,7 @@ html body #ml .bubble.arev-file-bubble{box-sizing:border-box;width:fit-content!i
 <link rel="stylesheet" href="js/about.css?v=150">
 <link rel="stylesheet" href="js/directory.css?v=144-web1">
 <script src="js/about.js?v=150" defer></script>
-<script src="js/startup.js?v=187-google" defer></script>
+<script src="js/startup.js?v=195-smooth-auth" defer></script>
 <script src="js/instant-tap.js?v=144-web1" defer></script>
 <style id="arevTapFast">
 button:not(.nb):not(input),[role="button"][data-act],.r2[data-act],.chat[data-chat]{touch-action:manipulation}
@@ -795,7 +795,7 @@ if(typeof window.AndroidHost?.launchShellRendered==='function'){
   <script defer src="js/vivo-original-backup.js?v=original-vivo-1"></script>
   <script defer src="js/vivo-original-backup-ui.js?v=original-vivo-1"></script>
   <script defer src="js/vivo-original-push.js?v=original-vivo-1"></script>
-  <script defer src="js/vivo-auth.js?v=original-vivo-1"></script>
+  <script defer src="js/vivo-auth.js?v=original-vivo-3"></script>
 </div>
 <div class="card hidden" id="pageReg" inert style="display:none!important">
   <div class="logo">ArevChat</div><div class="sub" data-t="register"></div>
@@ -2731,7 +2731,7 @@ const got=Object.keys(out).length;if(got){T[code]=Object.assign({},have,out);try
 return keys.length===0}
 function LNL(c,n){try{const s=new Intl.DisplayNames([lang],{type:'language'}).of(c);if(s&&s!==c)return s.charAt(0).toLocaleUpperCase(lang)+s.slice(1)}catch(e){}return n}
 function langSheet(){openSheet(`<div class="bar" style="justify-content:space-between"><b>${t('chooseLang')}</b><button class="ibtn" data-act="close">${ic('close')}</button></div><div class="grp lgl">${LANGS.map(([c,n])=>`<div class="r2" data-act="langSet" data-v="${c}"><div class="grow"><b>${LNL(c,n)}</b></div><span style="color:var(--a);font-weight:900">${lang===c?'✓':''}</span></div>`).join('')}</div>`)}
-function setLang(c){if(!LANGS.some(([id])=>id===c))return;closeSheet();if(lang!==c){localStorage.psLang2=c;location.reload()}}
+function setLang(c){if(!LANGS.some(([id])=>id===c))return;closeSheet();if(lang===c)return;lang=c;localStorage.psLang2=c;try{const pack=JSON.parse(localStorage['psTr2_'+c]||'null');if(pack&&c!=='ru')T[c]=Object.assign(T[c]||{},pack)}catch(e){}applyAll();render();window.uiTrWalk?.(document.body);window.__navSync?.()}
 try{const P=window.LANG_PACK||{};Object.keys(P).forEach(c=>{T[c]=Object.assign({},P[c],T[c]||{})})}catch(e){}
 
 /* ---- UI literal translator ---- */
@@ -2764,8 +2764,8 @@ function fix(n){const p=n.parentElement;if(!p||p.closest(SK)||p.closest('.r2[dat
 if(CY.test(src))c=loc(conv(src));
 else if(lang!=='ru'&&/[A-Za-z]/.test(src)&&src.trim().length<=300&&!/@|\/\/|[A-Za-z]\/[A-Za-z]/.test(src)&&(window.__isGift&&window.__isGift(src)||p.closest('.agov,button,label,.sub,.tab,.pi,.ph,.bar,#toast,.err,.r2,.grp,.sheet,.modal,h1,h2,h3,small,summary,li,th,td,option')||/\s/.test(src.trim())&&/(^|\s)[a-z]{2,}/.test(src.trim()))){if(/^\s*(ArevChat|Mesh|ArevChat\s*·\s*Mesh)\s*$/i.test(src))return;const key='__en__'+src.trim(),target=lang;if(!window.__enTrPending)window.__enTrPending={};if(cache[key])c=src.replace(src.trim(),cache[key]);if(!cache[key]&&!window.__enTrPending[key]){window.__enTrPending[key]=1;trOne(src.trim(),target).then(r=>{if(target!==lang||!r)return;cache[key]=BF(String(r).trim());sv();walk(document.body)}).catch(()=>{}).finally(()=>{delete window.__enTrPending[key]})}}
 if(c!==v){n.__ru=src;n.__out=c;n.nodeValue=c}}
-function walk(root){if(!root||lang==='en'||root.namespaceURI==='http://www.w3.org/2000/svg')return;ld(lang);const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT,null),l=[];let n;while(n=w.nextNode())l.push(n);l.forEach(fix);
-if(root.querySelectorAll)root.querySelectorAll('[placeholder],[title]').forEach(e=>{['placeholder','title'].forEach(a=>{const v=e.getAttribute(a);if(v&&(CY.test(v)||/Bluetooth|QR/.test(v))){const c=loc(CY.test(v)?conv(v):v);if(c!==v)e.setAttribute(a,c)}})})}
+function walk(root){if(!root||root.namespaceURI==='http://www.w3.org/2000/svg')return;ld(lang);const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT,null),l=[];let n;while(n=w.nextNode())l.push(n);l.forEach(n=>{if(lang==='en'){if(n.__ru&&n.nodeValue===n.__out)n.nodeValue=n.__ru}else fix(n)});
+if(root.querySelectorAll)root.querySelectorAll('[placeholder],[title]').forEach(e=>{['placeholder','title'].forEach(a=>{const v=e.getAttribute(a),prev=e.__arevTrAttr?.[a],src=prev&&v===prev.out?prev.src:v;if(src&&(CY.test(src)||/Bluetooth|QR/.test(src))){const c=lang==='en'?src:loc(CY.test(src)?conv(src):src);if(c!==v){(e.__arevTrAttr||(e.__arevTrAttr={}))[a]={src,out:c};e.setAttribute(a,c)}}})})}
 window.uiTrWalk=(root=document.body)=>walk(root);window.uiConv=t=>{try{if(lang==='en')return loc(t);ld(lang);return loc(conv(t))}catch(e){return t}};
 window.UI_EXTRA=["10 collectible gifts, 5000 copies each. “Minted” grows only with real spins. When an edition sells out, a new gift is added automatically.", "20 messages", "200 messages", "3 days in the app", "3 days: visit and chat", "3 gifts", "5 messages", "50 messages", "7 days in ArevChat", "7 days in the app", "A gift was transferred to you", "A gift was transferred to you!", "Add a gift to your profile background", "Add to background", "Added to background", "All chats in the archive are read", "Anonymous", "Archive", "Archive is hidden. Pull the list down to show it", "Backdrop", "Balloon", "Bouquet", "Buy a gift for yourself", "Buy for", "Cake", "Champagne", "Chat moved to archive", "Chat restored from archive", "Collectible gift", "Coming soon", "Comment (optional)", "Earn Rays", "Edition", "Edition sold out — new gift added: ", "Fill in your bio", "First gift", "First media", "First spin", "From", "Games", "Gift", "Gift bought — see Saved messages", "Gift by your name", "Gift for yourself", "Gift hidden: only you can see it", "Gift is visible on your profile again", "Gift not found", "Gift on background", "Gift sent", "Gift transferred", "Gifts", "Heart", "Hide", "Hide chat from the main list", "Hide from profile", "Hide my name", "How to earn Rays", "Invite a friend", "It will appear in Saved messages", "Just open ArevChat", "Kitty", "Liquid glass", "Liquid glass makes panels translucent with blur. “Normal” is the classic look without glass.", "Lollipop", "Mark all archived chats as read", "Mark all as read", "Max 10 gifts on the background", "Minted", "Model", "Model, backdrop, symbol and number are decided after the roulette spin.", "My gifts", "Myself", "Nice", "No chats to transfer a gift to yet", "No gifts yet", "No gifts yet. Friends can send you some or you can win them in the roulette.", "No tickets — complete tasks", "No tickets — earn them with tasks", "No unread chats in the archive", "Normal", "Not enough Rays", "Number", "Open ArevChat today", "Open the app", "Open the app and send a message each day", "Open the app on 3 different days", "Open the app on 7 different days", "Photo, video, circle or voice", "Pick a recipient", "Pin a gift", "Pin a gift next to your name", "Pin next to name", "Pinned next to your name", "Pull the list down to show the archive", "Ray tasks", "Rays", "Rays are for gifts (tasks below). Roulette tickets are in the Games tab.", "Rays are spent on gifts: 5–30 each. Roulette tickets are in the Games tab.", "Receive a gift", "Receive a gift from a friend", "Remove from background", "Removed from background", "Restore from archive", "Rocket", "Rose", "Send 20 messages today", "Send 200 messages", "Send 3 gifts", "Send 5 messages today", "Send 50 messages", "Send a gift", "Send a gift to anyone", "Send a photo, video, circle or voice message", "Send any gift", "Send for", "Send gift", "Send media", "Show on profile", "Show the gift on your profile first", "Soon", "Spin again", "Spin the roulette", "Spin the roulette once", "Star", "Swipe or use “Archive” in the menu to restore the chat", "Symbol", "Tap a gift to pin it, add it to the background or transfer it", "Tasks", "Tasks give tickets (1–4). One ticket = one roulette spin.", "Teddy", "The archive is empty", "The gift will leave your collection and go to the recipient. This cannot be undone.", "The message will say the name is hidden", "The recipient will not see who sent it", "Ticket tasks", "To", "To archive", "Transfer", "Transfer gift", "Trophy", "Unpin from name", "Unpinned", "Visit daily", "Who is the gift for?", "Who to transfer it to?", "Write a few words about yourself", "You bought a gift", "You received a gift", "You received a gift!", "You sent a gift", "You transferred a gift", "You won a collectible gift!", "You won a gift", "a hidden user", "change", "daily", "from", "from ", "of", "pcs", "sold out", "ticket(s)", "tickets", "to "];
 window.uiTrPrefetch=async function(code,quiet){return true;code=code||lang;if(code==='en'||code==='ru')return true;ld(code);const need=[];UI_FR.forEach(x=>{if(!cache[x]&&!need.some(n=>n[0]===x))need.push([x,x])});(window.UI_EXTRA||[]).forEach(x=>{if(!cache['__en__'+x])need.push([x,'__en__'+x])});if(!need.length)return true;const total=need.length;let done=0;const parts=[];for(let i=0;i<need.length;i+=25)parts.push(need.slice(i,i+25));const wk=async()=>{while(parts.length){const part=parts.shift();try{const r=await trB(part.map(z=>z[0]),code);const mp=new Map(part.map(z=>[z[0],z[1]]));r.forEach(([a,b])=>{if(b&&b.trim()){cache[mp.get(a)||a]=BF(b.trim())}})}catch(e){}done+=part.length;try{if(window.__trProg)window.__trProg(Math.min(100,Math.round(done*100/total)))}catch(e){}}};await Promise.race([Promise.all([1,2,3,4].map(wk)),new Promise(r=>setTimeout(r,45000))]);try{localStorage['psTrU_'+code]=JSON.stringify(cache)}catch(e){}return true};
@@ -7274,33 +7274,33 @@ html body #auth:has(>#pageLogin.vivo-flat-login:not(.hidden):not([hidden])){padd
 </style>
 <style id="arevCompactMobile">
 @media (max-width: 600px){
-  html:is([data-theme],:root) body #app{font-size:14px}
-  html:is([data-theme],:root) body #app>header{padding:9px 14px!important;min-height:0!important}
-  html:is([data-theme],:root) body #app>header .logo{font-size:20px!important;line-height:1.15!important}
+  html:is([data-theme],:root) body #app{font-size:15px}
+  html:is([data-theme],:root) body #app>header{padding:10px 15px!important;min-height:0!important}
+  html:is([data-theme],:root) body #app>header .logo{font-size:22px!important;line-height:1.15!important}
   html:is([data-theme],:root) body #app>header .ibtn{width:44px!important;height:44px!important}
-  html:is([data-theme],:root) body #app #screen:not(.chatv){padding:8px 10px 76px!important;padding-bottom:calc(76px + env(safe-area-inset-bottom))!important}
+  html:is([data-theme],:root) body #app #screen:not(.chatv){padding:8px 10px 82px!important;padding-bottom:calc(82px + env(safe-area-inset-bottom))!important}
   html:is([data-theme],:root) body #app #screen .stbar{gap:10px!important;padding:2px 2px 8px!important;margin-bottom:3px!important}
-  html:is([data-theme],:root) body #app #screen .stI{width:58px!important}
-  html:is([data-theme],:root) body #app #screen .stI .ring{width:54px!important;height:54px!important;padding:2px!important}
-  html:is([data-theme],:root) body #app #screen .stI .ring>.av{width:44px!important;height:44px!important;font-size:20px!important;border-width:2px!important}
-  html:is([data-theme],:root) body #app #screen .stI .plus{width:20px!important;height:20px!important;font-size:14px!important}
-  html:is([data-theme],:root) body #app #screen .stI small{font-size:10px!important;margin-top:3px!important}
+  html:is([data-theme],:root) body #app #screen .stI{width:62px!important}
+  html:is([data-theme],:root) body #app #screen .stI .ring{width:59px!important;height:59px!important;padding:2px!important}
+  html:is([data-theme],:root) body #app #screen .stI .ring>.av{width:49px!important;height:49px!important;font-size:22px!important;border-width:2px!important}
+  html:is([data-theme],:root) body #app #screen .stI .plus{width:20px!important;height:20px!important;font-size:15px!important}
+  html:is([data-theme],:root) body #app #screen .stI small{font-size:11px!important;margin-top:3px!important}
   html:is([data-theme],:root) body #app #screen .sbar{margin-bottom:8px!important;min-height:0!important}
-  html:is([data-theme],:root) body #app #screen .sbar input{height:44px!important;min-height:44px!important;padding:8px 12px 8px 36px!important;font-size:14px!important}
+  html:is([data-theme],:root) body #app #screen .sbar input{height:48px!important;min-height:48px!important;padding:8px 12px 8px 36px!important;font-size:15px!important}
   html:is([data-theme],:root) body #app #screen .sbar svg{left:12px!important;width:16px!important;height:16px!important}
   html:is([data-theme],:root) body #app #clist .chat{padding:7px 9px!important;gap:10px!important}
-  html:is([data-theme],:root) body #app #clist .chat>.av{width:42px!important;height:42px!important;font-size:16px!important}
-  html:is([data-theme],:root) body #app #clist .chat b{font-size:14px!important}
+  html:is([data-theme],:root) body #app #clist .chat>.av{width:45px!important;height:45px!important;font-size:16px!important}
+  html:is([data-theme],:root) body #app #clist .chat b{font-size:15px!important}
   html:is([data-theme],:root) body #app #clist .arev-directory-note{margin:8px 0!important;padding:12px 5px!important;font-size:13px!important}
   html:is([data-theme],:root) body #app nav{width:min(calc(100% - 24px),460px)!important;bottom:calc(8px + env(safe-area-inset-bottom))!important;padding:4px!important;border-radius:28px!important}
-  html:is([data-theme],:root) body #app nav .nb{height:44px!important;min-height:44px!important}
-  html:is([data-theme],:root) body #app nav .nb svg{width:23px!important;height:23px!important}
+  html:is([data-theme],:root) body #app nav .nb{height:48px!important;min-height:48px!important}
+  html:is([data-theme],:root) body #app nav .nb svg{width:25px!important;height:25px!important}
   html:is([data-theme],:root) body #app .r2{gap:10px!important;padding:10px 12px!important;min-height:44px}
   html:is([data-theme],:root) body #app .r2 .ico{width:32px!important;height:32px!important}
   html:is([data-theme],:root) body #app .r2 .ico svg{width:19px!important;height:19px!important}
-  html:is([data-theme],:root) body #app .bubble{font-size:14px!important;padding:8px 11px!important}
+  html:is([data-theme],:root) body #app .bubble{font-size:15px!important;padding:8px 11px!important}
   html:is([data-theme],:root) body #app .chatv .chead{padding:7px 10px 5px!important}
-  html:is([data-theme],:root) body #app #composer input{font-size:14px!important}
+  html:is([data-theme],:root) body #app #composer input{font-size:15px!important}
   html:is([data-theme],:root) body #app #composer{gap:6px;padding:6px 9px}
 }
 </style>
