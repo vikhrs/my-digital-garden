@@ -1,0 +1,25 @@
+'use strict';
+const assert=require('node:assert/strict'),{DatabaseSync}=require('node:sqlite'),{randomBytes}=require('node:crypto'),jwt=require('jsonwebtoken'),{create}=require('../server/persistent-session.cjs');
+const db=new DatabaseSync(':memory:'),secret='s'.repeat(64),rnd=()=>randomBytes(32).toString('base64url'),hash=s=>require('node:crypto').createHash('sha256').update(s).digest('hex');
+db.exec("CREATE TABLE users(id TEXT PRIMARY KEY);CREATE TABLE messenger_profiles(user_id TEXT PRIMARY KEY);CREATE TABLE vivo6_devices(id TEXT PRIMARY KEY,user_id TEXT,token_hash TEXT,revoked INTEGER);CREATE TABLE vivo6_suspended(user_id TEXT PRIMARY KEY);INSERT INTO users VALUES('a'),('b');INSERT INTO messenger_profiles VALUES('a'),('b')");
+const da=rnd(),dbb=rnd();db.prepare('INSERT INTO vivo6_devices VALUES(?,?,?,0)').run('deviceAlice','a',hash(da));db.prepare('INSERT INTO vivo6_devices VALUES(?,?,?,0)').run('deviceBobby','b',hash(dbb));
+const routes=new Map(),app={post:(p,...handlers)=>routes.set(p,handlers)},service=create(db,{secret});service.install(app,(req,res,next)=>req.arevUser?next():res.sendStatus(401));
+function call(p,user,device,body,auth){let status=200,out;const req={headers:{'x-arev-device':device,authorization:auth?'Bearer '+auth:''},body,arevUser:user?{id:user}:null},res={status(n){status=n;return this},json(x){out=x;return this},sendStatus(n){status=n;return this},set(){}};const list=[service.guardAccess,...(routes.get(p)||[(q,r)=>r.sendStatus(200)])];let i=0;const next=()=>list[i++]?.(req,res,next);next();return {status,out}}
+const id='session_1234567890',r1=rnd(),r2=rnd(),r3=rnd();
+assert.equal(call('/v6/session/start',null,da,{id,refresh:r1}).status,401);
+assert.equal(call('/v6/session/start','a',dbb,{id,refresh:r1}).status,403);
+const s=call('/v6/session/start','a',da,{id,refresh:r1});assert.equal(s.status,200);assert.equal(jwt.verify(s.out.token,secret).sid,id);assert.equal(jwt.decode(s.out.token).exp-jwt.decode(s.out.token).iat,3600);
+assert(!JSON.stringify(db.prepare('SELECT * FROM vivo_session_refresh').all()).includes(r1));
+assert.equal(call('/v6/session/renew',null,dbb,{id,refresh:r1,next:r2}).status,403);
+const a=call('/v6/session/renew',null,da,{id,refresh:r1,next:r2});assert.equal(a.status,200);
+assert.equal(call('/v6/session/renew',null,da,{id,refresh:r1,next:r3}).status,403);
+assert.equal(call('/v6/session/renew',null,da,{id,refresh:r1,next:r2}).status,200);
+assert.equal(call('/v6/session/renew',null,da,{id,refresh:r2,next:r3}).status,200);
+assert.equal(call('/v6/session/renew',null,da,{id,refresh:r1,next:r2}).status,403);
+assert.equal(call('/anything',null,da,{},a.out.token).status,200);
+assert.equal(call('/v6/session/end',null,dbb,{id,refresh:r3}).status,403);
+assert.equal(call('/v6/session/end',null,da,{id,refresh:r3}).status,204);
+assert.equal(call('/anything',null,da,{},a.out.token).status,403);
+assert.equal(call('/v6/session/renew',null,da,{id,refresh:r3,next:rnd()}).status,403);
+const b=call('/v6/session/start','a',da,{id:'session_9876543210',refresh:rnd()});assert.equal(b.status,200);db.prepare('UPDATE vivo6_devices SET revoked=1 WHERE id=?').run('deviceAlice');assert.equal(call('/anything',null,da,{},b.out.token).status,403);
+console.log('PASS authenticated start, device ownership, hashed rotating secret, retry, replay rejection, short-lived JWT, logout revokes access, device revocation');db.close();
