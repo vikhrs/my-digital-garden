@@ -1129,3 +1129,18 @@ html body #pop.msg.arev-modern-msg .pi .menu-label{font:inherit;width:auto;text-
 html body #pop.msg.arev-modern-msg .pi:is(:active,:focus-visible){background:color-mix(in srgb,var(--ar-accent,var(--a)) 12%,transparent);outline:none}
 html:is([data-theme="dark"],[data-theme="light"],:root) body #pop.msg.arev-modern-msg .pi.red,html body #pop.msg.arev-modern-msg .pi.red .menu-icon{color:var(--ar-alert,var(--red,#ff8294))!important}
 html[dir="rtl"] body #pop.msg.arev-modern-msg .pi .menu-icon{transform:scaleX(-1)}
+
+/* Message composer: compact themed circular controls, full-size touch targets. */
+html[data-theme][data-theme] body #composer{gap:3px!important;padding:5px 7px max(6px,env(safe-area-inset-bottom))!important;align-items:flex-end!important}
+html[data-theme][data-theme] body #composer .ibtn{position:relative;isolation:isolate;flex-shrink:0!important;color:var(--ar-accent,var(--a))!important;border-radius:50%!important}
+html[data-theme][data-theme] body #composer .ibtn:is(#attB,#schedB,#recCB,#recVB):not(.rec-requested)::before{content:'';position:absolute;inset:4px;border-radius:50%;z-index:-1;background:linear-gradient(145deg,color-mix(in srgb,var(--ar-raised,var(--card)) 75%,var(--ar-accent,var(--a)) 12%),var(--ar-card,var(--card)));border:1px solid color-mix(in srgb,var(--ar-accent,var(--a)) 23%,transparent);pointer-events:none}
+html[data-theme][data-theme] body #composer .ibtn:is(#attB,#schedB,#recCB,#recVB) .i{width:20px;height:20px;stroke-width:1.75}
+html[data-theme][data-theme] body #composer .ibtn:is(#attB,#schedB,#recCB,#recVB):active::before{background:var(--ar-raised,var(--card));border-color:var(--ar-accent,var(--a))}
+html[data-theme][data-theme] body #composer #sendB{color:var(--ar-on-accent,var(--bg))!important;background:var(--ar-accent,var(--a))!important;border-radius:50%!important}
+html[data-theme][data-theme] body #composer textarea#cIn{border-radius:22px!important}
+/* The bottom sheet meets the viewport edge with no transparent bottom corners. */
+html[data-theme][data-theme] body #sheet>#sheetBox.box{width:100%!important;max-width:none!important;margin:0!important;border-radius:24px 24px 0 0!important;border-bottom:0!important;padding-bottom:calc(16px + env(safe-area-inset-bottom))!important;background-color:var(--ar-card,var(--card))!important}
+html body #sheet.arev-chat-actions,html body .agov.ag-shop{background:rgba(0,0,0,.55)!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+/* Replacing chat actions with the gift shop is an atomic, opaque handoff. No fade through the underlying chat. */
+html body .agov.ag-shop{animation:none!important;opacity:1!important}
+html body .agov.ag-shop>.agsh{animation:none!important;opacity:1!important;transform:none!important;border-radius:24px 24px 0 0!important;max-height:90dvh;border-bottom:0!important}

@@ -1116,8 +1116,8 @@ if(view==='chat')return renderChat();
 if(view==='profile')return renderProfile();
 if(view==='settings')return renderSettings(); if(view==='mesh')return renderMesh()}
 
-function openSheet(h){releaseScheduledPreview();if($('#schedBody'))schedCleanup();$('#sheetBox').innerHTML=h;$('#sheet').style.display='flex';setTimeout(()=>{try{if($('#sheet').style.display==='flex')window.uiTrWalk?.($('#sheetBox'))}catch(e){}},0)}
-function closeSheet(){releaseScheduledPreview();try{schedCleanup()}catch(e){}try{closePop()}catch(e){}try{closeTpk()}catch(e){}$('#sheet').style.display='none';$('#sheetBox').innerHTML=''}
+function openSheet(h){$('#sheet')?.classList.remove('arev-chat-actions');releaseScheduledPreview();if($('#schedBody'))schedCleanup();$('#sheetBox').innerHTML=h;$('#sheet').style.display='flex';setTimeout(()=>{try{if($('#sheet').style.display==='flex')window.uiTrWalk?.($('#sheetBox'))}catch(e){}},0)}
+function closeSheet(){$('#sheet')?.classList.remove('arev-chat-actions');releaseScheduledPreview();try{schedCleanup()}catch(e){}try{closePop()}catch(e){}try{closeTpk()}catch(e){}$('#sheet').style.display='none';$('#sheetBox').innerHTML=''}
 let pq='';
 function renderChats(){const s=$('#screen');
 s.innerHTML=`<div class="stbar" id="stbar"></div><div class="sbar">${ic('search')}<input id="pIn" placeholder="${t('searchUser')}" value="${esc(pq)}" autocapitalize="none" autocomplete="off" spellcheck="false"></div><div id="clist"></div>`;
@@ -6238,7 +6238,7 @@ function updateDet(id){const d=document.querySelector('.agov.det');if(!d)return;
  const pb=d.querySelector('[data-ag=pinset]'),bb=d.querySelector('[data-ag=bgset]');
  if(pb)pb.textContent=c.pin===id?tr('Открепить от имени','Unpin from name'):tr('Закрепить у имени','Pin next to name');
  if(bb)bb.textContent=((c.bg||[]).includes(id)?tr('Убрать с фона','Remove from background'):tr('Добавить на фон','Add to background'))+' ('+(c.bg||[]).length+'/10)'}
-const rayChip=()=>`<span class="agray">${RI} ${fmtN(bal())}</span>`;
+const rayChip=()=>`<span class="agray">${RI} <span data-ray-balance>${fmtN(bal())}</span></span>`;
 const tkChip=()=>`<span class="agray tk">${TI} ${fmtN(tix())}</span>`;
 const SH={to:'',step:'to',sel:null,hide:false,cm:'',scope:'',owner:null};
 function settingsGiftPeers(){
@@ -6261,7 +6261,7 @@ function settingsGiftAllowed(scope,owner,to){
 const peersList=()=>{try{const o=chatIdx().map(k=>peerOf(k)).filter((u,i,a)=>u&&u!==me&&u!==SYSU&&a.indexOf(u)===i&&users()[u]&&!window.arevAccount.hidden(u,users()[u]));return [me].concat(o)}catch(e){return[me]}};
 const toName=u=>u===me?tr('Себе','Myself'):nickOf(u);
 const avOf=u=>{if(u===me)return '<div class="agav">⭐</div>';try{return av(u,40)}catch(e){return '<div class="agav">👤</div>'}};
-function shop(to,scope='',stack=false){if(!me)return;if(giftServer())void giftServer().refresh().catch(()=>{});SH.owner=me;SH.scope=scope;SH.to=to||'';SH.step=to?'shop':'to';SH.sel=null;SH.hide=false;SH.cm='';drawShop(ov(stack))}
+function shop(to,scope='',stack=false,fromSheet=false){if(!me)return;SH.owner=me;SH.scope=scope;SH.to=to||'';SH.step=to?'shop':'to';SH.sel=null;SH.hide=false;SH.cm='';const b=ov(stack,'ag-shop'+(fromSheet?' ag-from-sheet':''));drawShop(b);if(giftServer())void giftServer().refresh().catch(()=>{});return b}
 function drawShop(b){if(!b||!b.isConnected)b=document.querySelector('.agsh')||ov();
  const cmEl=document.getElementById('agCm');if(cmEl)SH.cm=cmEl.value;
  if(SH.step==='to'){
@@ -7047,20 +7047,20 @@ function decRows(){try{document.querySelectorAll('#clist .chat').forEach(r=>{con
 const _dcl=__drawChatListRaw;__drawChatListRaw=function(){const r=_dcl.apply(this,arguments);decRows();return r};
 const _dpp=drawPeople;drawPeople=function(){const r=_dpp.apply(this,arguments);decRows();return r};
 const _cm2=chatMenu;chatMenu=function(k){_cm2.apply(this,arguments);try{const u=peerOf(k);if(view!=='chat'||u===SYSU)return;const g=document.querySelector('#sheetBox .grp');if(!g)return;
- g.querySelectorAll('[data-gf="mute"]').forEach(x=>x.remove());
+ $('#sheet')?.classList.add('arev-chat-actions');g.querySelectorAll('[data-gf="mute"]').forEach(x=>x.remove());
  g.insertAdjacentHTML('afterbegin',`<div class="r2" data-ag="shop" data-u="${esc(u)}"><div class="ico agmenu-ico" style="background:linear-gradient(135deg,#ffd34d,#ff8a3d)">${bi('gift')}</div><div class="grow"><b>${esc(tr('Отправить подарок','Send a gift'))}</b></div></div>`)}catch(e){}};
 try{new MutationObserver(()=>{document.body.classList.toggle('agopen',!!document.querySelector('.agov,.agfx'));agSweep();agSweepProfiles()}).observe(document.body,{childList:true})}catch(e){}
 (()=>{let last=0;const go=()=>{try{if(me&&fam&&!document.hidden&&Date.now()-last>45000){last=Date.now();pubHello()}}catch(e){}};
  setTimeout(go,6000);setInterval(go,180000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)setTimeout(go,2000)})})();
 const atOf=d=>d.at?d.at.split(',').map(Number):null;
-window.__arevOriginalGiftRefresh=()=>{try{refreshSettingsRays();refreshProfile();refreshGamesPage();const box=document.querySelector('.agov.mine .agsh');if(box)drawMine(box)}catch(e){}};window.__arevOriginalGiftPeerRefresh=u=>{for(const d of document.querySelectorAll('.gfL[data-prof]'))if(d.dataset.prof===u)try{drawProf(d)}catch{}};
+window.__arevOriginalGiftRefresh=()=>{try{refreshSettingsRays();refreshProfile();refreshGamesPage();const box=document.querySelector('.agov.mine .agsh');if(box)drawMine(box);const send=document.querySelector('.agov.ag-shop [data-ag=send]'),g=SH.step==='sel'&&ALL[SH.sel];if(send&&g&&SH.owner===me){const can=bal()>=g.p;send.disabled=!can;const label=can?esc(SH.to===me?tr('Купить за','Buy for'):tr('Отправить за','Send for'))+' '+RI+' '+fmtN(g.p):esc(tr('Не хватает Лучей','Not enough Rays'))+' · '+RI+' '+fmtN(g.p);if(send.innerHTML!==label)send.innerHTML=label}}catch(e){}};window.__arevOriginalGiftPeerRefresh=u=>{for(const d of document.querySelectorAll('.gfL[data-prof]'))if(d.dataset.prof===u)try{drawProf(d)}catch{}};
 window.addEventListener('click',async e=>{const el=e.target.closest&&e.target.closest('[data-ag],.agc[data-agk],.bubble[data-ag-msg]');if(!el)return;
  if(Date.now()-(window.__lp||0)<900)return;
  let a=el.dataset.ag;if(!a&&el.matches('.agc[data-agk]'))a='view';if(!a&&el.matches('.bubble[data-ag-msg]'))a='view';if(!a)return;
  if(a==='view'&&el.closest&&el.closest('.aglim')){limPreview(el.dataset.agk);e.preventDefault();e.stopImmediatePropagation();return}
  e.preventDefault();e.stopImmediatePropagation();const d=el.dataset,sh=()=>drawShop(el.closest('.agsh'));
  if(a==='close'){closeTop();return}
- if(a==='shop'){if(el.closest('#sheetBox')){try{closeSheet()}catch(x){}}shop(d.u||'');return}
+ if(a==='shop'){const fromSheet=!!el.closest('#sheetBox');const b=shop(d.u||'','',false,fromSheet);if(b&&fromSheet){try{closeSheet()}catch(x){}}return}
  if(a==='rays'){openRays(el);return}
  if(a==='settings-buy'){shop(me,'settings-buy',true);return}
  if(a==='settings-send'){shop('','settings-send',true);return}
@@ -7233,7 +7233,7 @@ document.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest
 const b=e.target.closest&&e.target.closest('[data-ib]');if(b){e.preventDefault();const o=document.getElementById('ibr');if(b.dataset.ib==='x')close();else if(o)window.open(o.dataset.u,'_blank','noopener')}},true);
 })();
 </script>
-<link rel="stylesheet" href="js/aurora.css?v=201-message-menu">
+<link rel="stylesheet" href="js/aurora.css?v=202-stable-sheets">
 <style id="vivoFlatLoginCss">
 html body #auth #pageLogin.vivo-flat-login {position:relative;width:min(100%,436px);height:100%;min-height:360px;align-self:stretch;display:grid;grid-template-rows:minmax(0,1.1fr) auto minmax(0,.64fr) auto;grid-template-columns:100%;padding:12px 10px max(16px,env(safe-area-inset-bottom));margin:0;background:transparent!important;border:0!important;box-shadow:none!important;border-radius:0!important}
 html body #auth #pageLogin[hidden],html body #auth #pageLogin.hidden{display:none!important}
