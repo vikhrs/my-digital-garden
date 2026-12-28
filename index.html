@@ -797,13 +797,13 @@ if(typeof window.AndroidHost?.launchShellRendered==='function'){
   </div>
   </section>
   <script defer src="js/vivo-device-vault.js?v=original-vivo-1"></script>
-  <script defer src="js/vivo-transport.js?v=203-media-recording"></script>
-  <script defer src="js/vivo-original-chat.js?v=203-media-recording"></script>
+  <script defer src="js/vivo-transport.js?v=204-recording-performance"></script>
+  <script defer src="js/vivo-original-chat.js?v=204-recording-performance"></script>
   <script defer src="js/vivo-original-settings.js?v=original-vivo-1"></script>
   <script defer src="js/vivo-original-gifts.js?v=original-vivo-1"></script>
   <script defer src="js/vivo-original-stories.js?v=original-vivo-1"></script>
   <script defer src="js/vivo-original-favorites.js?v=203-media-recording"></script>
-  <script defer src="js/vivo-original-bindings.js?v=203-media-recording"></script>
+  <script defer src="js/vivo-original-bindings.js?v=204-recording-performance"></script>
   <script defer src="js/vivo-original-backup.js?v=original-vivo-1"></script>
   <script defer src="js/vivo-original-backup-ui.js?v=original-vivo-1"></script>
   <script defer src="js/vivo-original-push.js?v=original-vivo-1"></script>
@@ -1388,7 +1388,7 @@ openSheet(`<div class="bar" style="justify-content:flex-end"><button class="ibtn
 <div class="row" style="justify-content:center;margin:12px 0"><button class="pill" data-act="callA">${ic('phone')}</button><button class="pill" data-act="callV">${ic('cam')}</button></div>
 <div class="sub">${t('aliasHint')}</div><input id="aliasIn" maxlength="40" placeholder="${esc(d.nick||u)}" value="${esc(al)}"><button class="btn" data-act="saveAlias" data-id="${u}">${t('save')}</button>`)}
 function saveAlias(u){const v=($('#aliasIn').value||'').trim().slice(0,40),m=aliasMap();if(v)m[u]=v;else delete m[u];localStorage['psAl_'+me]=JSON.stringify(m);closeSheet();render()}
-function addMsg(k,m,autoReply=true){if(!m||!arevHistoryAfter(k,m.t))return false;if(m.from===me&&k===ckey(me,me)){const pendingMedia=!!(m.mid&&m.ok===false&&!m.vivoFavId&&window.AreVOriginalBindings?.active()&&window.AreVOriginalFavorites?.active());m.ok=!pendingMedia;m.dl=!pendingMedia}if(autoReply&&m.from===me&&replyTo&&k===chat&&!m.rp&&!m.fw&&!m.sch&&m.kind!=='call'&&m.id){m.rp=replyTo;setReply(null)}const i0=chatIdx();if(!i0.includes(k)){i0.push(k);saveIdx(i0)}const a=msgs(k);if(m.id&&a.some(x=>x.id===m.id))return false;a.push(m);saveMsgs(k,a);try{adBump()}catch(e){}try{fxMsg(k,m)}catch(e){}if(m.from===me){window.__fb=1;setTimeout(()=>{window.__fb=0},1500)}return true}
+function addMsg(k,m,autoReply=true){if(!m||!arevHistoryAfter(k,m.t))return false;if(m.from===me&&k===ckey(me,me)){const pendingMedia=!!(m.ok===false&&!m.vivoFavId&&window.AreVOriginalBindings?.active()&&window.AreVOriginalFavorites?.active());m.ok=!pendingMedia;m.dl=!pendingMedia}if(autoReply&&m.from===me&&replyTo&&k===chat&&!m.rp&&!m.fw&&!m.sch&&m.kind!=='call'&&m.id){m.rp=replyTo;setReply(null)}const i0=chatIdx();if(!i0.includes(k)){i0.push(k);saveIdx(i0)}const a=msgs(k);if(m.id&&a.some(x=>x.id===m.id))return false;a.push(m);saveMsgs(k,a);try{adBump()}catch(e){}try{fxMsg(k,m)}catch(e){}if(m.from===me){window.__fb=1;setTimeout(()=>{window.__fb=0},1500)}return true}
 window.__fast={};
 function hasContent(s){s=String(s||'').replace(/[\u200B-\u200F\u2060\u2800\u3164\u115F\u1160\uFEFF\u00AD\u034F\u180E]/g,'').trim();return /[\p{L}\p{N}\p{P}\p{S}]/u.test(s)}
 async function fastSend(k,id){
@@ -1419,7 +1419,7 @@ async function fastSend(k,id){
  finally{delete window.__fast[id];if(current())try{flushRelay()}catch(e){}}
 }
 function sendMsg(){window.__txHold=Date.now();const v=$('#cIn').value.trim().slice(0,1500);if(!hasContent(v)||!chat)return;if(!canMessage(peerOf(chat))){toast(t('restricted'));return}
-const nid=uid(),to=peerOf(chat);window.arevSentSound?.arm(me,to,nid);if(!addMsg(chat,{id:nid,from:me,to,text:v,t:Date.now(),ok:false}))return;if(to===me)window.arevSentSound?.confirmed(me,to,nid);$('#cIn').value='';try{const d0=drfAll();delete d0[chat];wr('gDraft_'+me,d0);localStorage.removeItem(drfPrefix()+chat)}catch(e){}drawMsgs();try{const ci=$('#cIn');if(ci){ci.focus({preventScroll:true});try{ci.setSelectionRange(0,0)}catch(e){}}}catch(e){}if(window.AreVOriginalBindings?.active()){if(to===me&&window.AreVOriginalFavorites?.active()){const a=msgs(chat),m=a.find(x=>x.id===nid);if(m){m.ok=false;m.dl=false;saveMsgs(chat,a);void window.AreVOriginalFavorites.active().save(m).catch(e=>toast(e.message))}return}window.__fast[nid]=1;void fastSend(chat,nid);return}let useFast=true;try{const pv=privOf();if(pv.msg==='contacts'||pv.seen==='contacts')useFast=false}catch(e){}if(useFast){window.__fast[nid]=1;fastSend(chat,nid)}else flushRelay()}
+const nid=uid(),to=peerOf(chat);window.arevSentSound?.arm(me,to,nid);if(!addMsg(chat,{id:nid,from:me,to,text:v,t:Date.now(),ok:false}))return;if(to===me&&!window.AreVOriginalBindings?.active())window.arevSentSound?.confirmed(me,to,nid);$('#cIn').value='';try{const d0=drfAll();delete d0[chat];wr('gDraft_'+me,d0);localStorage.removeItem(drfPrefix()+chat)}catch(e){}drawMsgs();try{const ci=$('#cIn');if(ci){ci.focus({preventScroll:true});try{ci.setSelectionRange(0,0)}catch(e){}}}catch(e){}if(window.AreVOriginalBindings?.active()){if(to===me&&window.AreVOriginalFavorites?.active()){const a=msgs(chat),m=a.find(x=>x.id===nid);if(m){void window.AreVOriginalFavorites.active().save(m).catch(e=>toast(e.message))}return}window.__fast[nid]=1;void fastSend(chat,nid);return}let useFast=true;try{const pv=privOf();if(pv.msg==='contacts'||pv.seen==='contacts')useFast=false}catch(e){}if(useFast){window.__fast[nid]=1;fastSend(chat,nid)}else flushRelay()}
 async function shrinkVid(file){try{if(!window.MediaRecorder||!HTMLVideoElement.prototype.captureStream)return file;const v=document.createElement('video');v.src=URL.createObjectURL(file);v.muted=false;v.playsInline=true;await new Promise((res,rej)=>{v.onloadedmetadata=res;v.onerror=rej});const st=v.captureStream(30);const mr=MediaRecorder.isTypeSupported('video/webm;codecs=vp8,opus')?new MediaRecorder(st,{mimeType:'video/webm;codecs=vp8,opus',videoBitsPerSecond:5000000,audioBitsPerSecond:96000}):new MediaRecorder(st);const chunks=[];mr.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data)};const done=new Promise(res=>{mr.onstop=res});v.play().catch(()=>{});mr.start(500);await new Promise(res=>{const tick=()=>{if(v.ended)res();else requestAnimationFrame(tick)};tick()});try{mr.stop()}catch(e){}await done;v.pause();URL.revokeObjectURL(v.src);const out=new Blob(chunks,{type:mr.mimeType||'video/webm'});return out.size&&out.size<file.size?out:file}catch(e){return file}}
 function arevVideoStill(v){
  if(!v)return '';
@@ -2624,7 +2624,7 @@ const dur=Math.round((Date.now()-r.t0)/1000);if(dur<1){toast(t('recShort'));retu
 sendRec(r.target,kind,new Blob(r.chunks,{type:mr.mimeType||mime||(kind==='circle'?'video/webm':'audio/webm')}),dur,p)};
 try{mr.start(500)}catch(e){stopCapture(st);if(pipe)pipe.stop();if(circle)recCircleRequest(false);toast(t('noMedia'));return}
 r.t0=Date.now();rec=r;
-if(circle){document.body.classList.add('arev-recording-circle');recCircleRequest(false);$('#recX').textContent=AT('Отмена','Cancel')}
+if(circle){document.body.classList.add('arev-recording-circle');recCircleRequest(false);$('#recX').innerHTML=ic('close')}
 $('#rec').style.display='flex';$('#rec').classList.toggle('voice',kind!=='circle');try{window.__recViz&&window.__recViz(st,kind)}catch(e){}$('#recPrev').style.display=kind==='circle'?'block':'none';$('#recT').textContent='0:00';
 $('#recF').style.display=kind==='circle'?'':'none';
 r.iv=setInterval(()=>{const x=Math.round((Date.now()-r.t0)/1000);$('#recT').textContent=fmtDur(x);if(x>=(kind==='circle'?40:300))recStop(true)},300)}
@@ -7167,7 +7167,7 @@ html body #rec:not(.voice) #recW{display:none}
 html body #rec.voice #recW{display:flex}
 </style>
 <script>
-(function(){var iv=0,ac=null,N=36,raf=0,C2=2*Math.PI*46;
+(function(){var iv=0,ac=null,N=32,raf=0,C2=2*Math.PI*46;
 function home(){var row=document.querySelector('#rec .rrow');if(!row)return;var t=document.getElementById('recT'),d=row.parentNode&&document.querySelector('#rec .dot');var pill=document.getElementById('recPill');if(pill){if(t&&t.parentNode===pill)row.insertBefore(t,row.firstChild);var dd=pill.querySelector('.dot');if(dd)row.insertBefore(dd,row.firstChild);document.getElementById('recCircleHead').appendChild(pill)}var c=document.getElementById('recCirc');if(c){var pv=document.getElementById('recPrev');if(pv&&pv.parentNode===c)document.getElementById('rec').insertBefore(pv,row)}}
 window.__recStopViz=function(){clearInterval(iv);iv=0;cancelAnimationFrame(raf);raf=0;try{ac&&ac.close()}catch(e){}ac=null;var w=document.getElementById('recW');if(w)w.innerHTML='';var c=document.getElementById('recCirc');if(c)c.classList.remove('on')};
 function ring(t0){var p=document.getElementById('recRingP');if(!p)return;var f=Math.min(1,(Date.now()-t0)/40000);p.style.strokeDashoffset=String(C2*(1-f));raf=requestAnimationFrame(function(){ring(t0)})}
@@ -7195,8 +7195,8 @@ document.getElementById('recS').setAttribute('aria-label',AT('Отправить
 var w=document.getElementById('recW');if(!w){w=document.createElement('div');w.id='recW';row.insertBefore(w,document.getElementById('recX'))}w.innerHTML='';
 var bars=[];for(var i=0;i<N;i++){var b=document.createElement('i');w.appendChild(b);bars.push(b)}
 var hist=new Array(N).fill(0),nf=null;
-try{var C=window.AudioContext||window.webkitAudioContext;ac=new C();var src=ac.createMediaStreamSource(st),an=ac.createAnalyser();an.fftSize=512;src.connect(an);var d2=new Uint8Array(an.fftSize);
-iv=setInterval(function(){an.getByteTimeDomainData(d2);var m=0;for(var i=0;i<d2.length;i++){var v=(d2[i]-128)/128;m+=v*v}var rr=Math.sqrt(m/d2.length);nf=nf==null?rr:Math.min(nf*1.003+0.0002,rr);var gt=Math.max(0.03,nf*3),lv=rr>gt?Math.min(1,0.15+(rr-gt)*9):0;hist.push(lv);hist.shift();for(var j=0;j<N;j++)bars[j].style.height=(3+Math.round(hist[j]*31))+'px'},70)}catch(e){var t2=0;iv=setInterval(function(){t2++;hist.push(.15+.5*Math.abs(Math.sin(t2/3))*Math.random());hist.shift();for(var j=0;j<N;j++)bars[j].style.height=(3+Math.round(hist[j]*31))+'px'},90)}}})();
+try{var C=window.AudioContext||window.webkitAudioContext;ac=new C();void ac.resume?.().catch(()=>{});var src=ac.createMediaStreamSource(st),an=ac.createAnalyser();an.fftSize=512;src.connect(an);var d2=new Uint8Array(an.fftSize);
+iv=setInterval(function(){an.getByteTimeDomainData(d2);var m=0;for(var i=0;i<d2.length;i++){var v=(d2[i]-128)/128;m+=v*v}var rr=Math.sqrt(m/d2.length);var lv=Math.min(1,Math.sqrt(Math.max(0,rr-0.002))*2.4);hist.push(lv);hist.shift();for(var j=0;j<N;j++)bars[j].style.height=(4+Math.round(hist[j]*28))+'px'},70)}catch(e){/* Leave an honest idle waveform when audio analysis is unavailable. */}}})();
 </script>
 <style id="recUi2">
 html body #rec.voice #recCirc,html body #rec #recCirc:not(.on){display:none!important}
@@ -7233,7 +7233,7 @@ document.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest
 const b=e.target.closest&&e.target.closest('[data-ib]');if(b){e.preventDefault();const o=document.getElementById('ibr');if(b.dataset.ib==='x')close();else if(o)window.open(o.dataset.u,'_blank','noopener')}},true);
 })();
 </script>
-<link rel="stylesheet" href="js/aurora.css?v=202-stable-sheets">
+<link rel="stylesheet" href="js/aurora.css?v=204-recording-performance">
 <style id="vivoFlatLoginCss">
 html body #auth #pageLogin.vivo-flat-login {position:relative;width:min(100%,436px);height:100%;min-height:360px;align-self:stretch;display:grid;grid-template-rows:minmax(0,1.1fr) auto minmax(0,.64fr) auto;grid-template-columns:100%;padding:12px 10px max(16px,env(safe-area-inset-bottom));margin:0;background:transparent!important;border:0!important;box-shadow:none!important;border-radius:0!important}
 html body #auth #pageLogin[hidden],html body #auth #pageLogin.hidden{display:none!important}
