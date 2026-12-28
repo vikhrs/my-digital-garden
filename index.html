@@ -802,11 +802,11 @@ if(typeof window.AndroidHost?.launchShellRendered==='function'){
   <script defer src="js/vivo-original-gifts.js?v=original-vivo-1"></script>
   <script defer src="js/vivo-original-stories.js?v=original-vivo-1"></script>
   <script defer src="js/vivo-original-favorites.js?v=original-vivo-1"></script>
-  <script defer src="js/vivo-original-bindings.js?v=original-vivo-5"></script>
+  <script defer src="js/vivo-original-bindings.js?v=original-vivo-6"></script>
   <script defer src="js/vivo-original-backup.js?v=original-vivo-1"></script>
   <script defer src="js/vivo-original-backup-ui.js?v=original-vivo-1"></script>
   <script defer src="js/vivo-original-push.js?v=original-vivo-1"></script>
-  <script defer src="js/vivo-auth.js?v=original-vivo-4"></script>
+  <script defer src="js/vivo-auth.js?v=original-vivo-6"></script>
 </div>
 <div class="card hidden" id="pageReg" inert style="display:none!important">
   <div class="logo">ArevChat</div><div class="sub" data-t="register"></div>
@@ -1093,10 +1093,14 @@ function arevLogoutNow(keep){if(window.AndroidPush){forgetPushDevice(me);Android
 
 function purgeBots(){const db=users();let ch=false;for(const k of Object.keys(db)){if(db[k].bot||k==='__botsSeeded'){delete db[k];ch=true}}if(ch){saveUsers(db);saveIdx(chatIdx().filter(k=>!k.split('::').some(x=>!db[x])))}}
 try{if(!localStorage.gBotsPurged){purgeBots();localStorage.gBotsPurged='1'}}catch(e){}
-function goRestore(){let v='chats',c='';try{v=localStorage.gView||'chats';c=localStorage.gChat||''}catch(e){}if(c&&localStorage.gChatMe===me&&c.split('::').includes(me)&&chatIdx().includes(c)){try{$$('.nb').forEach(b=>b.classList.toggle('on',b.dataset.view==='chats'));openChat(c);return}catch(e){}}if(!['chats','profile','settings'].includes(v))v='chats';go(v)}
+let arevRestoringView=false,arevRouteScrollTimer=0;
+function arevRouteKey(){return window.__arevOriginalOwnerId?'arevVivoOriginal:'+window.__arevOriginalOwnerId+':lastView':null}
+function saveArevRoute(){const key=arevRouteKey();if(!key||!me||arevRestoringView||window.__arevOriginalPreview)return;try{const sc=view==='chat'?$('#ml'):$('#screen');localStorage.setItem(key,JSON.stringify({view,chat:view==='chat'?chat:null,scroll:Math.max(0,Number(sc?.scrollTop)||0)}))}catch(e){}}
+function goRestore(){let v='chats',c='',scroll=null;try{const key=arevRouteKey(),r=key?JSON.parse(localStorage.getItem(key)||'null'):null;if(r){v=r.view;c=r.chat||'';scroll=Number.isFinite(r.scroll)?r.scroll:null}else{v=localStorage.gView||'chats';c=localStorage.gChatMe===me?(localStorage.gChat||''):''}}catch(e){}arevRestoringView=true;try{const sides=String(c).split('::');if(c&&sides.length===2&&sides.includes(me)&&ckey(sides[0],sides[1])===c&&(chatIdx().includes(c)||users()[peerOf(c)])){try{$$('.nb').forEach(b=>b.classList.toggle('on',b.dataset.view==='chats'));openChat(c);if(view!=='chat'||chat!==c)go('chats')}catch(e){go('chats')}}else{if(!['chats','profile','settings','games','mesh'].includes(v))v='chats';go(v)}}finally{const expected=view,expectedChat=chat;requestAnimationFrame(()=>requestAnimationFrame(()=>{if(view===expected&&chat===expectedChat&&scroll!==null){const sc=view==='chat'?$('#ml'):$('#screen');if(sc)sc.scrollTop=scroll}arevRestoringView=false;saveArevRoute()}))}}
+document.addEventListener('scroll',e=>{if(e.target!==$('#screen')&&e.target!==$('#ml'))return;if(arevRestoringView||window.__arevOriginalPreview)return;clearTimeout(arevRouteScrollTimer);arevRouteScrollTimer=setTimeout(saveArevRoute,150)},{capture:true,passive:true});window.addEventListener('pagehide',saveArevRoute);
 // The four nav views share #screen. Reset its scroll only on explicit navigation, not on live redraws.
 function resetSectionScroll(){const sc=$('#screen');if(!sc)return;try{sc.scrollTo({top:0,left:0,behavior:'instant'})}catch(_){}if(sc.scrollTop)sc.scrollTop=0;if(sc.scrollLeft)sc.scrollLeft=0}
-function go(v){if(view==='chat')cancelCircleRequest();closeScheduledCapture();try{drfSave()}catch(e){}try{localStorage.gView=v;localStorage.removeItem('gChat')}catch(e){}resetSectionScroll();view=v;chat=null;resetChatUI();$$('.nb').forEach(b=>b.classList.toggle('on',b.dataset.view===v));try{window.__navSync&&window.__navSync()}catch(e){}render();resetSectionScroll();requestAnimationFrame(()=>{if(view!==v)return;try{window.__navSync?.()}catch(e){}if(v!=='chats')try{drfPaint()}catch(e){} })}
+function go(v){if(view==='chat')cancelCircleRequest();closeScheduledCapture();try{drfSave()}catch(e){}try{localStorage.gView=v;localStorage.removeItem('gChat')}catch(e){}resetSectionScroll();view=v;chat=null;resetChatUI();$$('.nb').forEach(b=>b.classList.toggle('on',b.dataset.view===v));try{window.__navSync&&window.__navSync()}catch(e){}render();resetSectionScroll();saveArevRoute();requestAnimationFrame(()=>{if(view!==v)return;try{window.__navSync?.()}catch(e){}if(v!=='chats')try{drfPaint()}catch(e){} })}
 const grads=['#ff6b6b,#7c5cff','#00e5ff,#2b5cff','#ffb347,#ff5d7a','#7cf29a,#0ea5a5','#b06bff,#ff5da2','#37c8ff,#1c2b7a'];
 const gr=id=>grads[[...String(id)].reduce((a,c)=>a+c.charCodeAt(0),0)%grads.length];
 const avg=p=>{const v=Object.values(p.ratings||{});return v.length?(v.reduce((a,b)=>a+b,0)/v.length):0};
@@ -1142,7 +1146,7 @@ function arevCommitChatRows(list,specs){
   else list.insertBefore(node,next);
  }
 }
-function __drawChatListRaw(){if(pq&&pq.trim()&&view==='chats'){drawPeople();return}const L=$('#clist');if(!L)return;try{sysEnsure();favEnsure()}catch(e){}if(L.__arevListOwner!==me||L.__arevListLang!==lang){try{fixSysLang()}catch(e){}L.__arevListOwner=me;L.__arevListLang=lang}const ql=q.trim().toLowerCase();const rows=[],items=[],drafts=drfAll(),muted=new Set(J('psMute_'+me,[]));
+function __drawChatListRaw(){if(pq&&pq.trim()&&view==='chats'){drawPeople();return}const L=$('#clist');if(!L)return;try{if(!window.__arevOriginalPreview){sysEnsure();favEnsure()}}catch(e){}if(L.__arevListOwner!==me||L.__arevListLang!==lang){try{fixSysLang()}catch(e){}L.__arevListOwner=me;L.__arevListLang=lang}const ql=q.trim().toLowerCase();const rows=[],items=[],drafts=drfAll(),muted=new Set(J('psMute_'+me,[]));
 chatIdx().filter(k=>k.split('::').includes(me)&&(msgs(k).some(x=>!x.del)||sysC(k))&&(window.__arch?isArch(k):!isArch(k))).forEach(k=>{const peer=k.split('::').find(x=>x!==me)||me;if(window.arevAccount.hidden(peer,users()[peer]))return;const m=msgs(k),last=m.slice().reverse().find(x=>!x.del);
 let snip=last?preview(last):'';if(ql){const hit=m.slice().reverse().find(x=>(x.text||'').toLowerCase().includes(ql));const nameHit=peer.includes(ql)||nickOf(peer).toLowerCase().includes(ql);if(!hit&&!nameHit)return;if(hit)snip=hit.text}
 items.push({k,peer,snip,t:last?last.t:0,n:unreadOf(k)})});
@@ -1157,11 +1161,11 @@ function restrictSheet(u){const d=users()[u]||{},byBlock=(d.bk||[]).includes(me)
 function openPerson(u){if(window.arevAccount.hidden(u,users()[u])){toast(t('notFound'));return}if(u===SYSU){resetChatUI();openChat(ckey(me,SYSU));return}const db=users();if(!db[u]){toast(t('notFound'));return}if(!isBlocked(u)&&!canMessage(u)){restrictSheet(u);return}resetChatUI();openChat(ckey(me,u))}
 const drfPrefix=()=>arevGenerationSince()?'arevDraft:'+arevHistoryKey(me)+':':'psDr_'+(me||'')+'_';
 function drfAll(){let o={};try{o=J('gDraft_'+me,{})||{}}catch(e){}try{const p=drfPrefix();Object.keys(localStorage).forEach(k=>{if(k.startsWith(p)&&localStorage[k])o[k.slice(p.length)]=localStorage[k]})}catch(e){}return o}
-function drfSave(){try{if(!chat)return;const v=$('#cIn')?$('#cIn').value:'';const o=drfAll();if(v&&v.trim())o[chat]=v;else delete o[chat];wr('gDraft_'+me,o);if(v&&v.trim())localStorage[drfPrefix()+chat]=v;else localStorage.removeItem(drfPrefix()+chat)}catch(e){}}
+function drfSave(){try{if(!chat||window.__arevOriginalPreview||arevRestoringView)return;const v=$('#cIn')?$('#cIn').value:'';const o=drfAll();if(v&&v.trim())o[chat]=v;else delete o[chat];wr('gDraft_'+me,o);if(v&&v.trim())localStorage[drfPrefix()+chat]=v;else localStorage.removeItem(drfPrefix()+chat)}catch(e){}}
 function drfPaint(){try{const all=drfAll();document.querySelectorAll('#clist .chat[data-chat]').forEach(d=>{const k=d.dataset.chat,sm=d.querySelector('small');if(!sm)return;if(sm.dataset.snip===undefined)sm.dataset.snip=sm.innerHTML;const dv=all[k];if(dv&&String(dv).trim()){sm.innerHTML='<span class="drfw"><span class="drf">'+esc(AT('Черновик','Draft'))+':</span> '+esc(String(dv).slice(0,40))+'</span>'}else if(sm.dataset.snip!==undefined){sm.innerHTML=sm.dataset.snip}})}catch(e){}}
 function drfSet(k){try{const el=$('#cIn');if(!el)return;const v=drfAll()[k]||'';el.value=v;if(v){try{el.setSelectionRange(v.length,v.length)}catch(e){}}}catch(e){}}
 function openChat(k){if(!me||!k||window.arevAccount.hidden(peerOf(k),users()[peerOf(k)]))return;if(k!==chat){cancelCircleRequest();closeScheduledCapture()}try{drfSave()}catch(e){}
-try{setReply(null)}catch(e){}try{localStorage.gChat=k;localStorage.gChatMe=me}catch(e){}resetSectionScroll();chat=k;view='chat';render();resetSectionScroll();setTimeout(()=>drfSet(k),0)}
+try{setReply(null)}catch(e){}try{localStorage.gChat=k;localStorage.gChatMe=me}catch(e){}resetSectionScroll();chat=k;view='chat';render();resetSectionScroll();saveArevRoute();setTimeout(()=>drfSet(k),0)}
 function peerOf(k){return k.split('::').find(x=>x!==me)||me}
 function isOnline(u){return !!(conns[u]&&conns[u].open)}
 function fmtDur(n){const m=Math.floor(n/60),x=n%60;return m+':'+String(x).padStart(2,'0')}
@@ -2786,7 +2790,7 @@ let ob=0;new MutationObserver(ms=>{if(lang==='en'||ob)return;ob=1;try{ms.forEach
 if(lang!=='en'){ld(lang);setTimeout(()=>{walk(document.body);uiTrPrefetch(lang).then(()=>{try{if(lang!=='en'&&me)render()}catch(e){}})},200)}})();
 /* ---- read receipts, notifications, install ---- */
 const readBusy={};
-function markRead(k){if(document.hidden)return;const a=msgs(k);let ch=false;a.forEach(m=>{if(m.from!==me&&!m.del&&!m.s){m.s=true;ch=true}});if(ch)saveMsgs(k,a);updateNavBadge();
+function markRead(k){if(document.hidden||window.__arevOriginalPreview)return;const a=msgs(k);let ch=false;a.forEach(m=>{if(m.from!==me&&!m.del&&!m.s){m.s=true;ch=true}});if(ch)saveMsgs(k,a);updateNavBadge();
 if(window.AreVOriginalBindings?.active()){sendReadReceipts(k);return}if(!fam)return;const seenIds=a.filter(m=>m.from!==me&&!m.del&&m.s&&m.id).map(m=>m.id);if(seenIds.length)try{pub({t:'selfread',user:me,did:devId(),k,ids:seenIds,ts:Date.now()}).catch(()=>{})}catch(e){}sendReadReceipts(k)}
 // Receipt retry must never mark messages that arrived after the chat was left.
 function sendReadReceipts(k){const migrated=window.AreVOriginalBindings?.active();if(migrated){void migrated.read(k).catch(()=>{});return}if(!me||!fam||!k.split('::').includes(me))return;const ids=msgs(k).filter(m=>m.from!==me&&!m.del&&m.s&&m.id&&!m.r).map(m=>m.id);if(!ids.length||readBusy[k])return;readBusy[k]=1;
