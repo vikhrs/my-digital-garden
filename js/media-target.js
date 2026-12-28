@@ -42,12 +42,12 @@ async function mediaCommit(d,blob,info){
   void mediaDiscard(mid);return false
  }
  window.arevSentSound?.arm(d.owner,d.peer,id,'media');
- if(d.peer===d.owner)window.arevSentSound?.confirmed(d.owner,d.peer,id);
+ if(d.peer===d.owner&&!migrated)window.arevSentSound?.confirmed(d.owner,d.peer,id);
  if(view==='chat'&&chat===d.k){
   if(d.rp&&replyTo===d.rp)setReply(null);
   drawMsgs()
  }
- if(migrated&&d.peer===d.owner&&window.AreVOriginalFavorites?.active()){const a=msgs(d.k),m=a.find(x=>x.id===id);if(m){m.ok=false;m.dl=false;saveMsgs(d.k,a);void window.AreVOriginalFavorites.active().save(m).catch(e=>toast(e.message))}}else if(migrated&&d.peer!==d.owner){void migrated.media(d.k,id,blob,{kind:info.kind,circle:info.kind==='circle'}).catch(e=>{if(me===d.owner)toast(e.message||t('tooBig'))})}else if(!migrated)flushRelay();
+ if(migrated&&d.peer===d.owner&&window.AreVOriginalFavorites?.active()){const a=msgs(d.k),m=a.find(x=>x.id===id);if(m){void window.AreVOriginalFavorites.active().save(m).catch(e=>toast(e.message))}}else if(migrated&&d.peer!==d.owner){void migrated.media(d.k,id,blob,{kind:info.kind,circle:info.kind==='circle'}).catch(e=>{if(me===d.owner)toast(e.message||t('tooBig'))})}else if(!migrated)flushRelay();
  if(!info.prev&&(info.kind==='video'||info.kind==='circle'))fillPrev(d.k,id,blob,d);
  return true
 }

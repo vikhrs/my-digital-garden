@@ -797,13 +797,13 @@ if(typeof window.AndroidHost?.launchShellRendered==='function'){
   </div>
   </section>
   <script defer src="js/vivo-device-vault.js?v=original-vivo-1"></script>
-  <script defer src="js/vivo-transport.js?v=original-vivo-1"></script>
-  <script defer src="js/vivo-original-chat.js?v=original-vivo-1"></script>
+  <script defer src="js/vivo-transport.js?v=203-media-recording"></script>
+  <script defer src="js/vivo-original-chat.js?v=203-media-recording"></script>
   <script defer src="js/vivo-original-settings.js?v=original-vivo-1"></script>
   <script defer src="js/vivo-original-gifts.js?v=original-vivo-1"></script>
   <script defer src="js/vivo-original-stories.js?v=original-vivo-1"></script>
-  <script defer src="js/vivo-original-favorites.js?v=original-vivo-1"></script>
-  <script defer src="js/vivo-original-bindings.js?v=original-vivo-6"></script>
+  <script defer src="js/vivo-original-favorites.js?v=203-media-recording"></script>
+  <script defer src="js/vivo-original-bindings.js?v=203-media-recording"></script>
   <script defer src="js/vivo-original-backup.js?v=original-vivo-1"></script>
   <script defer src="js/vivo-original-backup-ui.js?v=original-vivo-1"></script>
   <script defer src="js/vivo-original-push.js?v=original-vivo-1"></script>
@@ -860,7 +860,7 @@ html.arev-pip #call.arev-camera-off video#lv{visibility:hidden!important}
 <div id="sheet"><div class="box" id="sheetBox"></div></div>
 <script src="js/peerjs.js?v=144-web1"></script>
 <script src="js/chat-history.js?v=original-vivo-1"></script>
-<script src="js/media-target.js?v=original-vivo-1"></script>
+<script src="js/media-target.js?v=203-media-recording"></script>
 <script src="js/account-sync.js?v=169-account"></script>
 <script src="js/history-transfer.js?v=166-drive"></script>
 <script src="js/account-status.js?v=original-vivo-1"></script>
@@ -1388,7 +1388,7 @@ openSheet(`<div class="bar" style="justify-content:flex-end"><button class="ibtn
 <div class="row" style="justify-content:center;margin:12px 0"><button class="pill" data-act="callA">${ic('phone')}</button><button class="pill" data-act="callV">${ic('cam')}</button></div>
 <div class="sub">${t('aliasHint')}</div><input id="aliasIn" maxlength="40" placeholder="${esc(d.nick||u)}" value="${esc(al)}"><button class="btn" data-act="saveAlias" data-id="${u}">${t('save')}</button>`)}
 function saveAlias(u){const v=($('#aliasIn').value||'').trim().slice(0,40),m=aliasMap();if(v)m[u]=v;else delete m[u];localStorage['psAl_'+me]=JSON.stringify(m);closeSheet();render()}
-function addMsg(k,m,autoReply=true){if(!m||!arevHistoryAfter(k,m.t))return false;if(m.from===me&&k===ckey(me,me)){m.ok=true;m.dl=true}if(autoReply&&m.from===me&&replyTo&&k===chat&&!m.rp&&!m.fw&&!m.sch&&m.kind!=='call'&&m.id){m.rp=replyTo;setReply(null)}const i0=chatIdx();if(!i0.includes(k)){i0.push(k);saveIdx(i0)}const a=msgs(k);if(m.id&&a.some(x=>x.id===m.id))return false;a.push(m);saveMsgs(k,a);try{adBump()}catch(e){}try{fxMsg(k,m)}catch(e){}if(m.from===me){window.__fb=1;setTimeout(()=>{window.__fb=0},1500)}return true}
+function addMsg(k,m,autoReply=true){if(!m||!arevHistoryAfter(k,m.t))return false;if(m.from===me&&k===ckey(me,me)){const pendingMedia=!!(m.mid&&m.ok===false&&!m.vivoFavId&&window.AreVOriginalBindings?.active()&&window.AreVOriginalFavorites?.active());m.ok=!pendingMedia;m.dl=!pendingMedia}if(autoReply&&m.from===me&&replyTo&&k===chat&&!m.rp&&!m.fw&&!m.sch&&m.kind!=='call'&&m.id){m.rp=replyTo;setReply(null)}const i0=chatIdx();if(!i0.includes(k)){i0.push(k);saveIdx(i0)}const a=msgs(k);if(m.id&&a.some(x=>x.id===m.id))return false;a.push(m);saveMsgs(k,a);try{adBump()}catch(e){}try{fxMsg(k,m)}catch(e){}if(m.from===me){window.__fb=1;setTimeout(()=>{window.__fb=0},1500)}return true}
 window.__fast={};
 function hasContent(s){s=String(s||'').replace(/[\u200B-\u200F\u2060\u2800\u3164\u115F\u1160\uFEFF\u00AD\u034F\u180E]/g,'').trim();return /[\p{L}\p{N}\p{P}\p{S}]/u.test(s)}
 async function fastSend(k,id){
@@ -2595,7 +2595,7 @@ function cancelCircleRequest(){
 }
 async function recStart(kind){
  if(kind==='circle'&&recPending?.circle){cancelCircleRequest();return}
- if(rec||recPending||!fam)return;
+ if(rec||recPending||(!fam&&!window.AreVOriginalBindings?.active())||window.__arevOriginalPreview)return;
  const d=mediaTarget();if(!mediaAllowed(d,true)){mediaCancelled(d);return}
  const circle=kind==='circle',pending={circle,abort:new AbortController()};
  const signal=pending.abort.signal;
@@ -2604,7 +2604,7 @@ async function recStart(kind){
  if(circle)recCircleRequest(true);
  try{
   if(circle){pipe=await circleStart(null,valid,{combined:true,signal,canvas:$('#recPrev')});st=pipe.out}
-  else st=await navigator.mediaDevices.getUserMedia({audio:voiceAC()});
+  else st=await arevAcquireCapture(()=>navigator.mediaDevices.getUserMedia({audio:voiceAC()}),valid,signal);
   if(!valid()){stopCapture(st);if(pipe)pipe.stop();if(circle&&recPending===pending)recCircleRequest(false);return}
  }catch(e){
   if(circle&&recPending===pending)recCircleRequest(false);
@@ -2615,7 +2615,7 @@ async function recStart(kind){
   return;
  }finally{if(recPending===pending)recPending=null}
 const mimes=kind==='circle'?['video/webm;codecs=vp8,opus','video/webm;codecs=vp9,opus','video/webm','video/mp4']:['audio/webm;codecs=opus','audio/webm','audio/mp4','audio/ogg;codecs=opus'];
-const mime=(window.MediaRecorder&&mimes.find(x=>MediaRecorder.isTypeSupported(x)))||'';let mr;
+const mime=(window.MediaRecorder&&mimes.find(x=>MediaRecorder.isTypeSupported?.(x)))||'';let mr;
 try{mr=new MediaRecorder(st,Object.assign(mime?{mimeType:mime}:{},kind==='circle'?circleRecorderOptions():{audioBitsPerSecond:32000}))}catch(e){stopCapture(st);if(pipe)pipe.stop();if(circle)recCircleRequest(false);toast(t('noMedia'));return}
 const r={kind,st,mr,pipe,chunks:[],t0:0,send:false,target:d};
 mr.ondataavailable=e=>{if(e.data&&e.data.size)r.chunks.push(e.data)};
@@ -2630,7 +2630,7 @@ $('#recF').style.display=kind==='circle'?'':'none';
 r.iv=setInterval(()=>{const x=Math.round((Date.now()-r.t0)/1000);$('#recT').textContent=fmtDur(x);if(x>=(kind==='circle'?40:300))recStop(true)},300)}
 function recStop(send){
  if(!rec){
-  if(!send&&recPending){if(recPending.circle)cancelCircleRequest();else recPending.abort.abort()}
+  if(!send&&recPending){if(recPending.circle)cancelCircleRequest();else{const p=recPending;recPending=null;p.abort.abort()}}
   return;
  }
  rec.send=!!send;try{rec.mr.stop()}catch(e){}
