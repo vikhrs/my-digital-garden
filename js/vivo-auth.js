@@ -35,6 +35,15 @@ function mount(){
  if(!btn||!regBtn||!slot||!status||!panel||!out||!dialog||!notice||!close||!register||!legal||!title)return;
  const consent=()=>Boolean(window.arevSignupConsent?.read());
  let googleReady=false,loadError='',receiving=false,renderTimedOut=false,opening='',openingTimer=0,openingAway=false,openingGeneration=0;
+ let startupRevealTimer=0,startupReleased=false;
+ const releaseStartup=(immediate=false)=>{
+  if(startupReleased)return;
+  const finish=()=>{clearTimeout(startupRevealTimer);startupRevealTimer=0;startupReleased=true;window.__arevGoogleReadyDone?.();};
+  if(immediate){finish();return;}
+  if(!startupRevealTimer)startupRevealTimer=setTimeout(finish,450);
+ };
+ const rememberStep=kind=>{try{if(kind==='register')sessionStorage.setItem('arevVivoAuthStep','register');else sessionStorage.removeItem('arevVivoAuthStep');}catch(e){}};
+ const restoreStep=()=>{try{return sessionStorage.getItem('arevVivoAuthStep')==='register';}catch(e){return false;}};
  const loaded={login:false,register:false};
  const page=byId('pageLogin'),loginSlot=byId('vivoLoginSlot');
  if(!page||!loginSlot)return;
@@ -68,10 +77,10 @@ function mount(){
  window.addEventListener('focus',onReturn);
  document.addEventListener('visibilitychange',()=>{if(document.hidden&&opening)openingAway=true;else if(!document.hidden)onReturn();});
  window.addEventListener('pageshow',event=>{if(event.persisted&&!receiving&&!busy){clearOpening();syncConsent();}});
- function closeStep(){clearOpening();page.classList.remove('vivo-step-open');dialog.inert=true;dialog.setAttribute('aria-hidden','true');window.arevSignupConsent?.reset();syncConsent();if(!session)register.focus({preventScroll:true});}
+ function closeStep(){clearOpening();rememberStep('login');page.classList.remove('vivo-step-open');dialog.inert=true;dialog.setAttribute('aria-hidden','true');window.arevSignupConsent?.reset();syncConsent();if(!session)register.focus({preventScroll:true});}
  function syncConsent(){
   const allowed=consent(),active=modeNow(),loginReady=googleReady&&loaded.login,registerReady=googleReady&&loaded.register;
-  if((loginReady&&registerReady)||loadError||renderTimedOut)window.__arevGoogleReadyDone?.();
+  if(loadError||renderTimedOut)releaseStartup(true);else if(loginReady&&registerReady)releaseStartup();
   loginSlot.hidden=!!session;
   for(const [kind,container,ready] of [['login',loginSlot,loginReady],['register',slot,registerReady]]){const working=kind===active&&(opening===kind||busy||receiving),loading=working||(!ready&&!loadError&&!renderTimedOut);container.dataset.ready=String(ready);container.dataset.unavailable=String(!ready&&(!!loadError||renderTimedOut));container.dataset.working=String(working);container.dataset.loading=String(loading);container.setAttribute('aria-busy',String(loading));}
   slot.dataset.consent=String(allowed);
@@ -91,8 +100,8 @@ function mount(){
  byId('rConsent')?.addEventListener('change',syncConsent);
  const oldRegister=document.querySelector('#pageReg [data-act="register"]');
  if(oldRegister)new MutationObserver(syncConsent).observe(oldRegister,{attributes:true,attributeFilter:['disabled']});
- function openRegistration(){if(stepOpen()||opening||busy||receiving||session)return;clearOpening();window.arevSignupConsent?.reset();legal.hidden=false;status.textContent='';dialog.inert=false;dialog.setAttribute('aria-hidden','false');dialog.scrollTop=0;page.classList.add('vivo-step-open');syncConsent();close.focus({preventScroll:true});}
- register.addEventListener('click',openRegistration);
+ function openRegistration(restore=false){if(stepOpen()||opening||busy||receiving||session)return;clearOpening();rememberStep('register');window.arevSignupConsent?.reset();legal.hidden=false;status.textContent='';dialog.inert=false;dialog.setAttribute('aria-hidden','false');dialog.scrollTop=0;page.classList.add('vivo-step-open');syncConsent();if(!restore)close.focus({preventScroll:true});}
+ register.addEventListener('click',()=>openRegistration(false));
  close.addEventListener('click',()=>{if(!opening&&!busy&&!receiving)closeStep();});
  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&stepOpen()&&!opening&&!busy&&!receiving)closeStep();});
  const form=byId('vivoUsernameForm'),input=byId('vivoUsername');
@@ -125,6 +134,8 @@ function mount(){
   const observer=new MutationObserver(watch);observer.observe(host,{childList:true,subtree:true});
   window.google.accounts.id.renderButton(host,{theme:'outline',size:'large',text:kind==='register'?'signup_with':'signin_with',shape:'pill',locale:'en',width:buttonWidth(host),state:kind,click_listener:()=>beginOpening(kind)});watch();
  }
+ if(restoreStep()&&!document.documentElement.classList.contains('hasme'))openRegistration(true);
+ else if(document.documentElement.classList.contains('hasme'))rememberStep('login');
  const script=byId('vivoGoogleSdk');
  function initializeGoogle(){if(googleReady)return;try{window.google.accounts.id.initialize({client_id:CLIENT_ID,callback:receive,ux_mode:'popup',auto_select:false});renderGoogle(btn,'login');renderGoogle(regBtn,'register');googleReady=true;syncConsent();}catch(e){loadError='Unable to initialize Google sign-in.';syncConsent();}}
  if(window.google?.accounts?.id)initializeGoogle();else if(script){script.addEventListener('load',initializeGoogle,{once:true});script.addEventListener('error',()=>{loadError='Unable to load Google sign-in.';syncConsent();},{once:true});}
