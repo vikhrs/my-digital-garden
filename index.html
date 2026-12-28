@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="en" class="arev-boot">
 <head>
+<script>try{const k=localStorage.getItem('arevAppearance');document.documentElement.dataset.appearance=['winter','graphite','ocean','violet','sand'].includes(k)?k:'winter'}catch(e){document.documentElement.dataset.appearance='winter'}</script>
 <script>
 // The full-screen launch artwork belongs only to the native Android shell.
 if(typeof window.AndroidHost?.launchShellRendered!=='function'){
@@ -3667,7 +3668,7 @@ document.addEventListener('click',e=>{if(Date.now()-(window.__sw||0)<400&&e.targ
 /* decor */
 const DK={snow:'psSnow',palm:'psPalm',garl:'psGarl',spark:'psSpark'};
 const decSet=k=>k==='snow'?localStorage.psSnow!=='0':localStorage[DK[k]]==='1';
-var DEC_GONE=['palm','garl','bubble','lights','tree','gifts','icicle','aurora','fog','cloud','wave'];const decOn=k=>DEC_GONE.indexOf(k)<0&&localStorage.psDecorOff!=='1'&&decSet(k);
+var DEC_GONE=['palm','garl','bubble','lights','tree','gifts','icicle','aurora','fog','cloud','wave'];const decOn=k=>DEC_GONE.indexOf(k)<0&&localStorage.psDecorOff!=='1'&&decSet(k)&&(document.documentElement.dataset.appearance==='winter'||!['snow','spark','garl'].includes(k));
 const decZ={snow:1,palm:1,garl:1,spark:1};const decSz=k=>{const v=parseFloat(localStorage['psSz_'+k]);return v>=.4&&v<=2.6?v:1};const decSzLoad=()=>{Object.keys(decZ).forEach(k=>decZ[k]=decSz(k))};decSzLoad();
 let decC=null,decRAF=0,decFl=[],decSp=[],decSpr=[],decF={snow:false,spark:false};
 function mkFlake(sz,seed){const c=document.createElement('canvas');c.width=c.height=sz;const x=c.getContext('2d');let s=seed;const rnd=()=>{s=(s*9301+49297)%233280;return s/233280};
@@ -7233,7 +7234,7 @@ document.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest
 const b=e.target.closest&&e.target.closest('[data-ib]');if(b){e.preventDefault();const o=document.getElementById('ibr');if(b.dataset.ib==='x')close();else if(o)window.open(o.dataset.u,'_blank','noopener')}},true);
 })();
 </script>
-<link rel="stylesheet" href="js/aurora.css?v=159-themed-subpages">
+<link rel="stylesheet" href="js/aurora.css?v=199-appearance">
 <style id="vivoFlatLoginCss">
 html body #auth #pageLogin.vivo-flat-login {position:relative;width:min(100%,436px);height:100%;min-height:360px;align-self:stretch;display:grid;grid-template-rows:minmax(0,1.1fr) auto minmax(0,.64fr) auto;grid-template-columns:100%;padding:12px 10px max(16px,env(safe-area-inset-bottom));margin:0;background:transparent!important;border:0!important;box-shadow:none!important;border-radius:0!important}
 html body #auth #pageLogin[hidden],html body #auth #pageLogin.hidden{display:none!important}
@@ -7321,4 +7322,21 @@ html body #auth:has(>#pageLogin.vivo-flat-login:not(.hidden):not([hidden])){padd
   html:is([data-theme],:root) body #app #composer{gap:6px;padding:6px 9px}
 }
 </style>
+<script id="arev-appearance-settings">
+(()=>{
+const labels={
+ en:{account:'Account',general:'General',look:'Appearance & chats',features:'Features',app:'Application',session:'Session',appearance:'Appearance',hint:'Choose a visual style. Your chat settings and theme mode stay the same.',winter:'Winter Gala',graphite:'Graphite',ocean:'Ocean',violet:'Lavender',sand:'Sand'},
+ ru:{account:'Аккаунт',general:'Основные настройки',look:'Интерфейс и чаты',features:'Возможности',app:'Приложение',session:'Сеанс',appearance:'Оформление',hint:'Выбери оформление интерфейса. Настройки чатов и режим темы не изменятся.',winter:'Новогоднее',graphite:'Графит',ocean:'Океан',violet:'Лаванда',sand:'Песок'},
+ hy:{account:'Հաշիվ',general:'Հիմնական կարգավորումներ',look:'Արտաքին տեսք և զրույցներ',features:'Հնարավորություններ',app:'Հավելված',session:'Սեսիա',appearance:'Արտաքին տեսք',hint:'Ընտրեք արտաքին տեսքը։ Զրույցների կարգավորումները և թեմայի ռեժիմը չեն փոխվի։',winter:'Ամանորյա',graphite:'Գրաֆիտ',ocean:'Օվկիանոս',violet:'Նարդոս',sand:'Ավազ'},
+ el:{account:'Λογαριασμός',general:'Γενικές ρυθμίσεις',look:'Εμφάνιση και συνομιλίες',features:'Δυνατότητες',app:'Εφαρμογή',session:'Συνεδρία',appearance:'Εμφάνιση',hint:'Επίλεξε εμφάνιση. Οι ρυθμίσεις συνομιλιών και η λειτουργία θέματος παραμένουν ίδιες.',winter:'Χειμερινή γιορτή',graphite:'Γραφίτης',ocean:'Ωκεανός',violet:'Λεβάντα',sand:'Άμμος'},
+ ar:{account:'الحساب',general:'الإعدادات العامة',look:'المظهر والمحادثات',features:'الميزات',app:'التطبيق',session:'الجلسة',appearance:'المظهر',hint:'اختر المظهر. ستظل إعدادات المحادثات ووضع السمة كما هما.',winter:'الشتاء الاحتفالي',graphite:'الجرافيت',ocean:'المحيط',violet:'الخزامى',sand:'الرمل'}
+};
+const palette={winter:['#10261e','#f7cf80','#245b42'],graphite:['#171a20','#a8c9ff','#303b4e'],ocean:['#0d2032','#75ccf8','#17476a'],violet:['#241b35','#d4b8ff','#49376a'],sand:['#30241d','#f4c996','#654832']};
+const word=k=>(labels[lang]||labels.en)[k]||labels.en[k],selected=()=>Object.hasOwn(palette,document.documentElement.dataset.appearance)?document.documentElement.dataset.appearance:'winter';
+function appearanceSheet(){const active=selected();openSheet(`<div class="bar" style="justify-content:space-between"><b data-nt>${esc(word('appearance'))}</b><button class="ibtn" data-act="close">${ic('close')}</button></div><div class="sub" data-nt>${esc(word('hint'))}</div><div class="arev-appearance-grid">${Object.entries(palette).map(([id,c])=>`<button type="button" class="arev-style-card" data-arev-style="${id}" aria-pressed="${active===id}" style="--preview-bg:${c[0]};--preview-accent:${c[1]};--preview-out:${c[2]}"><span class="arev-style-preview" aria-hidden="true"><span class="ap-line"></span><span class="ap-in"></span><span class="ap-out"></span><span class="ap-nav"><i></i><i></i><i></i></span>${id==='winter'?'<span class="ap-winter">✦ ❄ ✦</span>':''}</span><span class="ap-label" data-nt>${esc(word(id))}<span class="ap-check" aria-hidden="true">${active===id?'✓':''}</span></span></button>`).join('')}</div>`);document.querySelectorAll('#sheetBox [data-arev-style]').forEach(btn=>btn.addEventListener('click',()=>{const id=btn.dataset.arevStyle;if(!Object.hasOwn(palette,id))return;document.documentElement.dataset.appearance=id;try{localStorage.setItem('arevAppearance',id)}catch(e){}decorApply();render();appearanceSheet()}));}
+const old=renderSettings;renderSettings=function(){const r=old.apply(this,arguments),sc=$('#screen');if(!sc)return r;
+ const design=sc.querySelector('[data-act="design"]');if(design){const a=document.createElement('button');a.type='button';a.className='r2 arev-appearance-entry';a.dataset.arevAppearance='';a.innerHTML=`<div class="ico">${ic('palette')}</div><div class="grow"><b data-nt>${esc(word('appearance'))}</b><small data-nt>${esc(word(selected()))}</small></div><span class="ap-next" aria-hidden="true">›</span>`;a.addEventListener('click',appearanceSheet);design.after(a)}
+ for(const g of [...sc.children].filter(x=>x.classList.contains('grp'))){const key=g.id==='arevFeatures'?'features':g.id==='arevAboutSettings'?'app':g.querySelector('[data-act="logout"]')?'session':g.querySelector('[data-act="design"],[data-gf="csopen"]')?'look':g.querySelector('[data-act="privacy"],[data-act="langOpen"]')?'general':'account';const prev=g.previousElementSibling;if(prev?.classList.contains('sub')||prev?.classList.contains('arev-group-heading'))prev.remove();const h=document.createElement('h2');h.className='arev-group-heading';h.dataset.nt='';h.textContent=word(key);g.before(h)}return r};
+})();
+</script>
 </body></html>
