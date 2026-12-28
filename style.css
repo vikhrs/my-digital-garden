@@ -334,3 +334,15 @@ html body:has(#messenger:not([hidden]))::before,html body:has(#messenger:not([hi
 html body #messenger:not([hidden]){height:100dvh!important;max-height:none!important}
 @media(max-width:700px){html:not([data-theme=light]):not([data-theme=blue]):not([data-theme=red]) body #messenger.in-chat:not([hidden]),html body #messenger.in-chat:not([hidden]){grid-template-rows:0 minmax(0,1fr)!important}html body #messenger.in-chat .originalHeader{display:none!important}html body #messenger.in-chat #conversation{grid-row:2}}
 @media(min-width:701px){html:not([data-theme=light]):not([data-theme=blue]):not([data-theme=red]) body #messenger.in-chat:not([hidden]),html body #messenger.in-chat:not([hidden]){grid-template-rows:56px minmax(0,1fr)!important}}
+/* Archived chats are a real chat-list entry, not a second fixed tab. */
+#messenger #archiveEntry{order:4;margin:0 0 7px;min-height:0}
+#messenger #archiveEntry[hidden],#messenger #archiveEntry button[hidden]{display:none!important}
+#messenger .archiveRow{width:100%;display:flex;align-items:center;text-align:left;gap:12px;padding:12px 3px;min-height:68px;border:0;border-bottom:1px solid var(--pr-line)!important;background:transparent!important;color:var(--pr-text);border-radius:0}
+#messenger .archiveGlyph{width:46px;height:46px;flex:none;display:grid;place-items:center;border:1px solid var(--pr-line);border-radius:50%;background:var(--pr-card);color:var(--pr-accent)}
+#messenger .archiveGlyph svg{width:24px;height:24px}
+#messenger .archiveCopy{flex:1;display:grid;gap:4px}
+#messenger .archiveCopy strong{font-size:15px;font-weight:650}
+#messenger .archiveCopy small{color:var(--pr-muted);font-size:12px}
+#messenger .archiveChevron{color:var(--pr-muted);font-size:22px;padding-right:6px}
+#messenger #sidebar.archive-mode #storyBar{display:none}
+#messenger #sidebar.archive-mode #newGroup{visibility:hidden}
