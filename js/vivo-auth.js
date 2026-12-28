@@ -41,7 +41,7 @@ async function signIn(credential,mode,acceptance,progress=()=>{}){
   return {user:session.user,profile};
  }finally{busy=false}
 }
-function signOut({forget=true}={}){const owner=session?.user.id;window.AreVOriginalBindings?.disconnect();window.AreVOriginalTransport?.disconnect();++generation;session=null;if(forget)void window.AreVVault?.forgetSession(owner).catch(()=>{});window.google?.accounts?.id?.disableAutoSelect();}
+function signOut({forget=true}={}){try{localStorage.setItem('arevVivoSessionHint','0')}catch{}const owner=session?.user.id;window.AreVOriginalBindings?.disconnect();window.AreVOriginalTransport?.disconnect();++generation;session=null;if(forget)void window.AreVVault?.forgetSession(owner).catch(()=>{});window.google?.accounts?.id?.disableAutoSelect();}
 function mount(){
  const byId=id=>document.getElementById(id);
  const btn=byId('vivoGoogleButton'),regBtn=byId('vivoGoogleRegisterButton'),slot=byId('vivoGoogleSlot'),status=byId('vivoGoogleStatus'),panel=byId('vivoGoogleProfile'),out=byId('vivoGoogleLogout'),dialog=byId('vivoConsentDialog'),notice=byId('vivoConsentStatus'),close=byId('vivoConsentClose'),register=byId('vivoRegisterStart'),legal=byId('rConsent'),title=byId('vivoConsentTitle');
@@ -49,6 +49,11 @@ function mount(){
  const consent=()=>Boolean(window.arevSignupConsent?.read());
  let googleReady=false,loadError='',receiving=false,renderTimedOut=false,opening='',openingTimer=0,openingAway=false,openingGeneration=0;
  let startupRevealTimer=0,startupReleased=false,restorePending=true;
+ const webRoot=document.documentElement,webApp=byId('app');
+ const holdWeb=()=>{if(!webRoot.classList.contains('arev-web'))return;webRoot.classList.add('arev-web-restore');if(webApp)webApp.inert=true;};
+ const revealWeb=()=>{if(!webRoot.classList.contains('arev-web'))return;webRoot.classList.remove('arev-web-restore');if(webApp)webApp.inert=false;};
+ const sessionHint=present=>{try{localStorage.setItem('arevVivoSessionHint',present?'1':'0')}catch{}};
+ if(webRoot.classList.contains('arev-web-restore'))holdWeb();
  const releaseStartup=(immediate=false)=>{
   if(startupReleased||restorePending)return;
   const finish=()=>{clearTimeout(startupRevealTimer);startupRevealTimer=0;startupReleased=true;window.__arevGoogleReadyDone?.();};
@@ -130,12 +135,12 @@ function mount(){
    if(!/^\/v6\/[a-z0-9/-]+$/.test(path))throw Error('Unavailable operation');
    return json(path,{method:body===undefined?'GET':'POST',headers:{Authorization:'Bearer '+session.token,...(deviceToken?{'X-Arev-Device':deviceToken}:{}),...(body===undefined?{}:{'Content-Type':'application/json'})},...(body===undefined?{}:{body:JSON.stringify(body)})});
   };
-  let transport;try{transport=await window.AreVOriginalTransport.connect(p,request,window.AreVVault)}catch(e){if(e.code!=='device_pairing_required')throw e;restorePending=false;window.__arevRestoringSession=false;releaseStartup(true);await window.AreVOriginalBackupUI.linkDevice(p,request);if(current!==generation)return;transport=await window.AreVOriginalTransport.connect(p,request,window.AreVVault)}
+  let transport;try{transport=await window.AreVOriginalTransport.connect(p,request,window.AreVVault)}catch(e){if(e.code!=='device_pairing_required')throw e;restorePending=false;window.__arevRestoringSession=false;revealWeb();releaseStartup(true);await window.AreVOriginalBackupUI.linkDevice(p,request);if(current!==generation)return;transport=await window.AreVOriginalTransport.connect(p,request,window.AreVVault)}
   if(current!==generation)return;
   await window.AreVVault.rememberSession(p.id,session.token,{id:p.id,username:p.username,name:p.name||session.user.name,email:session.user.email});
   if(current!==generation){await window.AreVVault.forgetSession(p.id);return}
   await window.AreVOriginalBindings.enter({profile:{...p,name:p.name||session.user.name},transport,store:{get:k=>window.AreVVault.get('vault','original-binding|'+p.id+'|'+k),put:(k,v)=>window.AreVVault.put('vault','original-binding|'+p.id+'|'+k,v)},onSignOut:async()=>{signOut();await window.AreVVault.forgetSession(p.id);panel.hidden=true;form.hidden=true;input.value='';status.textContent='';register.hidden=false;syncConsent()}});
-  if(current!==generation)return;restorePending=false;window.__arevRestoringSession=false;releaseStartup(true);
+  if(current!==generation)return;sessionHint(true);restorePending=false;window.__arevRestoringSession=false;revealWeb();releaseStartup(true);
  }
  form.addEventListener('submit',async e=>{e.preventDefault();if(!session||receiving)return;const user=session.user.id;receiving=true;const submit=form.querySelector('button[type=submit]');if(submit)submit.disabled=true;try{const p=await profileRequest('POST',input.value.trim().toLowerCase());if(session?.user.id===user)await renderProfile(p);}catch(e){if(session?.user.id===user){panel.hidden=false;form.hidden=false;show(e.message==='API: HTTP 409'?'That username is unavailable or has already been set.':e.message);}}finally{receiving=false;if(submit)submit.disabled=false;syncConsent()}});
  out.addEventListener('click',()=>{signOut();panel.hidden=true;form.hidden=true;input.value='';status.textContent='';register.hidden=false;syncConsent();});
@@ -161,7 +166,7 @@ function mount(){
    }[e.arevStage]||'The server did not respond. Try again.'):e instanceof TypeError?'Unable to connect to the server. Try again.':e.message);}
   finally{receiving=false;close.disabled=false;if(stepOpen()&&!session){const error=notice.textContent;syncConsent();notice.textContent=error;}else syncConsent();}
  }
- if(location.origin!=='https://web.arevchat.com'){restorePending=false;loadError='Google sign-in is available at web.arevchat.com.';syncConsent();return;}
+ if(location.origin!=='https://web.arevchat.com'){restorePending=false;revealWeb();loadError='Google sign-in is available at web.arevchat.com.';syncConsent();return;}
  function renderGoogle(host,kind){
   const seen=new WeakSet();
   const watch=()=>{for(const frame of host.querySelectorAll('iframe')){if(seen.has(frame))continue;seen.add(frame);frame.addEventListener('load',()=>{loaded[kind]=true;syncConsent();},{once:true});}};
@@ -177,15 +182,15 @@ function mount(){
  // Verify a restored encrypted session and its device before using any account state.
  if(!restoreStep())void(async()=>{let saved=null,attempt=generation;
   try{saved=await window.AreVVault.restoreSession();if(!saved||session||busy||receiving||attempt!==generation)return;
-   window.__arevRestoringSession=true;receiving=true;syncConsent();const headers={Authorization:'Bearer '+saved.token};const [identity,p]=await Promise.all([json('/auth/me',{headers}),json('/profile/me',{headers})]);
+   window.__arevRestoringSession=true;holdWeb();receiving=true;syncConsent();const headers={Authorization:'Bearer '+saved.token};const [identity,p]=await Promise.all([json('/auth/me',{headers}),json('/profile/me',{headers})]);
    if(attempt!==generation||session)return;
    if(identity?.id!==saved.user||p?.id!==saved.user||!p.username)throw Error('Saved account could not be verified.');
    session={token:saved.token,user:Object.freeze({id:identity.id,name:String(identity.name||''),email:String(identity.email||'')})};
    byId('vivoGoogleName').textContent=session.user.name||session.user.email||session.user.id;
    panel.hidden=true;register.hidden=true;await renderProfile(p);
-  }catch(e){if(attempt!==generation)return;const unavailable=e?.name==='AbortError'||e instanceof TypeError||/^API: HTTP 50[234]$/.test(e?.message||'');if(saved?.profile?.id===saved?.user&&unavailable){try{const p=saved.profile,identity=await window.AreVVault.readIdentity(p.id);if(!identity?.device?.token)throw Error('No verified device');session={token:saved.token,user:Object.freeze({id:p.id,name:p.name||p.username,email:p.email||''})};const transport=window.AreVOriginalTransport.open({profile:p,identity,request:async()=>{throw Error('Offline. Connect to ArevChat to synchronize.')},store:{get:k=>window.AreVVault.get('vault','original-transport|'+k),put:(k,v)=>window.AreVVault.put('vault','original-transport|'+k,v)}});await window.AreVOriginalBindings.enterOffline({profile:p,transport,store:{get:k=>window.AreVVault.get('vault','original-binding|'+p.id+'|'+k),put:(k,v)=>window.AreVVault.put('vault','original-binding|'+p.id+'|'+k,v)},onSignOut:async()=>{signOut();await window.AreVVault.forgetSession(p.id);panel.hidden=true;form.hidden=true;register.hidden=false;syncConsent()}});restorePending=false;window.__arevRestoringSession=false;releaseStartup(true);let reconnecting=false;const retry=async()=>{if(!window.__arevOriginalOffline||!session){clearInterval(timer);return}if(reconnecting||navigator.onLine===false)return;reconnecting=true;try{await json('/health',{method:'GET'});if(window.__arevOriginalOffline&&session)location.reload()}catch{}finally{reconnecting=false}};const timer=setInterval(retry,15000);window.addEventListener('online',retry,{once:true});return}catch(err){session=null;window.AreVOriginalBindings?.disconnect();window.__arevOriginalOwnerId=null;me=null}}signOut();panel.hidden=true;form.hidden=true;register.hidden=false;show('Sign in with Google again.');}
-  finally{restorePending=false;window.__arevRestoringSession=false;receiving=false;syncConsent();if(session&&window.AreVOriginalBindings?.active())releaseStartup(true)}
- })();else{restorePending=false;syncConsent();}
+  }catch(e){if(attempt!==generation)return;const unavailable=e?.name==='AbortError'||e instanceof TypeError||/^API: HTTP 50[234]$/.test(e?.message||'');if(saved?.profile?.id===saved?.user&&unavailable){try{const p=saved.profile,identity=await window.AreVVault.readIdentity(p.id);if(!identity?.device?.token)throw Error('No verified device');session={token:saved.token,user:Object.freeze({id:p.id,name:p.name||p.username,email:p.email||''})};const transport=window.AreVOriginalTransport.open({profile:p,identity,request:async()=>{throw Error('Offline. Connect to ArevChat to synchronize.')},store:{get:k=>window.AreVVault.get('vault','original-transport|'+k),put:(k,v)=>window.AreVVault.put('vault','original-transport|'+k,v)}});await window.AreVOriginalBindings.enterOffline({profile:p,transport,store:{get:k=>window.AreVVault.get('vault','original-binding|'+p.id+'|'+k),put:(k,v)=>window.AreVVault.put('vault','original-binding|'+p.id+'|'+k,v)},onSignOut:async()=>{signOut();await window.AreVVault.forgetSession(p.id);panel.hidden=true;form.hidden=true;register.hidden=false;syncConsent()}});sessionHint(true);restorePending=false;window.__arevRestoringSession=false;revealWeb();releaseStartup(true);let reconnecting=false;const retry=async()=>{if(!window.__arevOriginalOffline||!session){clearInterval(timer);return}if(reconnecting||navigator.onLine===false)return;reconnecting=true;try{await json('/health',{method:'GET'});if(window.__arevOriginalOffline&&session)location.reload()}catch{}finally{reconnecting=false}};const timer=setInterval(retry,15000);window.addEventListener('online',retry,{once:true});return}catch(err){session=null;window.AreVOriginalBindings?.disconnect();window.__arevOriginalOwnerId=null;me=null}}signOut();panel.hidden=true;form.hidden=true;register.hidden=false;show('Sign in with Google again.');}
+  finally{restorePending=false;window.__arevRestoringSession=false;receiving=false;sessionHint(!!session&&!!window.AreVOriginalBindings?.active());revealWeb();syncConsent();if(session&&window.AreVOriginalBindings?.active())releaseStartup(true)}
+ })();else{restorePending=false;revealWeb();syncConsent();}
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mount,{once:true});else mount();
 })();

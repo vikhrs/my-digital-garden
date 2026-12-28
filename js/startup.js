@@ -16,6 +16,7 @@
  const fail=()=>{
   if(finished||failed)return;
   failed=true;clearTimeout(guard);
+  if(root.classList.contains('arev-web')){root.classList.remove('arev-web-restore');const app=document.getElementById('app');if(app)app.inert=false;const err=document.getElementById('lErr');if(err)err.textContent=ru?'Не удалось открыть ArevChat. Обнови страницу.':'Could not open ArevChat. Refresh the page.';return;}
   splash.dataset.failed='1';
   status.textContent=ru?'Не удалось открыть ArevChat.':'Could not open ArevChat.';
   const retry=document.getElementById('arevBootRetry');retry.hidden=false;retry.textContent=ru?'Повторить':'Try again';retry.onclick=()=>location.reload();
@@ -27,7 +28,7 @@
   if(!root.classList.contains('hasme')&&window.__arevGoogleReady)await window.__arevGoogleReady;
   if(!document.getElementById('pageLogin')?.querySelector('[data-act=loginMenu], #vivoGoogleButton'))throw Error('startup layout');
  };
- Promise.all([content(),window.__arevLaunchReady]).then(()=>{
+ Promise.all([content(),root.classList.contains('arev-web')?undefined:window.__arevLaunchReady]).then(()=>{
   if(failed)return;
   clearTimeout(guard);
   if(!animate()){finish();return}

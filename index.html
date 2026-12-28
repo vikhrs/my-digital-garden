@@ -2,6 +2,13 @@
 <html lang="en" class="arev-boot">
 <head>
 <script>
+// The full-screen launch artwork belongs only to the native Android shell.
+if(typeof window.AndroidHost?.launchShellRendered!=='function'){
+ const root=document.documentElement;root.classList.remove('arev-boot');root.classList.add('arev-web');
+ try{const h=localStorage.getItem('arevVivoSessionHint');if(h==='1'||(h===null&&Object.keys(localStorage).some(k=>/^arevVivoOriginal:[^:]+:ownerUsername$/.test(k))))root.classList.add('arev-web-restore');}catch(e){}
+}
+</script>
+<script>
 if(location.protocol==='http:'&&location.hostname==='web.arevchat.com'){
  document.documentElement.style.display='none';
  location.replace('https:'+location.href.slice(5));
@@ -23,6 +30,11 @@ if(typeof window.AndroidHost?.launchShellRendered==='function'){
 <style>
 html.arev-boot,html.arev-boot body{background:#06110e}
 #arevBoot{display:none}
+html.arev-web #arevBoot{display:none!important}
+html.arev-web.arev-web-restore:not(.hasme) #auth{display:none!important}
+html.arev-web.arev-web-restore:not(.hasme) #app{display:flex!important;pointer-events:none;user-select:none}
+html.arev-web.arev-web-restore:not(.hasme) #screen:empty::before{content:'';display:block;height:105px;margin:12px 4px;background:linear-gradient(90deg,transparent 58px,color-mix(in srgb,var(--text,#eee) 12%,transparent) 58px 195px,transparent 195px) 0 8px/100% 10px no-repeat,linear-gradient(90deg,transparent 58px,color-mix(in srgb,var(--text,#eee) 7%,transparent) 58px 250px,transparent 250px) 0 30px/100% 8px no-repeat,radial-gradient(circle at 22px 23px,color-mix(in srgb,var(--text,#eee) 10%,transparent) 21px,transparent 22px) 0 0/100% 48px repeat-y;opacity:.7}
+
 html.arev-boot #auth,html.arev-boot #app{visibility:hidden!important}
 html:is(.arev-boot,.arev-opened) #arevBoot{position:fixed;inset:0;z-index:2147483647;display:grid;place-items:center;background:#06110e;color:#eef3f8;font:500 14px system-ui}
 #arevBootMark{width:76px;height:76px;border-radius:50%;display:block;clip-path:circle(50% at 50% 50%)}
@@ -487,7 +499,7 @@ html body #ml .bubble.arev-file-bubble{box-sizing:border-box;width:fit-content!i
 <link rel="stylesheet" href="js/about.css?v=150">
 <link rel="stylesheet" href="js/directory.css?v=144-web1">
 <script src="js/about.js?v=150" defer></script>
-<script src="js/startup.js?v=195-smooth-auth" defer></script>
+<script src="js/startup.js?v=196-web-no-splash" defer></script>
 <script src="js/instant-tap.js?v=144-web1" defer></script>
 <style id="arevTapFast">
 button:not(.nb):not(input),[role="button"][data-act],.r2[data-act],.chat[data-chat]{touch-action:manipulation}
@@ -795,7 +807,7 @@ if(typeof window.AndroidHost?.launchShellRendered==='function'){
   <script defer src="js/vivo-original-backup.js?v=original-vivo-1"></script>
   <script defer src="js/vivo-original-backup-ui.js?v=original-vivo-1"></script>
   <script defer src="js/vivo-original-push.js?v=original-vivo-1"></script>
-  <script defer src="js/vivo-auth.js?v=original-vivo-3"></script>
+  <script defer src="js/vivo-auth.js?v=original-vivo-4"></script>
 </div>
 <div class="card hidden" id="pageReg" inert style="display:none!important">
   <div class="logo">ArevChat</div><div class="sub" data-t="register"></div>
