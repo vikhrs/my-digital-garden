@@ -1,4 +1,0 @@
-'use strict';
-self.addEventListener('install',()=>self.skipWaiting());self.addEventListener('activate',event=>event.waitUntil(self.clients.claim()));
-self.addEventListener('push',event=>{let kind='message';try{kind=event.data.json().kind==='call'?'call':'message'}catch{}event.waitUntil(self.registration.showNotification('ArevChat',{body:kind==='call'?'Incoming call. Open ArevChat to answer.':'You have a new message.',icon:'./icon.png',tag:kind==='call'?'vivo-call':'vivo-message',data:{path:'/vivo-clean/'},renotify:kind==='call'}))});
-self.addEventListener('notificationclick',e=>{e.notification.close();e.waitUntil((async()=>{const windows=await self.clients.matchAll({type:'window',includeUncontrolled:true});const w=windows.find(c=>new URL(c.url).pathname.startsWith('/vivo-clean/'));if(w){await w.focus();return}await self.clients.openWindow('/vivo-clean/')})())});
