@@ -2,7 +2,7 @@
 'use strict';
 const API='https://api.arevchat.com';
 const CLIENT_ID='3202816749-8dkl9baqef3cflpnjrcb3dmjevokpvo5.apps.googleusercontent.com';
-let session=null, busy=false, generation=0;
+let session=null, busy=false, generation=0, healthPromise=null, healthAt=0;
 async function json(path,options){
  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),25000);
  try{
@@ -10,22 +10,34 @@ async function json(path,options){
   if(!res.ok){const e=Error('API: HTTP '+res.status);try{const b=await res.json();e.code=b.error;}catch{}throw e;}
   if(!/application\/json/i.test(res.headers.get('content-type')||''))throw Error('The API returned an unexpected response. Check Serveo.');
   return await res.json();
- }finally{clearTimeout(timer)}
+ }catch(e){if(e&&typeof e==='object')e.arevStage=path;throw e;}
+ finally{clearTimeout(timer)}
 }
-async function signIn(credential,mode,acceptance){
+function checkHealth(){
+ if(healthPromise&&(!healthAt||Date.now()-healthAt<30000))return healthPromise;
+ healthAt=0;
+ healthPromise=json('/health',{}).then(health=>{
+  if(health?.authModes!==true)throw Error('The server has not been updated yet.');
+  healthAt=Date.now();return health;
+ }).catch(e=>{healthPromise=null;healthAt=0;throw e;});
+ return healthPromise;
+}
+async function signIn(credential,mode,acceptance,progress=()=>{}){
  if(typeof credential!=='string'||!credential)throw Error('Google did not return a credential.');
  if(busy)throw Error('Sign-in is already in progress.');
  busy=true;session=null;const current=++generation;
  try{
-  const health=await json('/health',{});
-  if(health?.authModes!==true)throw Error('The server has not been updated yet.');
+  progress('Connecting to ArevChat…');await checkHealth();
+  progress('Verifying your Google account…');
   const result=await json('/auth/google',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({credential,mode,...(mode==='register'?{consent:acceptance}:{})})});
   if(typeof result.token!=='string'||!result.token||typeof result.user?.id!=='string'||!result.user.id)throw Error('Invalid authentication response.');
-  const me=await json('/auth/me',{headers:{Authorization:'Bearer '+result.token}});
-  if(me?.id!==result.user.id)throw Error('The server could not verify your account.');
+  progress('Loading your account and profile…');
+  const headers={Authorization:'Bearer '+result.token};
+  const [me,profile]=await Promise.all([json('/auth/me',{headers}),json('/profile/me',{headers})]);
+  if(me?.id!==result.user.id||profile?.id!==result.user.id)throw Error('The server could not verify your account.');
   if(current!==generation)throw Error('Sign-in cancelled.');
   session={token:result.token,user:Object.freeze({id:me.id,name:String(me.name||''),email:String(me.email||'')})};
-  return session.user;
+  return {user:session.user,profile};
  }finally{busy=false}
 }
 function signOut(){++generation;session=null;window.google?.accounts?.id?.disableAutoSelect();}
@@ -68,6 +80,7 @@ function mount(){
  function beginOpening(kind){
   if(opening||kind!==modeNow()||busy||receiving||session||(kind==='register'&&!consent()))return;
   opening=kind;openingAway=document.hidden||!document.hasFocus();const attempt=++openingGeneration;
+  void checkHealth().catch(()=>{});
   // Do not change the Google iframe during its own click dispatch.
   setTimeout(()=>{if(openingGeneration===attempt&&opening&&!receiving)syncConsent();},0);
   openingTimer=setTimeout(()=>{if(openingGeneration===attempt){clearOpening();syncConsent();}},120000);
@@ -117,14 +130,18 @@ function mount(){
   receiving=true;syncConsent();btn.inert=true;regBtn.inert=true;close.disabled=true;
   show('Verifying your account…');
   try{
-   const user=await signIn(result?.credential,mode,window.arevSignupConsent?.read());
-   const p=await profileRequest('GET');
+   const {user,profile:p}=await signIn(result?.credential,mode,window.arevSignupConsent?.read(),show);
    if(mode==='login'&&!p.username){signOut();throw Object.assign(Error('Account not found.'),{code:'account_not_found'});}
    if(mode==='register'&&p.username){signOut();throw Object.assign(Error('An account already exists.'),{code:'account_already_exists'});}
    byId('vivoGoogleName').textContent=user.name||user.email||user.id;
    if(stepOpen())closeStep();loginSlot.hidden=true;register.hidden=true;panel.hidden=false;status.textContent='Checking your profile…';
    if(session?.user.id===user.id)renderProfile(p);
-  }catch(e){signOut();show(e.code==='account_not_found'?'Account not found. Choose Create an account.':e.code==='account_already_exists'?'An account already exists. Go back and sign in.':e.name==='AbortError'?'The server did not respond within 25 seconds.':e instanceof TypeError?'Unable to connect to the server. Try again.':e.message);}
+  }catch(e){signOut();show(e.code==='account_not_found'?'Account not found. Choose Create an account.':e.code==='account_already_exists'?'An account already exists. Go back and sign in.':e.name==='AbortError'?({
+    '/health':'ArevChat server connection timed out. Try again.',
+    '/auth/google':'Google verification timed out on the ArevChat server. Try again.',
+    '/auth/me':'Account verification timed out. Try signing in again.',
+    '/profile/me':'Profile loading timed out. Try signing in again.'
+   }[e.arevStage]||'The server did not respond. Try again.'):e instanceof TypeError?'Unable to connect to the server. Try again.':e.message);}
   finally{receiving=false;close.disabled=false;if(stepOpen()&&!session){const error=notice.textContent;syncConsent();notice.textContent=error;}else syncConsent();}
  }
  if(location.origin!=='https://web.arevchat.com'){loadError='Google sign-in is available at web.arevchat.com.';syncConsent();return;}
