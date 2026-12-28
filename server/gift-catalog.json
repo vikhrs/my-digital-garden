@@ -1,0 +1,702 @@
+[
+  {
+    "id": "ny_tree",
+    "ru": "Новогодняя ёлка",
+    "en": "New Year Tree",
+    "price": 16,
+    "colors": [
+      "#83c8a9",
+      "#23634d"
+    ],
+    "kind": "standard",
+    "art": "ny_tree"
+  },
+  {
+    "id": "ny_globe",
+    "ru": "Снежный шар",
+    "en": "Snow Globe",
+    "price": 22,
+    "colors": [
+      "#a4d9f2",
+      "#376498"
+    ],
+    "kind": "standard",
+    "art": "ny_globe"
+  },
+  {
+    "id": "ny_bells",
+    "ru": "Золотые колокольчики",
+    "en": "Golden Bells",
+    "price": 26,
+    "colors": [
+      "#e8afb3",
+      "#9c283e"
+    ],
+    "kind": "standard",
+    "art": "ny_bells"
+  },
+  {
+    "id": "heart",
+    "ru": "Сердце",
+    "en": "Heart",
+    "price": 5,
+    "colors": [
+      "#ffc2d9",
+      "#ff4f8b"
+    ],
+    "kind": "standard",
+    "art": "heart"
+  },
+  {
+    "id": "candy",
+    "ru": "Леденец",
+    "en": "Lollipop",
+    "price": 6,
+    "colors": [
+      "#ffd1f3",
+      "#b062ff"
+    ],
+    "kind": "standard",
+    "art": "candy"
+  },
+  {
+    "id": "balloon",
+    "ru": "Шарик",
+    "en": "Balloon",
+    "price": 8,
+    "colors": [
+      "#bde7ff",
+      "#3f7bff"
+    ],
+    "kind": "standard",
+    "art": "balloon"
+  },
+  {
+    "id": "rose",
+    "ru": "Роза",
+    "en": "Rose",
+    "price": 10,
+    "colors": [
+      "#ffd0cf",
+      "#e0344f"
+    ],
+    "kind": "standard",
+    "art": "rose"
+  },
+  {
+    "id": "star",
+    "ru": "Звезда",
+    "en": "Star",
+    "price": 12,
+    "colors": [
+      "#fff2a8",
+      "#ff9d2e"
+    ],
+    "kind": "standard",
+    "art": "star"
+  },
+  {
+    "id": "cat",
+    "ru": "Котик",
+    "en": "Kitty",
+    "price": 14,
+    "colors": [
+      "#ffe2b8",
+      "#ff8e4a"
+    ],
+    "kind": "standard",
+    "art": "cat"
+  },
+  {
+    "id": "bear",
+    "ru": "Мишка",
+    "en": "Teddy",
+    "price": 15,
+    "colors": [
+      "#f6dcc3",
+      "#b9764a"
+    ],
+    "kind": "standard",
+    "art": "bear"
+  },
+  {
+    "id": "cake",
+    "ru": "Торт",
+    "en": "Cake",
+    "price": 18,
+    "colors": [
+      "#ffe3f1",
+      "#f06ac0"
+    ],
+    "kind": "standard",
+    "art": "cake"
+  },
+  {
+    "id": "bouquet",
+    "ru": "Букет",
+    "en": "Bouquet",
+    "price": 20,
+    "colors": [
+      "#d6f5d2",
+      "#38b36a"
+    ],
+    "kind": "standard",
+    "art": "bouquet"
+  },
+  {
+    "id": "champ",
+    "ru": "Шампанское",
+    "en": "Champagne",
+    "price": 24,
+    "colors": [
+      "#fff0b8",
+      "#d19a2a"
+    ],
+    "kind": "standard",
+    "art": "champ"
+  },
+  {
+    "id": "rocket",
+    "ru": "Ракета",
+    "en": "Rocket",
+    "price": 27,
+    "colors": [
+      "#c9d6ff",
+      "#3b4cd6"
+    ],
+    "kind": "standard",
+    "art": "rocket"
+  },
+  {
+    "id": "trophy",
+    "ru": "Кубок",
+    "en": "Trophy",
+    "price": 30,
+    "colors": [
+      "#fff0a6",
+      "#e5a100"
+    ],
+    "kind": "standard",
+    "art": "trophy"
+  },
+  {
+    "id": "N1",
+    "ru": "Мишка Минти",
+    "en": "Mint Buddy",
+    "colors": [
+      "#9be88a",
+      "#2e7d32"
+    ],
+    "kind": "limited",
+    "art": "l1",
+    "edition": 1,
+    "cap": 5000
+  },
+  {
+    "id": "N2",
+    "ru": "Кепка Эдмонда",
+    "en": "Edmond’s Cap",
+    "colors": [
+      "#d5dbe8",
+      "#4b5363"
+    ],
+    "kind": "limited",
+    "art": "l2",
+    "edition": 2,
+    "cap": 5000
+  },
+  {
+    "id": "N3",
+    "ru": "Замочек любви",
+    "en": "Love Lock",
+    "colors": [
+      "#ffd1d9",
+      "#c2185b"
+    ],
+    "kind": "limited",
+    "art": "l3",
+    "edition": 3,
+    "cap": 5000
+  },
+  {
+    "id": "N4",
+    "ru": "Персик из Джорджии",
+    "en": "Georgia Peach",
+    "colors": [
+      "#ffe0b5",
+      "#ff6f61"
+    ],
+    "kind": "limited",
+    "art": "l4",
+    "edition": 4,
+    "cap": 5000
+  },
+  {
+    "id": "N5",
+    "ru": "Шлем Пит Лена",
+    "en": "Pit Lane Helmet",
+    "colors": [
+      "#d9e2f2",
+      "#3b4a6b"
+    ],
+    "kind": "limited",
+    "art": "l5",
+    "edition": 5,
+    "cap": 5000
+  },
+  {
+    "id": "N6",
+    "ru": "Аметистовый самоцвет",
+    "en": "Amethyst Gem",
+    "colors": [
+      "#d4c2ff",
+      "#3d1f9c"
+    ],
+    "kind": "limited",
+    "art": "l6",
+    "edition": 6,
+    "cap": 5000
+  },
+  {
+    "id": "N7",
+    "ru": "Кольцо «Ханикат»",
+    "en": "Honeycut Ring",
+    "colors": [
+      "#fff0b0",
+      "#a06b00"
+    ],
+    "kind": "limited",
+    "art": "l7",
+    "edition": 7,
+    "cap": 5000
+  },
+  {
+    "id": "N8",
+    "ru": "Роза под стеклом",
+    "en": "Glass Rose",
+    "colors": [
+      "#ffc2cf",
+      "#8e0f3a"
+    ],
+    "kind": "limited",
+    "art": "l8",
+    "edition": 8,
+    "cap": 5000
+  },
+  {
+    "id": "N9",
+    "ru": "Часы «Овертайм»",
+    "en": "Overtime Watch",
+    "colors": [
+      "#e6e9ef",
+      "#26334d"
+    ],
+    "kind": "limited",
+    "art": "l9",
+    "edition": 9,
+    "cap": 5000
+  },
+  {
+    "id": "N10",
+    "ru": "Аметистовый букет",
+    "en": "Amethyst Bouquet",
+    "colors": [
+      "#ffd6ec",
+      "#b02d78"
+    ],
+    "kind": "limited",
+    "art": "l10",
+    "edition": 10,
+    "cap": 5000
+  },
+  {
+    "id": "N11",
+    "ru": "Фокус с цилиндром",
+    "en": "Hat Trick",
+    "colors": [
+      "#c9c9d6",
+      "#22222c"
+    ],
+    "kind": "limited",
+    "art": "l11",
+    "edition": 11,
+    "cap": 5000
+  },
+  {
+    "id": "N12",
+    "ru": "Кошелёк старателя",
+    "en": "Gold Rush Pouch",
+    "colors": [
+      "#f3d9b1",
+      "#7a4b21"
+    ],
+    "kind": "limited",
+    "art": "l12",
+    "edition": 12,
+    "cap": 5000
+  },
+  {
+    "id": "N13",
+    "ru": "Лампа желаний",
+    "en": "Wish on Tap",
+    "colors": [
+      "#bfeaff",
+      "#1f5fa8"
+    ],
+    "kind": "limited",
+    "art": "l13",
+    "edition": 13,
+    "cap": 5000
+  },
+  {
+    "id": "N14",
+    "ru": "Золото Голливуда",
+    "en": "Hollywood Gold",
+    "colors": [
+      "#fff0b8",
+      "#7a5a00"
+    ],
+    "kind": "limited",
+    "art": "l14",
+    "edition": 14,
+    "cap": 5000
+  },
+  {
+    "id": "N15",
+    "ru": "Сирень после полуночи",
+    "en": "Lilac After Dark",
+    "colors": [
+      "#f1d3ff",
+      "#7b2fb5"
+    ],
+    "kind": "limited",
+    "art": "l15",
+    "edition": 15,
+    "cap": 5000
+  },
+  {
+    "id": "N16",
+    "ru": "Эликсир флирта",
+    "en": "Sweet Talk",
+    "colors": [
+      "#ffc4dc",
+      "#a3154f"
+    ],
+    "kind": "limited",
+    "art": "l16",
+    "edition": 16,
+    "cap": 5000
+  },
+  {
+    "id": "N17",
+    "ru": "Мишка «Баттерскотч»",
+    "en": "Butterscotch Teddy",
+    "colors": [
+      "#f6dcc3",
+      "#8a5230"
+    ],
+    "kind": "limited",
+    "art": "l17",
+    "edition": 17,
+    "cap": 5000
+  },
+  {
+    "id": "N18",
+    "ru": "Котёнок Шалун",
+    "en": "Little Trouble",
+    "colors": [
+      "#ffe2b8",
+      "#d96a1c"
+    ],
+    "kind": "limited",
+    "art": "l18",
+    "edition": 18,
+    "cap": 5000
+  },
+  {
+    "id": "N19",
+    "ru": "Лягушонок из Луизианы",
+    "en": "Bayou Buddy",
+    "colors": [
+      "#b7f0a8",
+      "#2e7d32"
+    ],
+    "kind": "limited",
+    "art": "l19",
+    "edition": 19,
+    "cap": 5000
+  },
+  {
+    "id": "N20",
+    "ru": "Перстень «Одинокая звезда»",
+    "en": "Lone Star Signet",
+    "colors": [
+      "#ffe8a8",
+      "#8a5a00"
+    ],
+    "kind": "limited",
+    "art": "l20",
+    "edition": 20,
+    "cap": 5000
+  },
+  {
+    "id": "N21",
+    "ru": "Корона школьного бала",
+    "en": "Homecoming Crown",
+    "colors": [
+      "#fff0b0",
+      "#a06b00"
+    ],
+    "kind": "limited",
+    "art": "l21",
+    "edition": 21,
+    "cap": 5000
+  },
+  {
+    "id": "N22",
+    "ru": "Палочка «Искра»",
+    "en": "Spark Stick",
+    "colors": [
+      "#e6c9ff",
+      "#5a2db0"
+    ],
+    "kind": "limited",
+    "art": "l22",
+    "edition": 22,
+    "cap": 5000
+  },
+  {
+    "id": "N23",
+    "ru": "Шар «Блю Мун»",
+    "en": "Blue Moon Orb",
+    "colors": [
+      "#d9ccff",
+      "#3d1f9c"
+    ],
+    "kind": "limited",
+    "art": "l23",
+    "edition": 23,
+    "cap": 5000
+  },
+  {
+    "id": "N24",
+    "ru": "Закопанный клад",
+    "en": "Buried Loot",
+    "colors": [
+      "#e8c08a",
+      "#5a3418"
+    ],
+    "kind": "limited",
+    "art": "l24",
+    "edition": 24,
+    "cap": 5000
+  },
+  {
+    "id": "N25",
+    "ru": "На взлёт!",
+    "en": "Liftoff",
+    "colors": [
+      "#d9e8ff",
+      "#2f55c8"
+    ],
+    "kind": "limited",
+    "art": "l25",
+    "edition": 25,
+    "cap": 5000
+  },
+  {
+    "id": "N26",
+    "ru": "Счастливый случай",
+    "en": "Lucky Break",
+    "colors": [
+      "#c4f5b6",
+      "#1f7a3a"
+    ],
+    "kind": "limited",
+    "art": "l26",
+    "edition": 26,
+    "cap": 5000
+  },
+  {
+    "id": "N27",
+    "ru": "Молния «Громовой переулок»",
+    "en": "Thunder Alley",
+    "colors": [
+      "#fff3a0",
+      "#c27a00"
+    ],
+    "kind": "limited",
+    "art": "l27",
+    "edition": 27,
+    "cap": 5000
+  },
+  {
+    "id": "N28",
+    "ru": "Мягкое клубничное мороженое",
+    "en": "Strawberry Soft Serve",
+    "colors": [
+      "#ffd6ec",
+      "#d63b7c"
+    ],
+    "kind": "limited",
+    "art": "l28",
+    "edition": 28,
+    "cap": 5000
+  },
+  {
+    "id": "N29",
+    "ru": "Фонарь на веранде",
+    "en": "Porch Light",
+    "colors": [
+      "#ffc4cc",
+      "#9c1a30"
+    ],
+    "kind": "limited",
+    "art": "l29",
+    "edition": 29,
+    "cap": 5000
+  },
+  {
+    "id": "N30",
+    "ru": "Камера «Навёл и снял»",
+    "en": "Point and Shoot",
+    "colors": [
+      "#d5dbe8",
+      "#262c39"
+    ],
+    "kind": "limited",
+    "art": "l30",
+    "edition": 30,
+    "cap": 5000
+  },
+  {
+    "id": "N31",
+    "ru": "Запасной ключ",
+    "en": "Spare Key",
+    "colors": [
+      "#fff0b0",
+      "#8a5a00"
+    ],
+    "kind": "limited",
+    "art": "l31",
+    "edition": 31,
+    "cap": 5000
+  },
+  {
+    "id": "N32",
+    "ru": "Косой взгляд",
+    "en": "Side-Eye",
+    "colors": [
+      "#e6c9ff",
+      "#2b2160"
+    ],
+    "kind": "limited",
+    "art": "l32",
+    "edition": 32,
+    "cap": 5000
+  },
+  {
+    "id": "N33",
+    "ru": "Снежный выходной",
+    "en": "Snow Day",
+    "colors": [
+      "#cfe9ff",
+      "#2467b5"
+    ],
+    "kind": "limited",
+    "art": "l33",
+    "edition": 33,
+    "cap": 5000
+  },
+  {
+    "id": "N34",
+    "ru": "Прогулка под сакурой",
+    "en": "Cherry Blossom Walk",
+    "colors": [
+      "#ffd6e6",
+      "#c2185b"
+    ],
+    "kind": "limited",
+    "art": "l34",
+    "edition": 34,
+    "cap": 5000
+  },
+  {
+    "id": "N35",
+    "ru": "Компас «Трейлфайндер»",
+    "en": "Trailfinder",
+    "colors": [
+      "#ffeeb0",
+      "#7a5a00"
+    ],
+    "kind": "limited",
+    "art": "l35",
+    "edition": 35,
+    "cap": 5000
+  },
+  {
+    "id": "N36",
+    "ru": "Кубок плей-офф",
+    "en": "Playoff Cup",
+    "colors": [
+      "#fff0b0",
+      "#b97a00"
+    ],
+    "kind": "limited",
+    "art": "l36",
+    "edition": 36,
+    "cap": 5000
+  },
+  {
+    "id": "N37",
+    "ru": "Находка на пляже",
+    "en": "Beachcomber’s Find",
+    "colors": [
+      "#ffe0cc",
+      "#e0584a"
+    ],
+    "kind": "limited",
+    "art": "l37",
+    "edition": 37,
+    "cap": 5000
+  },
+  {
+    "id": "N38",
+    "ru": "Перо из пустыни",
+    "en": "Desert Quill",
+    "colors": [
+      "#ffd9a8",
+      "#e0602a"
+    ],
+    "kind": "limited",
+    "art": "l38",
+    "edition": 38,
+    "cap": 5000
+  },
+  {
+    "id": "N39",
+    "ru": "Свет костра",
+    "en": "Campfire Glow",
+    "colors": [
+      "#ffe0a0",
+      "#e0602a"
+    ],
+    "kind": "limited",
+    "art": "l39",
+    "edition": 39,
+    "cap": 5000
+  },
+  {
+    "id": "N40",
+    "ru": "Сатурн над двором",
+    "en": "Backyard Saturn",
+    "colors": [
+      "#d9ccff",
+      "#4a1491"
+    ],
+    "kind": "limited",
+    "art": "l40",
+    "edition": 40,
+    "cap": 5000
+  }
+]

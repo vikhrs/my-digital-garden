@@ -1,0 +1,1 @@
+'use strict';(()=>{const a=document.querySelector('#rLegal'),b=document.querySelector('#rAge'); const reset=()=>{a.checked=b.checked=false};window.arevSignupConsent=Object.freeze({read:()=>a.checked&&b.checked?{legal:true,age:true,version:'arevchat-legal-v1'}:null,reset});reset();})();

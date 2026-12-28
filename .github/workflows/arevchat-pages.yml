@@ -1,28 +1,36 @@
 name: Publish ArevChat to GitHub Pages
-
 on:
   push:
     branches: [main]
   workflow_dispatch:
-
 permissions:
   contents: read
-
 concurrency:
   group: arevchat-pages
   cancel-in-progress: false
-
 jobs:
   package:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
       - name: Check out main
-        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
           persist-credentials: false
-      - name: Run sign-in regression tests
-        run: node tests/ringback-low-light.test.cjs && node tests/call-output.test.cjs && node tests/archive-and-circle-start.test.cjs && node tests/one-code-login.test.cjs && node tests/linked-text.test.cjs && node tests/account-session-sync.test.cjs && node tests/realtime-receive.test.cjs && node tests/release-and-sent-sound.test.cjs && node tests/web-install.test.cjs && node tests/mobile-relay.test.cjs && node tests/front-flash.test.cjs && node tests/front-flash.test.cjs android/app/src/main/assets/www/index.html && node tests/circle-profile.test.cjs && node tests/circle-framing.test.cjs && node tests/circle-framing.test.cjs android/app/src/main/assets/www/index.html && node tests/circle-pacing.test.cjs && node tests/circle-pacing.test.cjs android/app/src/main/assets/www/index.html
+      - name: Set up Node.js with SQLite
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - name: Verify personal server and web sources
+        shell: bash
+        run: |
+          set -euo pipefail
+          for f in auth.js complete-ui.js consent.js device-vault.js drive-backup.js features.js group-call.js messenger.js original-icons.js original-shell.js sw.js server/*.cjs; do node --check "$f"; done
+          node tests/vivo-devices.cjs
+          node tests/vivo-gifts.cjs
+          node tests/vivo-main.cjs
+          node tests/vivo-account.cjs
+          if grep -Ei 'supabase\.co|supabase\.createClient|@supabase' index.html auth.js complete-ui.js device-vault.js drive-backup.js features.js group-call.js messenger.js original-shell.js sw.js; then exit 1; fi
       - name: Stage public web files
         shell: bash
         run: |
@@ -30,29 +38,23 @@ jobs:
           site="${RUNNER_TEMP}/arevchat-pages"
           mkdir -p "$site"
           git archive HEAD -- \
-            index.html admin.html db.js manifest.webmanifest sw.js assets css js \
-            web-call-push/binding-store.js web-call-push/call-events.js \
-            web-call-push/client.mjs web-call-push/firebase-config.js \
-            web-call-push/messenger.mjs web-call-push/sw.js |
-            tar -x -C "$site"
+            index.html admin.html auth.js complete-ui.js consent.js device-vault.js \
+            drive-backup.js features.js gifts.svg group-call.js icon.png manifest.webmanifest \
+            messenger.js original-appearance.css original-icons.js original-shell.js style.css sw.js \
+            assets/icons/arevchat-launch-round.png assets/icons/arevchat-pwa-192.png assets/icons/arevchat-pwa-512.png | tar -x -C "$site"
           test -s "$site/index.html"
-          test -s "$site/js/device-auth.js"
-          test -s "$site/js/directory.js"
-          test -s "$site/js/history-transfer.js"
-          test -s "$site/sw.js"
-          test -s "$site/assets/icons/arevchat-pwa-192.png"
-          test -s "$site/assets/icons/arevchat-pwa-512.png"
+          test -s "$site/messenger.js"
+          test -s "$site/device-vault.js"
+          test -s "$site/drive-backup.js"
           test ! -d "$site/supabase"
+          test ! -d "$site/server"
           test ! -d "$site/android"
-          if find "$site" -type l -print -quit | grep -q .; then
-            echo 'Symlinks must not be included in the Pages artifact.'
-            exit 1
-          fi
+          test ! -d "$site/vivo-clean"
+          if find "$site" -type l -print -quit | grep -q .; then exit 1; fi
       - name: Upload Pages artifact
-        uses: actions/upload-pages-artifact@7b1f4a764d45c48632c6b24a0339c27f5614fb0b # v4
+        uses: actions/upload-pages-artifact@7b1f4a764d45c48632c6b24a0339c27f5614fb0b
         with:
           path: ${{ runner.temp }}/arevchat-pages
-
   deploy:
     if: github.ref == 'refs/heads/main'
     needs: package
@@ -65,5 +67,5 @@ jobs:
       url: ${{ steps.pages.outputs.page_url }}
     steps:
       - name: Deploy to the existing Pages site
-        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4
+        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e
         id: pages

@@ -1,0 +1,144 @@
+{
+  "MODELS": [
+    [
+      "Classic",
+      0,
+      40
+    ],
+    [
+      "Spectrum",
+      40,
+      26
+    ],
+    [
+      "Valentine",
+      320,
+      15
+    ],
+    [
+      "Angelic",
+      175,
+      9
+    ],
+    [
+      "Poison Dart",
+      110,
+      6
+    ],
+    [
+      "Polaris",
+      205,
+      3
+    ],
+    [
+      "Artwork",
+      260,
+      0.7
+    ],
+    [
+      "Turtles",
+      80,
+      0.3
+    ]
+  ],
+  "BDS": [
+    [
+      "Coral Red",
+      "#e8828a",
+      "#9b2c3a",
+      12
+    ],
+    [
+      "Hunter Green",
+      "#4a9a6a",
+      "#14452d",
+      12
+    ],
+    [
+      "Battleship Grey",
+      "#98a2b0",
+      "#3c4452",
+      12
+    ],
+    [
+      "Amber",
+      "#f6bf55",
+      "#a55a0e",
+      11
+    ],
+    [
+      "Navy Blue",
+      "#4a6bc4",
+      "#101d52",
+      11
+    ],
+    [
+      "Sky Blue",
+      "#86cdfa",
+      "#2467b5",
+      9
+    ],
+    [
+      "Pistachio",
+      "#b3df94",
+      "#4f8c3a",
+      9
+    ],
+    [
+      "Raspberry",
+      "#e8688c",
+      "#7c1537",
+      8
+    ],
+    [
+      "Burgundy",
+      "#bd4a58",
+      "#4b0f1b",
+      6
+    ],
+    [
+      "Electric Purple",
+      "#b85cff",
+      "#4a1491",
+      5
+    ],
+    [
+      "Black",
+      "#555560",
+      "#0b0b0e",
+      3
+    ],
+    [
+      "Pure Gold",
+      "#f8dc82",
+      "#a77a12",
+      2
+    ]
+  ],
+  "SYMS": [
+    [
+      "Star",
+      22
+    ],
+    [
+      "Heart",
+      20
+    ],
+    [
+      "Clover",
+      18
+    ],
+    [
+      "Ladybug",
+      16
+    ],
+    [
+      "Mushroom",
+      14
+    ],
+    [
+      "Vortex",
+      10
+    ]
+  ]
+}
