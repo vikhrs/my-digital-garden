@@ -38,6 +38,19 @@ function mount(){
  const loaded={login:false,register:false};
  const page=byId('pageLogin'),loginSlot=byId('vivoLoginSlot');
  if(!page||!loginSlot)return;
+ // Keep the entire login panel inside the visible mobile browser area, even
+ // when its first reported layout viewport still includes the browser chrome.
+ const fitLoginViewport=()=>{
+  const vv=window.visualViewport;
+  if(vv&&Math.abs(vv.scale-1)>.02)return;
+  const h=Math.min(window.innerHeight||Infinity,vv?.height||Infinity);
+  if(Number.isFinite(h)&&h>0)page.parentElement.style.setProperty('--vivo-visible-height',Math.floor(h)+'px');
+ };
+ fitLoginViewport();
+ window.addEventListener('resize',fitLoginViewport,{passive:true});
+ window.visualViewport?.addEventListener('resize',fitLoginViewport,{passive:true});
+ window.addEventListener('pageshow',fitLoginViewport);
+
  const buttonWidth=host=>Math.min(400,Math.max(200,Math.floor(host.parentElement?.clientWidth||page.clientWidth-32||360)));
  const stepOpen=()=>page.classList.contains('vivo-step-open');
  const modeNow=()=>stepOpen()?'register':'login';
@@ -108,8 +121,30 @@ function mount(){
  if(location.origin!=='https://web.arevchat.com'){loadError='Google sign-in is available at web.arevchat.com.';syncConsent();return;}
  function renderGoogle(host,kind){
   const seen=new WeakSet();
-  const watch=()=>{for(const frame of host.querySelectorAll('iframe')){if(seen.has(frame))continue;seen.add(frame);frame.addEventListener('load',()=>{loaded[kind]=true;syncConsent();},{once:true});}};
-  const observer=new MutationObserver(watch);observer.observe(host,{childList:true,subtree:true});
+  let frameLoaded=false,settleTimer=0,stopWatching=false;
+  // Google can resize the standard button when its personalised iframe loads.
+  // Reveal the real widget only once its initial outer geometry has settled.
+  const settle=()=>{
+   if(stopWatching||loaded[kind]||!frameLoaded)return;
+   clearTimeout(settleTimer);
+   settleTimer=setTimeout(()=>{
+    const frame=host.querySelector('iframe'),rect=frame?.getBoundingClientRect();
+    if(!rect||rect.width<=0||rect.height<=0)return;
+    loaded[kind]=true;stopWatching=true;observer.disconnect();resize?.disconnect();syncConsent();
+   },450);
+  };
+  const resize=typeof ResizeObserver==='function'?new ResizeObserver(settle):null;
+  const watch=()=>{
+   for(const frame of host.querySelectorAll('iframe')){
+    if(seen.has(frame))continue;
+    seen.add(frame);frameLoaded=false;
+    resize?.observe(frame);
+    if(frame.parentElement)resize?.observe(frame.parentElement);
+    frame.addEventListener('load',()=>{if(host.contains(frame)){frameLoaded=true;settle();}});
+   }
+   settle();
+  };
+  const observer=new MutationObserver(watch);observer.observe(host,{childList:true,subtree:true,attributes:true,attributeFilter:['style','width','height']});
   window.google.accounts.id.renderButton(host,{theme:'outline',size:'large',text:kind==='register'?'signup_with':'signin_with',shape:'pill',locale:'en',width:buttonWidth(host),state:kind,click_listener:()=>beginOpening(kind)});watch();
  }
  const script=byId('vivoGoogleSdk');
