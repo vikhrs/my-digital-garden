@@ -93,12 +93,11 @@ function mount(){
   const seen=new WeakSet();
   const watch=()=>{for(const frame of host.querySelectorAll('iframe')){if(seen.has(frame))continue;seen.add(frame);frame.addEventListener('load',()=>{loaded[kind]=true;syncConsent();},{once:true});}};
   const observer=new MutationObserver(watch);observer.observe(host,{childList:true,subtree:true});
-  window.google.accounts.id.renderButton(host,{theme:'outline',size:'large',text:kind==='register'?'signup_with':'signin_with',shape:'pill',locale:'en',width:googleWidth,state:kind});watch();
+  window.google.accounts.id.renderButton(host,{theme:'outline',size:'medium',text:kind==='register'?'signup_with':'signin_with',shape:'pill',locale:'en',width:googleWidth,state:kind});watch();
  }
- const script=document.createElement('script');
- script.src='https://accounts.google.com/gsi/client?hl=en';script.async=true;
- script.onload=()=>{try{window.google.accounts.id.initialize({client_id:CLIENT_ID,callback:receive,ux_mode:'popup',auto_select:false});renderGoogle(btn,'login');renderGoogle(regBtn,'register');googleReady=true;syncConsent();}catch(e){loadError='Unable to initialize Google sign-in.';syncConsent();}};
- script.onerror=()=>{loadError='Unable to load Google sign-in.';syncConsent();};document.head.appendChild(script);
+ const script=byId('vivoGoogleSdk');
+ function initializeGoogle(){if(googleReady)return;try{window.google.accounts.id.initialize({client_id:CLIENT_ID,callback:receive,ux_mode:'popup',auto_select:false});renderGoogle(btn,'login');renderGoogle(regBtn,'register');googleReady=true;syncConsent();}catch(e){loadError='Unable to initialize Google sign-in.';syncConsent();}}
+ if(window.google?.accounts?.id)initializeGoogle();else if(script){script.addEventListener('load',initializeGoogle,{once:true});script.addEventListener('error',()=>{loadError='Unable to load Google sign-in.';syncConsent();},{once:true});}
  setTimeout(()=>{renderTimedOut=true;if(!loaded[modeNow()])syncConsent();},15000);
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mount,{once:true});else mount();
