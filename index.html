@@ -478,7 +478,7 @@ html body #ml .bubble.arev-file-bubble{box-sizing:border-box;width:fit-content!i
 </style>
 <script src="js/altcha-3.9.0.js?v=144-web1" defer></script>
 <script src="js/report.js?v=144-web1" defer></script>
-<script src="js/signup-consent.js?v=144-web1" defer></script>
+<script src="js/signup-consent.js?v=176" defer></script>
 <link rel="stylesheet" href="js/about.css?v=150">
 <link rel="stylesheet" href="js/directory.css?v=144-web1">
 <script src="js/about.js?v=150" defer></script>
@@ -706,20 +706,22 @@ if(typeof window.AndroidHost?.launchShellRendered==='function'){
   <section id="accTiles" hidden inert></section>
   <div id="passBox" hidden inert style="display:none!important"><input id="lCode" autocomplete="off"></div>
   <div class="vivoActions">
-    <button id="vivoConsentStart" type="button" class="vivoGooglePill"><svg class="vivoGoogleMark" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 48 48" aria-hidden="true" focusable="false"><path fill="#4285F4" d="M43.61 24.46c0-1.42-.13-2.78-.36-4.1H24v7.76h11a9.4 9.4 0 0 1-4.08 6.17v5.03h6.6c3.86-3.55 6.09-8.78 6.09-14.86z"/><path fill="#34A853" d="M24 44c5.51 0 10.13-1.83 13.51-4.68l-6.6-5.03c-1.83 1.22-4.17 1.95-6.91 1.95-5.32 0-9.83-3.59-11.45-8.41H5.74v5.19C9.1 39.7 16 44 24 44z"/><path fill="#FBBC05" d="M12.55 27.83a12.02 12.02 0 0 1 0-7.66v-5.19H5.74a20 20 0 0 0 0 18.04l6.81-5.19z"/><path fill="#EA4335" d="M24 11.76c3 0 5.69 1.03 7.81 3.05l5.86-5.86C34.12 5.65 29.5 4 24 4 16 4 9.1 8.3 5.74 14.98l6.81 5.19C14.17 15.35 18.68 11.76 24 11.76z"/></svg><span>Войти через Google</span></button>
-    <button id="vivoRegisterStart" type="button" class="vivoRegisterLink">Зарегистрировать аккаунт</button>
+    <button id="vivoConsentStart" type="button" class="vivoGooglePill"><svg class="vivoGoogleMark" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 48 48" aria-hidden="true" focusable="false"><path fill="#4285F4" d="M43.61 24.46c0-1.42-.13-2.78-.36-4.1H24v7.76h11a9.4 9.4 0 0 1-4.08 6.17v5.03h6.6c3.86-3.55 6.09-8.78 6.09-14.86z"/><path fill="#34A853" d="M24 44c5.51 0 10.13-1.83 13.51-4.68l-6.6-5.03c-1.83 1.22-4.17 1.95-6.91 1.95-5.32 0-9.83-3.59-11.45-8.41H5.74v5.19C9.1 39.7 16 44 24 44z"/><path fill="#FBBC05" d="M12.55 27.83a12.02 12.02 0 0 1 0-7.66v-5.19H5.74a20 20 0 0 0 0 18.04l6.81-5.19z"/><path fill="#EA4335" d="M24 11.76c3 0 5.69 1.03 7.81 3.05l5.86-5.86C34.12 5.65 29.5 4 24 4 16 4 9.1 8.3 5.74 14.98l6.81 5.19C14.17 15.35 18.68 11.76 24 11.76z"/></svg><span>Sign in with Google</span></button>
+    <button id="vivoRegisterStart" type="button" class="vivoRegisterLink">Create an account</button>
     <div id="vivoGoogleStatus" class="sub" role="status" aria-live="polite"></div>
-    <section id="vivoGoogleProfile" hidden><div id="vivoGoogleName" class="sub"></div><form id="vivoUsernameForm" hidden><label for="vivoUsername">Имя пользователя</label><input id="vivoUsername" required minlength="3" maxlength="20" pattern="[a-z0-9_]{3,20}" autocapitalize="none" autocomplete="off" placeholder="username"><button class="btn" type="submit">Продолжить</button></form><button type="button" class="btn ghost" id="vivoGoogleLogout">Выйти</button></section>
-    <div class="vivoLegalLinks"><a href="https://arevchat.com/privacy/" target="_blank" rel="noopener noreferrer">Конфиденциальность</a><a href="https://arevchat.com/terms/" target="_blank" rel="noopener noreferrer">Условия использования</a></div>
+    <section id="vivoGoogleProfile" hidden><div id="vivoGoogleName" class="sub"></div><form id="vivoUsernameForm" hidden><label for="vivoUsername">Username</label><input id="vivoUsername" required minlength="3" maxlength="20" pattern="[a-z0-9_]{3,20}" autocapitalize="none" autocomplete="off" placeholder="username"><button class="btn" type="submit">Continue</button></form><button type="button" class="btn ghost" id="vivoGoogleLogout">Sign out</button></section>
+    <div class="vivoLegalLinks"><a href="https://arevchat.com/privacy/" target="_blank" rel="noopener noreferrer">Privacy Policy</a><a href="https://arevchat.com/terms/" target="_blank" rel="noopener noreferrer">Terms of Use</a></div>
     <div class="err" id="lErr"></div>
   </div>
-  <dialog id="vivoConsentDialog" aria-labelledby="vivoConsentTitle">
-    <div class="vivoDialogHeading"><strong id="vivoConsentTitle">Вход через Google</strong><button type="button" id="vivoConsentClose" aria-label="Закрыть">×</button></div>
-    <div id="rConsent" hidden></div>
+  <section id="vivoConsentDialog" class="vivoAuthStep" aria-labelledby="vivoConsentTitle" hidden>
+    <div class="vivoStepHeader"><button type="button" id="vivoConsentClose" aria-label="Back">‹ <span>Back</span></button><span>ArevChat</span></div>
+    <div class="vivoStepContent"><h1 id="vivoConsentTitle">Sign in with Google</h1>
+    <div id="rConsent" data-language="en" hidden></div>
     <div id="vivoGoogleButton" hidden></div>
     <div id="vivoConsentStatus" class="sub" role="status" aria-live="polite"></div>
-  </dialog>
-  <script defer src="js/vivo-auth.js?v=5"></script>
+  </div>
+  </section>
+  <script defer src="js/vivo-auth.js?v=6"></script>
 </div>
 <div class="card hidden" id="pageReg" inert style="display:none!important">
   <div class="logo">ArevChat</div><div class="sub" data-t="register"></div>
@@ -7137,10 +7139,15 @@ html body #auth #pageLogin[hidden],html body #auth #pageLogin.hidden{display:non
 #pageLogin #vivoGoogleStatus:empty,#pageLogin #vivoConsentStatus:empty,#pageLogin #lErr:empty{display:none!important}
 #pageLogin #vivoGoogleStatus,#pageLogin #vivoConsentStatus{line-height:1.45}
 #pageLogin #vivoUsernameForm label{font-size:13px}
-#pageLogin #vivoConsentDialog{color:var(--ar-text,#f4f4f4);background:var(--ar-card,#17372c);border:1px solid var(--ar-line,#496658);border-radius:24px;width:min(calc(100% - 32px),440px);padding:22px;max-height:calc(100dvh - 40px);overflow:auto;box-shadow:0 20px 70px #0006}
-#pageLogin #vivoConsentDialog::backdrop{background:#0009;backdrop-filter:blur(4px)}
-#pageLogin .vivoDialogHeading{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:19px}
-#pageLogin #vivoConsentClose{background:transparent;color:inherit;border:0;min-width:44px;min-height:44px;border-radius:50%;font:400 28px system-ui;cursor:pointer}
+#pageLogin.vivo-step-open .vivoBrand,#pageLogin.vivo-step-open .vivoActions{display:none!important}
+#pageLogin .vivoAuthStep{grid-row:1/-1;min-height:0;align-self:stretch;width:100%;display:flex;flex-direction:column;overflow:auto;text-align:left;padding:8px 4px 12px;color:var(--ar-text,#f4f4f4)}
+#pageLogin .vivoStepHeader{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:15px;font-weight:650}
+#pageLogin #vivoConsentClose{background:transparent;color:inherit;border:0;min-height:44px;padding:0 12px 0 0;font:650 16px system-ui;cursor:pointer;display:flex;align-items:center;gap:4px}
+#pageLogin .vivoStepContent{width:100%;margin:auto 0;padding:24px 0 36px}
+#pageLogin .vivoStepContent h1{font-size:clamp(25px,6.5vw,32px);line-height:1.15;letter-spacing:-.7px;margin:0 0 24px;color:var(--ar-festive-title,#fae3aa)}
+#pageLogin .vivoAuthStep #rConsent{font-size:15px;line-height:1.5;margin:0 0 24px}
+#pageLogin .vivoAuthStep #rConsent label{padding-block:10px}
+#pageLogin .vivoAuthStep #vivoConsentStatus{text-align:center;font-size:13px;margin-top:12px}
 @media(max-height:520px){html body #auth #pageLogin.vivo-flat-login{min-height:315px;grid-template-rows:minmax(0,.8fr) auto minmax(0,.3fr) auto}#pageLogin .vivoLegalLinks{margin-top:12px}}
 </style>
 <script type="module" src="web-call-push/messenger.mjs"></script>

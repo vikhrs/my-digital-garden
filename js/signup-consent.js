@@ -10,7 +10,7 @@
  el:['Αποδέχομαι τους |Όρους Χρήσης| και την |Πολιτική Αποδεκτής Χρήσης| και επιβεβαιώνω ότι έχω διαβάσει την |Πολιτική Απορρήτου|.','Επιβεβαιώνω ότι είμαι τουλάχιστον 13 ετών και πληρώ την ελάχιστη ηλικία που προβλέπει η νομοθεσία της χώρας μου.'],
  ar:['أوافق على |شروط الاستخدام| و|سياسة الاستخدام المقبول| وأؤكد أنني قرأت |سياسة الخصوصية|.','أؤكد أن عمري 13 سنة على الأقل وأنني أستوفي الحد الأدنى للسن المحدد في قانون بلدي.']
  };
- const [notice,age]=words[typeof lang==='string'?lang:'en']||words.en;
+ const [notice,age]=words[root.dataset.language||(typeof lang==='string'?lang:'en')]||words.en;
  function row(id){
   const label=document.createElement('label'),box=document.createElement('input'),body=document.createElement('span');
   box.type='checkbox';box.id=id;box.autocomplete='off';box.required=true;box.checked=false;label.append(box,body);root.append(label);return [box,body];
