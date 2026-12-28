@@ -34,7 +34,7 @@ function mount(){
  const btn=byId('vivoGoogleButton'),regBtn=byId('vivoGoogleRegisterButton'),slot=byId('vivoGoogleSlot'),fallback=byId('vivoGooglePlaceholder'),fallbackText=byId('vivoGooglePlaceholderText'),status=byId('vivoGoogleStatus'),panel=byId('vivoGoogleProfile'),out=byId('vivoGoogleLogout'),start=byId('vivoConsentStart'),dialog=byId('vivoConsentDialog'),notice=byId('vivoConsentStatus'),close=byId('vivoConsentClose'),register=byId('vivoRegisterStart'),legal=byId('rConsent'),title=byId('vivoConsentTitle');
  if(!btn||!regBtn||!slot||!fallback||!fallbackText||!status||!panel||!out||!start||!dialog||!notice||!close||!register||!legal||!title)return;
  const consent=()=>Boolean(window.arevSignupConsent?.read());
- let googleReady=false,loadError='',receiving=false,renderTimedOut=false;
+ let googleReady=false,loadError='',receiving=false,renderTimedOut=false,opening='',openingTimer=0;
  const loaded={login:false,register:false};
  const page=byId('pageLogin'),loginSlot=byId('vivoLoginSlot');
  if(!page||!loginSlot)return;
@@ -42,11 +42,14 @@ function mount(){
  const stepOpen=()=>page.classList.contains('vivo-step-open');
  const modeNow=()=>stepOpen()?'register':'login';
  const show=s=>{(stepOpen()?notice:status).textContent=s;};
- function closeStep(){page.classList.remove('vivo-step-open');dialog.inert=true;dialog.setAttribute('aria-hidden','true');window.arevSignupConsent?.reset();syncConsent();if(!session)register.focus({preventScroll:true});}
+ function clearOpening(){clearTimeout(openingTimer);opening='';}
+ function beginOpening(kind){if(kind!==modeNow()||busy||receiving||session||(kind==='register'&&!consent()))return;clearOpening();opening=kind;syncConsent();openingTimer=setTimeout(()=>{clearOpening();syncConsent();},10000);}
+ window.addEventListener('focus',()=>{if(opening&&!receiving){clearTimeout(openingTimer);openingTimer=setTimeout(()=>{clearOpening();syncConsent();},800);}});
+ function closeStep(){clearOpening();page.classList.remove('vivo-step-open');dialog.inert=true;dialog.setAttribute('aria-hidden','true');window.arevSignupConsent?.reset();syncConsent();if(!session)register.focus({preventScroll:true});}
  function syncConsent(){
   const allowed=consent(),active=modeNow(),loginReady=googleReady&&loaded.login,registerReady=googleReady&&loaded.register;
   start.hidden=loginReady;fallback.hidden=registerReady;loginSlot.hidden=!!session;
-  loginSlot.setAttribute('aria-busy',String(!loginReady&&!loadError&&!renderTimedOut));slot.setAttribute('aria-busy',String(!registerReady&&!loadError&&!renderTimedOut));
+  for(const [kind,container,ready] of [['login',loginSlot,loginReady],['register',slot,registerReady]]){const working=kind===active&&(opening===kind||busy||receiving),loading=working||(kind===active&&(kind==='login'||allowed)&&!ready&&!loadError&&!renderTimedOut);container.dataset.working=String(working);container.dataset.loading=String(loading);container.setAttribute('aria-busy',String(loading));}
   loginSlot.dataset.unavailable=String(!loginReady&&(!!loadError||renderTimedOut));
   for(const [kind,host,ready] of [['login',btn,loginReady],['register',regBtn,registerReady]]){
    const shown=kind===active&&ready&&!session;
@@ -63,7 +66,7 @@ function mount(){
  byId('rConsent')?.addEventListener('change',syncConsent);
  const oldRegister=document.querySelector('#pageReg [data-act="register"]');
  if(oldRegister)new MutationObserver(syncConsent).observe(oldRegister,{attributes:true,attributeFilter:['disabled']});
- function openRegistration(){if(stepOpen()||busy||receiving||session)return;window.arevSignupConsent?.reset();legal.hidden=false;status.textContent='';dialog.inert=false;dialog.setAttribute('aria-hidden','false');dialog.scrollTop=0;page.classList.add('vivo-step-open');syncConsent();close.focus({preventScroll:true});}
+ function openRegistration(){if(stepOpen()||busy||receiving||session)return;clearOpening();window.arevSignupConsent?.reset();legal.hidden=false;status.textContent='';dialog.inert=false;dialog.setAttribute('aria-hidden','false');dialog.scrollTop=0;page.classList.add('vivo-step-open');syncConsent();close.focus({preventScroll:true});}
  register.addEventListener('click',openRegistration);
  close.addEventListener('click',()=>{if(!busy&&!receiving)closeStep();});
  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&stepOpen()&&!busy&&!receiving)closeStep();});
@@ -74,10 +77,10 @@ function mount(){
  out.addEventListener('click',()=>{signOut();panel.hidden=true;form.hidden=true;input.value='';status.textContent='';register.hidden=false;syncConsent();});
  async function receive(result){
   if(busy||receiving||session)return;
-  const mode=modeNow();
-  if(result?.state!==mode){show('Google sign-in was cancelled. Please try again.');return;}
-  if(mode==='register'&&!consent()){show('Accept the terms and confirm your age to register.');return;}
-  receiving=true;btn.inert=true;regBtn.inert=true;close.disabled=true;
+  const mode=modeNow();clearOpening();
+  if(result?.state!==mode){syncConsent();show('Google sign-in was cancelled. Please try again.');return;}
+  if(mode==='register'&&!consent()){syncConsent();show('Accept the terms and confirm your age to register.');return;}
+  receiving=true;syncConsent();btn.inert=true;regBtn.inert=true;close.disabled=true;
   show('Verifying your account…');
   try{
    const user=await signIn(result?.credential,mode,window.arevSignupConsent?.read());
@@ -95,7 +98,7 @@ function mount(){
   const seen=new WeakSet();
   const watch=()=>{for(const frame of host.querySelectorAll('iframe')){if(seen.has(frame))continue;seen.add(frame);frame.addEventListener('load',()=>{loaded[kind]=true;syncConsent();},{once:true});}};
   const observer=new MutationObserver(watch);observer.observe(host,{childList:true,subtree:true});
-  window.google.accounts.id.renderButton(host,{theme:'outline',size:'medium',text:kind==='register'?'signup_with':'signin_with',shape:'pill',locale:'en',width:buttonWidth(host),state:kind});watch();
+  window.google.accounts.id.renderButton(host,{theme:'outline',size:'medium',text:kind==='register'?'signup_with':'signin_with',shape:'pill',locale:'en',width:buttonWidth(host),state:kind,click_listener:()=>beginOpening(kind)});watch();
  }
  const script=byId('vivoGoogleSdk');
  function initializeGoogle(){if(googleReady)return;try{window.google.accounts.id.initialize({client_id:CLIENT_ID,callback:receive,ux_mode:'popup',auto_select:false});renderGoogle(btn,'login');renderGoogle(regBtn,'register');googleReady=true;syncConsent();}catch(e){loadError='Unable to initialize Google sign-in.';syncConsent();}}
