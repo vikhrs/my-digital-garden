@@ -91,7 +91,7 @@ const offlineResponse=()=>new Response(offlinePage,{status:503,headers:{'Content
 // Cache the immutable public application shell only. Never cache API, auth,
 // chat/media responses, user-specific navigations or cross-origin resources.
 const SHELL_PREFIX='arev-shell:'+app.pathname+':';
-const SHELL_CACHE=SHELL_PREFIX+'187-google-white-ready';
+const SHELL_CACHE=SHELL_PREFIX+'188-google-stable-viewport';
 const SHELL_URL=new URL('index.html',app).href;
 const SHELL_FILES=[
  "manifest.webmanifest?v=2",
@@ -99,7 +99,7 @@ const SHELL_FILES=[
  "js/altcha-3.9.0.js?v=144-web1",
  "js/report.js?v=144-web1",
  "js/signup-consent.js?v=176",
- "js/vivo-auth.js?v=16",
+ "js/vivo-auth.js?v=17",
  "js/about.css?v=150",
  "js/directory.css?v=144-web1",
  "js/about.js?v=150",
