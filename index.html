@@ -707,6 +707,7 @@ if(typeof window.AndroidHost?.launchShellRendered==='function'){
   <div id="passBox" hidden inert style="display:none!important"><input id="lCode" autocomplete="off"></div>
   <div class="vivoActions">
     <button id="vivoConsentStart" type="button" class="vivoGooglePill">Войти через Google</button>
+    <button id="vivoRegisterStart" type="button" class="vivoRegisterLink">Зарегистрировать аккаунт</button>
     <div id="vivoGoogleStatus" class="sub" role="status" aria-live="polite"></div>
     <section id="vivoGoogleProfile" hidden><div id="vivoGoogleName" class="sub"></div><form id="vivoUsernameForm" hidden><label for="vivoUsername">Имя пользователя</label><input id="vivoUsername" required minlength="3" maxlength="20" pattern="[a-z0-9_]{3,20}" autocapitalize="none" autocomplete="off" placeholder="username"><button class="btn" type="submit">Продолжить</button></form><button type="button" class="btn ghost" id="vivoGoogleLogout">Выйти</button></section>
     <div class="vivoLegalLinks"><a href="https://arevchat.com/privacy/" target="_blank" rel="noopener noreferrer">Конфиденциальность</a><a href="https://arevchat.com/terms/" target="_blank" rel="noopener noreferrer">Условия использования</a></div>
@@ -714,11 +715,11 @@ if(typeof window.AndroidHost?.launchShellRendered==='function'){
   </div>
   <dialog id="vivoConsentDialog" aria-labelledby="vivoConsentTitle">
     <div class="vivoDialogHeading"><strong id="vivoConsentTitle">Вход через Google</strong><button type="button" id="vivoConsentClose" aria-label="Закрыть">×</button></div>
-    <div id="rConsent"></div>
+    <div id="rConsent" hidden></div>
     <div id="vivoGoogleButton" hidden></div>
     <div id="vivoConsentStatus" class="sub" role="status" aria-live="polite"></div>
   </dialog>
-  <script defer src="js/vivo-auth.js?v=4"></script>
+  <script defer src="js/vivo-auth.js?v=5"></script>
 </div>
 <div class="card hidden" id="pageReg" inert style="display:none!important">
   <div class="logo">ArevChat</div><div class="sub" data-t="register"></div>
@@ -7130,6 +7131,7 @@ html body #auth #pageLogin[hidden],html body #auth #pageLogin.hidden{display:non
 #pageLogin .vivoLegalLinks{margin:22px 0 0;display:flex;justify-content:center;flex-wrap:wrap;gap:10px 20px;font-size:12px;line-height:1.55}
 #pageLogin .vivoLegalLinks a{color:var(--ar-muted,#c2d5ca);text-decoration:underline;text-underline-offset:3px}
 #pageLogin #vivoGoogleButton{display:flex;justify-content:center;margin:14px auto;width:100%;min-height:44px}
+#pageLogin .vivoRegisterLink{display:block;width:100%;margin:12px auto 0;padding:10px 0;background:none;color:inherit;border:0;cursor:pointer;font-size:14px;font-weight:600;min-height:44px}
 #pageLogin [hidden]{display:none!important}
 #pageLogin #vivoGoogleStatus:empty,#pageLogin #vivoConsentStatus:empty,#pageLogin #lErr:empty{display:none!important}
 #pageLogin #vivoGoogleStatus,#pageLogin #vivoConsentStatus{line-height:1.45}
