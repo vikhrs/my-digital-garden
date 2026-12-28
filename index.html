@@ -23,7 +23,7 @@ if(location.origin==='https://web.arevchat.com'){
 }
 </script>
 <script>
-if(typeof window.AndroidHost?.launchShellRendered==='function'){
+if(location.origin==='https://web.arevchat.com'||typeof window.AndroidHost?.launchShellRendered==='function'){
  const warm=document.createElement('link');warm.rel='preconnect';
  warm.href='https://api.arevchat.com';warm.crossOrigin='anonymous';document.head.append(warm);
 }
@@ -807,7 +807,7 @@ if(typeof window.AndroidHost?.launchShellRendered==='function'){
   <script defer src="js/vivo-original-backup.js?v=original-vivo-1"></script>
   <script defer src="js/vivo-original-backup-ui.js?v=original-vivo-1"></script>
   <script defer src="js/vivo-original-push.js?v=original-vivo-1"></script>
-  <script defer src="js/vivo-auth.js?v=original-vivo-6"></script>
+  <script defer src="js/vivo-auth.js?v=205-fast-restore"></script>
 </div>
 <div class="card hidden" id="pageReg" inert style="display:none!important">
   <div class="logo">ArevChat</div><div class="sub" data-t="register"></div>
