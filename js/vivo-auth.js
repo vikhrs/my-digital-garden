@@ -49,8 +49,8 @@ function mount(){
  function syncConsent(){
   const allowed=consent(),active=modeNow(),loginReady=googleReady&&loaded.login,registerReady=googleReady&&loaded.register;
   loginSlot.hidden=!!session;
-  for(const [kind,container,ready] of [['login',loginSlot,loginReady],['register',slot,registerReady]]){const working=kind===active&&(opening===kind||busy||receiving),loading=working||(kind===active&&!ready&&!loadError&&!renderTimedOut);container.dataset.working=String(working);container.dataset.loading=String(loading);container.setAttribute('aria-busy',String(loading));}
-  loginSlot.dataset.unavailable=String(!loginReady&&(!!loadError||renderTimedOut));
+  for(const [kind,container,ready] of [['login',loginSlot,loginReady],['register',slot,registerReady]]){const working=kind===active&&(opening===kind||busy||receiving),loading=working;container.dataset.ready=String(ready);container.dataset.unavailable=String(!ready&&(!!loadError||renderTimedOut));container.dataset.working=String(working);container.dataset.loading=String(loading);container.setAttribute('aria-busy',String(loading));}
+  slot.dataset.consent=String(allowed);
   for(const [kind,host,ready] of [['login',btn,loginReady],['register',regBtn,registerReady]]){
    const shown=kind===active&&ready&&!session;
    host.classList.toggle('vivo-google-ready',shown);
@@ -101,7 +101,7 @@ function mount(){
   window.google.accounts.id.renderButton(host,{theme:'outline',size:'large',text:kind==='register'?'signup_with':'signin_with',shape:'pill',locale:'en',width:buttonWidth(host),state:kind,click_listener:()=>beginOpening(kind)});watch();
  }
  const script=byId('vivoGoogleSdk');
- function initializeGoogle(){if(googleReady)return;try{window.google.accounts.id.initialize({client_id:CLIENT_ID,callback:receive,ux_mode:'popup',auto_select:false,use_fedcm_for_button:false,button_auto_select:false});renderGoogle(btn,'login');renderGoogle(regBtn,'register');googleReady=true;syncConsent();}catch(e){loadError='Unable to initialize Google sign-in.';syncConsent();}}
+ function initializeGoogle(){if(googleReady)return;try{window.google.accounts.id.initialize({client_id:CLIENT_ID,callback:receive,ux_mode:'popup',auto_select:false,use_fedcm_for_button:true,button_auto_select:false});renderGoogle(btn,'login');renderGoogle(regBtn,'register');googleReady=true;syncConsent();}catch(e){loadError='Unable to initialize Google sign-in.';syncConsent();}}
  if(window.google?.accounts?.id)initializeGoogle();else if(script){script.addEventListener('load',initializeGoogle,{once:true});script.addEventListener('error',()=>{loadError='Unable to load Google sign-in.';syncConsent();},{once:true});}
  setTimeout(()=>{renderTimedOut=true;if(!loaded[modeNow()])syncConsent();},15000);
 }

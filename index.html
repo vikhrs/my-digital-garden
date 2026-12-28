@@ -689,6 +689,10 @@ html body #auth #pageLogin[hidden],html body #auth #pageLogin.hidden{display:non
 #pageLogin .vivoLegalLinks a{color:var(--ar-muted,#c2d5ca);text-decoration:underline;text-underline-offset:3px}
 html body #auth:has(>#pageLogin.vivo-flat-login:not(.hidden):not([hidden])){padding-inline:14px}
 #pageLogin .vivoGoogleSlot{position:relative;width:100%;max-width:400px;height:52px;min-height:52px;max-height:52px;margin:14px auto;isolation:isolate;flex:none;box-sizing:border-box;overflow:visible}
+#pageLogin .vivoGooglePlaceholder{position:absolute;inset:6px 0;box-sizing:border-box;display:flex;align-items:center;justify-content:center;gap:12px;border:1px solid #dadce0;border-radius:999px;background:#fff;color:#3c4043;font:500 14px/20px Roboto,Arial,sans-serif;pointer-events:none;user-select:none;transition:none!important;animation:none!important}
+#pageLogin .vivoGoogleSlot[data-ready="true"] .vivoGooglePlaceholder{visibility:hidden}
+#pageLogin #vivoGoogleSlot[data-consent="false"] .vivoGooglePlaceholder{opacity:.5}
+#pageLogin .vivoGoogleSlot[data-unavailable="true"] .vivoGooglePlaceholder{opacity:.55}
 #pageLogin .vivoGoogleHost{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:10px}
 #pageLogin .vivoGoogleHost{visibility:hidden;pointer-events:none}
 #pageLogin:not(.vivo-step-open) #vivoLoginSlot .vivoGoogleHost.vivo-google-ready,#pageLogin.vivo-step-open #vivoGoogleSlot .vivoGoogleHost.vivo-google-ready{visibility:visible;pointer-events:auto}
@@ -698,10 +702,10 @@ html body #auth:has(>#pageLogin.vivo-flat-login:not(.hidden):not([hidden])){padd
 #pageLogin .vivoRegisterLink{line-height:20px}
 #pageLogin .vivoLegalLinks{line-height:18px}
 #pageLogin #vivoLoginSlot[hidden]{display:none!important}
-#pageLogin .vivoGoogleSlot[data-loading="true"]::after{content:"";position:absolute;left:2px;right:2px;bottom:0;height:2px;border-radius:4px;background:linear-gradient(90deg,transparent 0%,transparent 25%,#fff 50%,transparent 75%,transparent 100%);background-size:220% 100%;animation:vivoGoogleWait 1s linear infinite;pointer-events:none}
+#pageLogin .vivoGoogleSlot[data-working="true"]::after{content:"";position:absolute;left:2px;right:2px;bottom:0;height:2px;border-radius:4px;background:linear-gradient(90deg,transparent 0%,transparent 25%,#fff 50%,transparent 75%,transparent 100%);background-size:220% 100%;animation:vivoGoogleWait 1s linear infinite;pointer-events:none}
 #pageLogin .vivoGoogleSlot[data-working="true"] .vivoGoogleHost{opacity:.55}
 @keyframes vivoGoogleWait{from{background-position:100% 0}to{background-position:-100% 0}}
-@media(prefers-reduced-motion:reduce){#pageLogin .vivoGoogleSlot[data-loading="true"]::after{animation:none;background:#fff;opacity:.6}}
+@media(prefers-reduced-motion:reduce){#pageLogin .vivoGoogleSlot[data-working="true"]::after{animation:none;background:#fff;opacity:.6}}
 #pageLogin .vivoGoogleHost[inert]{pointer-events:none;opacity:.5}
 #pageLogin .vivoRegisterLink{display:block;width:100%;margin:12px auto 0;padding:10px 0;background:none;color:inherit;border:0;cursor:pointer;font-size:14px;font-weight:600;min-height:44px}
 #pageLogin [hidden]{display:none!important}
@@ -760,7 +764,7 @@ if(typeof window.AndroidHost?.launchShellRendered==='function'){
   <section id="accTiles" hidden inert></section>
   <div id="passBox" hidden inert style="display:none!important"><input id="lCode" autocomplete="off"></div>
   <div class="vivoActions">
-    <div id="vivoLoginSlot" class="vivoGoogleSlot" aria-busy="true" data-loading="true"><div id="vivoGoogleButton" class="vivoGoogleHost" inert aria-hidden="true"></div></div>
+    <div id="vivoLoginSlot" class="vivoGoogleSlot" aria-busy="true" data-loading="false"><div class="vivoGooglePlaceholder" aria-hidden="true"><svg class="vivoGoogleMark" viewBox="0 0 48 48" aria-hidden="true" focusable="false"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.2 3.6l6.85-6.85C35.89 2.38 30.46 0 24 0 14.62 0 6.51 5.38 2.55 13.22l7.98 6.2C12.42 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M47 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94a11.07 11.07 0 0 1-4.8 7.24l7.73 6C44.38 38.1 47 31.98 47 24.55z"/><path fill="#FBBC05" d="M10.53 28.58a14.41 14.41 0 0 1 0-9.16l-7.98-6.2a24 24 0 0 0 0 21.56z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.91-5.74l-7.77-6c-2.16 1.45-4.93 2.24-8.14 2.24-6.26 0-11.58-4.22-13.47-9.92l-7.98 6.2C6.51 42.62 14.62 48 24 48z"/></svg><span>Sign in with Google</span></div><div id="vivoGoogleButton" class="vivoGoogleHost" inert aria-hidden="true"></div></div>
     <button id="vivoRegisterStart" type="button" class="vivoRegisterLink">Create an account</button>
     <div id="vivoGoogleStatus" class="sub" role="status" aria-live="polite"></div>
     <section id="vivoGoogleProfile" hidden><div id="vivoGoogleName" class="sub"></div><form id="vivoUsernameForm" hidden><label for="vivoUsername">Username</label><input id="vivoUsername" required minlength="3" maxlength="20" pattern="[a-z0-9_]{3,20}" autocapitalize="none" autocomplete="off" placeholder="username"><button class="btn" type="submit">Continue</button></form><button type="button" class="btn ghost" id="vivoGoogleLogout">Sign out</button></section>
@@ -771,13 +775,14 @@ if(typeof window.AndroidHost?.launchShellRendered==='function'){
     <div class="vivoStepHeader"><button type="button" id="vivoConsentClose" aria-label="Back">‹ <span>Back</span></button></div>
     <div class="vivoStepContent"><h1 id="vivoConsentTitle">Create an account</h1>
     <div id="rConsent" data-language="en" hidden></div>
-    <div id="vivoGoogleSlot" class="vivoGoogleSlot" data-mode="register" aria-busy="true">
+    <div id="vivoGoogleSlot" class="vivoGoogleSlot" data-mode="register" aria-busy="true" data-consent="false">
+      <div class="vivoGooglePlaceholder" aria-hidden="true"><svg class="vivoGoogleMark" viewBox="0 0 48 48" aria-hidden="true" focusable="false"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.2 3.6l6.85-6.85C35.89 2.38 30.46 0 24 0 14.62 0 6.51 5.38 2.55 13.22l7.98 6.2C12.42 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M47 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94a11.07 11.07 0 0 1-4.8 7.24l7.73 6C44.38 38.1 47 31.98 47 24.55z"/><path fill="#FBBC05" d="M10.53 28.58a14.41 14.41 0 0 1 0-9.16l-7.98-6.2a24 24 0 0 0 0 21.56z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.91-5.74l-7.77-6c-2.16 1.45-4.93 2.24-8.14 2.24-6.26 0-11.58-4.22-13.47-9.92l-7.98 6.2C6.51 42.62 14.62 48 24 48z"/></svg><span>Sign up with Google</span></div>
       <div id="vivoGoogleRegisterButton" class="vivoGoogleHost" inert aria-hidden="true"></div>
     </div>
     <div id="vivoConsentStatus" class="sub" role="status" aria-live="polite"></div>
   </div>
   </section>
-  <script defer src="js/vivo-auth.js?v=12"></script>
+  <script defer src="js/vivo-auth.js?v=13"></script>
 </div>
 <div class="card hidden" id="pageReg" inert style="display:none!important">
   <div class="logo">ArevChat</div><div class="sub" data-t="register"></div>
@@ -7191,6 +7196,10 @@ html body #auth #pageLogin[hidden],html body #auth #pageLogin.hidden{display:non
 #pageLogin .vivoLegalLinks a{color:var(--ar-muted,#c2d5ca);text-decoration:underline;text-underline-offset:3px}
 html body #auth:has(>#pageLogin.vivo-flat-login:not(.hidden):not([hidden])){padding-inline:14px}
 #pageLogin .vivoGoogleSlot{position:relative;width:100%;max-width:400px;height:52px;min-height:52px;max-height:52px;margin:14px auto;isolation:isolate;flex:none;box-sizing:border-box;overflow:visible}
+#pageLogin .vivoGooglePlaceholder{position:absolute;inset:6px 0;box-sizing:border-box;display:flex;align-items:center;justify-content:center;gap:12px;border:1px solid #dadce0;border-radius:999px;background:#fff;color:#3c4043;font:500 14px/20px Roboto,Arial,sans-serif;pointer-events:none;user-select:none;transition:none!important;animation:none!important}
+#pageLogin .vivoGoogleSlot[data-ready="true"] .vivoGooglePlaceholder{visibility:hidden}
+#pageLogin #vivoGoogleSlot[data-consent="false"] .vivoGooglePlaceholder{opacity:.5}
+#pageLogin .vivoGoogleSlot[data-unavailable="true"] .vivoGooglePlaceholder{opacity:.55}
 #pageLogin .vivoGoogleHost{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:10px}
 #pageLogin .vivoGoogleHost{visibility:hidden;pointer-events:none}
 #pageLogin:not(.vivo-step-open) #vivoLoginSlot .vivoGoogleHost.vivo-google-ready,#pageLogin.vivo-step-open #vivoGoogleSlot .vivoGoogleHost.vivo-google-ready{visibility:visible;pointer-events:auto}
@@ -7200,10 +7209,10 @@ html body #auth:has(>#pageLogin.vivo-flat-login:not(.hidden):not([hidden])){padd
 #pageLogin .vivoRegisterLink{line-height:20px}
 #pageLogin .vivoLegalLinks{line-height:18px}
 #pageLogin #vivoLoginSlot[hidden]{display:none!important}
-#pageLogin .vivoGoogleSlot[data-loading="true"]::after{content:"";position:absolute;left:2px;right:2px;bottom:0;height:2px;border-radius:4px;background:linear-gradient(90deg,transparent 0%,transparent 25%,#fff 50%,transparent 75%,transparent 100%);background-size:220% 100%;animation:vivoGoogleWait 1s linear infinite;pointer-events:none}
+#pageLogin .vivoGoogleSlot[data-working="true"]::after{content:"";position:absolute;left:2px;right:2px;bottom:0;height:2px;border-radius:4px;background:linear-gradient(90deg,transparent 0%,transparent 25%,#fff 50%,transparent 75%,transparent 100%);background-size:220% 100%;animation:vivoGoogleWait 1s linear infinite;pointer-events:none}
 #pageLogin .vivoGoogleSlot[data-working="true"] .vivoGoogleHost{opacity:.55}
 @keyframes vivoGoogleWait{from{background-position:100% 0}to{background-position:-100% 0}}
-@media(prefers-reduced-motion:reduce){#pageLogin .vivoGoogleSlot[data-loading="true"]::after{animation:none;background:#fff;opacity:.6}}
+@media(prefers-reduced-motion:reduce){#pageLogin .vivoGoogleSlot[data-working="true"]::after{animation:none;background:#fff;opacity:.6}}
 #pageLogin .vivoGoogleHost[inert]{pointer-events:none;opacity:.5}
 #pageLogin .vivoRegisterLink{display:block;width:100%;margin:12px auto 0;padding:10px 0;background:none;color:inherit;border:0;cursor:pointer;font-size:14px;font-weight:600;min-height:44px}
 #pageLogin [hidden]{display:none!important}
