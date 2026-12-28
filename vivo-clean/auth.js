@@ -127,7 +127,7 @@ function mount(){
   const current=generation;
   const request=(path,body)=>{
    if(!session||current!==generation)throw Error('Session expired. Please sign in again.');
-   if(!['/profile/key','/profiles/lookup','/profiles/peer','/messages/poll','/messages/send','/messages/ack'].includes(path))throw Error('Unavailable operation');
+   if(!['/profile/key','/profiles/lookup','/profiles/peer','/messages/poll','/messages/send','/messages/ack','/messages/capabilities','/messages/media/start','/messages/media/chunk','/messages/media/get','/messages/profile/details','/messages/block','/messages/blocks','/messages/push/key','/messages/push/subscribe','/messages/push/unsubscribe'].includes(path))throw Error('Unavailable operation');
    return json(path,{method:body===undefined?'GET':'POST',headers:{Authorization:'Bearer '+session.token,...(body===undefined?{}:{'Content-Type':'application/json'})},...(body===undefined?{}:{body:JSON.stringify(body)})});
   };
   show('Preparing your private chat keys…');
