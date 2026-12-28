@@ -28,36 +28,46 @@ async function signIn(credential){
 }
 function signOut(){++generation;session=null;window.google?.accounts?.id?.disableAutoSelect();}
 function mount(){
- const btn=document.getElementById('vivoGoogleButton'),status=document.getElementById('vivoGoogleStatus'),panel=document.getElementById('vivoGoogleProfile'),out=document.getElementById('vivoGoogleLogout');
- if(!btn||!status||!panel||!out)return;
- const show=(s)=>{status.textContent=s;};
- const consentRoot=document.getElementById('rConsent');
+ const byId=id=>document.getElementById(id);
+ const btn=byId('vivoGoogleButton'),status=byId('vivoGoogleStatus'),panel=byId('vivoGoogleProfile'),out=byId('vivoGoogleLogout'),start=byId('vivoConsentStart'),dialog=byId('vivoConsentDialog'),notice=byId('vivoConsentStatus'),close=byId('vivoConsentClose');
+ if(!btn||!status||!panel||!out||!start||!dialog||!notice||!close)return;
  const consent=()=>Boolean(window.arevSignupConsent?.read());
- let googleReady=false;
- function syncConsent(){const ready=consent();btn.hidden=!!session||!googleReady;btn.inert=!ready;btn.style.opacity=ready?'1':'.5';if(!session&&googleReady)show(ready?'':'Подтвердите условия и возраст для регистрации.');}
- consentRoot?.addEventListener('change',syncConsent);
- const oldRegister=document.querySelector('#pageReg [data-act="register"]');if(oldRegister)new MutationObserver(syncConsent).observe(oldRegister,{attributes:true,attributeFilter:['disabled']});
- const form=document.getElementById('vivoUsernameForm'),input=document.getElementById('vivoUsername');
+ let googleReady=false,loadError='';
+ const show=s=>{(dialog.open?notice:status).textContent=s;};
+ function syncConsent(){
+  const ready=consent();
+  btn.hidden=!!session||!googleReady;btn.inert=!ready||busy;btn.style.opacity=ready?'1':'.5';
+  if(!session&&!busy)notice.textContent=loadError||(!googleReady?'Загрузка Google…':ready?'':'Подтвердите условия и возраст.');
+ }
+ byId('rConsent')?.addEventListener('change',syncConsent);
+ const oldRegister=document.querySelector('#pageReg [data-act="register"]');
+ if(oldRegister)new MutationObserver(syncConsent).observe(oldRegister,{attributes:true,attributeFilter:['disabled']});
+ start.addEventListener('click',()=>{if(!dialog.open){dialog.showModal();syncConsent();}});
+ close.addEventListener('click',()=>{if(!busy)dialog.close();});
+ dialog.addEventListener('cancel',e=>{if(busy)e.preventDefault();});
+ const form=byId('vivoUsernameForm'),input=byId('vivoUsername');
  async function profileRequest(method,username){if(!session)throw Error('Сначала войдите через Google.');return json('/profile/me',{method,headers:{Authorization:'Bearer '+session.token,...(method==='POST'?{'Content-Type':'application/json'}:{})},...(method==='POST'?{body:JSON.stringify({username})}:{})});}
  function renderProfile(p){if(!p||p.id!==session?.user.id)throw Error('Профиль не подтверждён.');form.hidden=!!p.username;show(p.username?'Аккаунт @'+p.username+' создан. Подключение чатов ещё не завершено.':'Выберите уникальное имя пользователя.');}
  form.addEventListener('submit',async e=>{e.preventDefault();if(!session)return;const user=session.user.id;try{const p=await profileRequest('POST',input.value.trim().toLowerCase());if(session?.user.id===user)renderProfile(p);}catch(e){if(session?.user.id===user)show(e.message==='API: HTTP 409'?'Имя уже занято или было задано ранее.':e.message);}});
- out.addEventListener('click',()=>{signOut();panel.hidden=true;form.hidden=true;input.value='';syncConsent();});
+ out.addEventListener('click',()=>{signOut();panel.hidden=true;form.hidden=true;input.value='';status.textContent='';start.hidden=false;syncConsent();});
  async function receive(result){
-  if(busy)return;
+  if(busy||!dialog.open)return;
   if(!consent()){show('Подтвердите условия и возраст для регистрации.');return;}
+  btn.inert=true;close.disabled=true;
   show('Проверяем аккаунт на Vivo…');
   try{
    const user=await signIn(result?.credential);
-   document.getElementById('vivoGoogleName').textContent=user.name||user.email||user.id;
-   btn.hidden=true;panel.hidden=false;
+   byId('vivoGoogleName').textContent=user.name||user.email||user.id;
+   dialog.close();start.hidden=true;panel.hidden=false;status.textContent='Проверяем профиль…';
    const p=await profileRequest('GET');if(session?.user.id===user.id)renderProfile(p);
   }catch(e){show(e.name==='AbortError'?'Сервер не ответил за 25 секунд.':e instanceof TypeError?'Нет ответа API. Проверьте Vivo и Serveo.':e.message);}
+  finally{close.disabled=false;btn.inert=!consent();if(session)btn.hidden=true;}
  }
- if(location.origin!=='https://web.arevchat.com'){show('Google-вход доступен на web.arevchat.com.');return;}
+ if(location.origin!=='https://web.arevchat.com'){loadError='Google-вход доступен на web.arevchat.com.';syncConsent();return;}
  const script=document.createElement('script');
  script.src='https://accounts.google.com/gsi/client';script.async=true;
- script.onload=()=>{try{window.google.accounts.id.initialize({client_id:CLIENT_ID,callback:receive,ux_mode:'popup',auto_select:false});window.google.accounts.id.renderButton(btn,{theme:'outline',size:'large',text:'signin_with',shape:'pill',locale:'ru',width:Math.min(360,Math.max(200,document.getElementById('pageLogin').clientWidth-48))});googleReady=true;syncConsent();}catch(e){show('Не удалось запустить Google-вход.');}};
- script.onerror=()=>show('Не удалось загрузить Google.');document.head.appendChild(script);
+ script.onload=()=>{try{window.google.accounts.id.initialize({client_id:CLIENT_ID,callback:receive,ux_mode:'popup',auto_select:false});window.google.accounts.id.renderButton(btn,{theme:'outline',size:'large',text:'signin_with',shape:'pill',locale:'ru',width:Math.min(360,Math.max(200,document.getElementById('pageLogin').clientWidth-48))});googleReady=true;syncConsent();}catch(e){loadError='Не удалось запустить Google-вход.';syncConsent();}};
+ script.onerror=()=>{loadError='Не удалось загрузить Google.';syncConsent();};document.head.appendChild(script);
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mount,{once:true});else mount();
 })();
