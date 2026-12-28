@@ -56,17 +56,17 @@ function complaintSheet(target){
  <div class="sub" id="crStatus" role="status" aria-live="polite"></div>
  <button class="btn" id="crSubmit" type="submit" style="margin-top:12px">${x('Send report')}</button></form>`);
  const form=$('#crForm'),reason=$('#crReason'),note=$('#crT'),file=$('#crFile'),pick=$('#crPickPhoto'),remove=$('#crRemovePhoto'),preview=$('#crPreview'),status=$('#crStatus'),send=$('#crSubmit');
- let photo='',busy=false,reading=false,id='',rev=0;
+ let photo='',busy=false,reading=false,id='',rev=0,vivoPacket=null;
  const current=()=>form.isConnected&&me===owner;
  const buttons=()=>{send.disabled=busy||reading;pick.disabled=busy;remove.disabled=busy;reason.disabled=busy;note.disabled=busy};
  const paint=()=>{preview.hidden=!photo;remove.hidden=!photo&&!reading;if(photo)preview.src=photo;else preview.removeAttribute('src');buttons()};
- reason.onchange=note.oninput=()=>{id=''};
+ reason.onchange=note.oninput=()=>{id='';vivoPacket=null};
  pick.onclick=()=>{file.value='';file.click()};
- remove.onclick=()=>{rev++;photo='';id='';reading=false;file.value='';status.textContent='';paint()};
+ remove.onclick=()=>{rev++;photo='';id='';vivoPacket=null;reading=false;file.value='';status.textContent='';paint()};
  file.onchange=async()=>{
   const selected=file.files?.[0];file.value='';if(!selected||busy)return;
   const n=++rev;reading=true;status.textContent=rl('Подготавливаем фото…','Preparing photo…');paint();
-  try{const img=await reportPreparePhoto(selected);if(current()&&rev===n){photo=img;id='';status.textContent=''}}
+  try{const img=await reportPreparePhoto(selected);if(current()&&rev===n){photo=img;id='';vivoPacket=null;status.textContent=''}}
   catch(e){if(current()&&rev===n)status.textContent=rl('Не удалось открыть фото. Попробуй JPG или PNG до 20 МБ.','Could not open the photo. Try a JPG or PNG up to 20 MB.')}
   finally{if(current()&&rev===n){reading=false;paint()}}
  };
@@ -77,6 +77,7 @@ function complaintSheet(target){
   if(!body){status.textContent=X('Describe the reason in more detail');note.focus();return}
   busy=true;buttons();status.textContent=rl('Отправляем жалобу…','Sending report…');
   try{
+   const tr=window.AreVOriginalBindings?.transport();if(tr){const peer=await tr.lookup(target);if(!current()||tr!==window.AreVOriginalBindings.transport())return;if(users()[target]?.publicId!==peer.id)throw Error('Report recipient changed');if(!vivoPacket)vivoPacket=await window.AreVOriginalReport.pack(tr,peer.id,{reason:r,text:body,photo:photo||''});if(!current())return;await window.AreVOriginalReport.send(tr,vivoPacket);if(current()){closeSheet();toast(X('Report sent'))}return}
    if(!id)id=adE(crypto.getRandomValues(new Uint8Array(16)));
    const seal=await reportSealer(ADS.keys[ADS.keys.length-1]);
    const rows=[{topic:REPORT_TOPIC,msg:await seal(REPORT_TOPIC,{id,from:owner,to:target,reason:r,text:body,photo:!!photo,ts:Date.now()})}];

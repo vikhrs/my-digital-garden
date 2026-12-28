@@ -13,12 +13,12 @@ function mediaTarget(k=chat,reply=true){
  const parts=k.split('::');if(parts.length!==2||!parts.includes(owner))return null;
  const peer=peerOf(k);if(!peer||k!==ckey(owner,peer))return null;
  const db=users(),rp=reply&&k===chat?replyTo:null;
- return {owner,k,peer,ownId:db[owner]?.ruid||'',peerId:db[peer]?.ruid||'',rp,at:Date.now()};
+ return {owner,k,peer,ownId:db[owner]?.ruid||'',peerId:(window.AreVOriginalBindings?.active()?db[peer]?.publicId:db[peer]?.ruid)||'',rp,at:Date.now()};
 }
 function mediaAllowed(d,here=false){
  if(!d||me!==d.owner||regGate||(here&&(view!=='chat'||chat!==d.k)))return false;
  const db=users();
- return !!db[d.owner]&&(db[d.owner].ruid||'')===d.ownId&&(db[d.peer]?.ruid||'')===d.peerId&&
+ return !!db[d.owner]&&(db[d.owner].ruid||'')===d.ownId&&((window.AreVOriginalBindings?.active()?db[d.peer]?.publicId:db[d.peer]?.ruid)||'')===d.peerId&&
   !window.arevAccount.hidden(d.peer,db[d.peer])&&canMessage(d.peer)&&arevHistoryAfter(d.k,d.at);
 }
 function mediaCancelled(d){
@@ -33,7 +33,8 @@ async function mediaDiscard(id){
 async function mediaCommit(d,blob,info){
  if(!blob?.size)return false;
  if(!mediaAllowed(d)){mediaCancelled(d);return false}
- if(blob.size>MEDIA_MAX){toast(t('tooBig'));return false}
+ const migrated=window.AreVOriginalBindings?.active();
+ if(blob.size>(migrated?52428800:MEDIA_MAX)){toast(t('tooBig'));return false}
  const id=uid(),mid='m'+id;
  try{await idbPut(mid,blob)}catch(e){mediaStoreError(d);return false}
  if(!mediaAllowed(d)){void mediaDiscard(mid);mediaCancelled(d);return false}
@@ -46,7 +47,7 @@ async function mediaCommit(d,blob,info){
   if(d.rp&&replyTo===d.rp)setReply(null);
   drawMsgs()
  }
- flushRelay();
+ if(migrated&&d.peer===d.owner&&window.AreVOriginalFavorites?.active()){const a=msgs(d.k),m=a.find(x=>x.id===id);if(m){m.ok=false;m.dl=false;saveMsgs(d.k,a);void window.AreVOriginalFavorites.active().save(m).catch(e=>toast(e.message))}}else if(migrated&&d.peer!==d.owner){void migrated.media(d.k,id,blob,{kind:info.kind,circle:info.kind==='circle'}).catch(e=>{if(me===d.owner)toast(e.message||t('tooBig'))})}else if(!migrated)flushRelay();
  if(!info.prev&&(info.kind==='video'||info.kind==='circle'))fillPrev(d.k,id,blob,d);
  return true
 }
@@ -91,7 +92,7 @@ async function saveSched(){
  let text=(($('#schedText')||{}).value||'').trim();if(!hasContent(text))text='';
  const atts=[...(schedAtt.gallery||[]).map(({kind,file})=>[kind,file]),...['voice','circle','file'].filter(k=>schedAtt[k]).map(k=>[k,schedAtt[k].file])];
  if(!text&&!atts.length){er.textContent=X('Enter text or add an attachment');return}
- if(atts.some(([,f])=>!f?.size||f.size>MEDIA_MAX)){er.textContent=t('tooBig');return}
+ if(atts.some(([,f])=>!f?.size||f.size>(window.AreVOriginalBindings?.active()?52428800:MEDIA_MAX))){er.textContent=t('tooBig');return}
  schedSaving=true;const entries=[],stored=[];let n=0,committed=false;
  const current=()=>schedTarget===d&&$('#schedErr')===er&&mediaAllowed(d,true);
  try{
@@ -104,8 +105,9 @@ async function saveSched(){
   if(!current())return;
   const target={owner:d.owner,k:d.k,peer:d.peer,ownId:d.ownId,peerId:d.peerId,at:d.at};
   entries.forEach(s=>s.target=target);
+  if(window.AreVOriginalBindings?.active()&&(d.peer===d.owner||when>Date.now()+7*86400000)){er.textContent=AT('Выберите другой чат и дату в ближайшие 7 дней.','Choose another chat and a date within 7 days.');return}
   saveSchedList(schedList().concat(entries));committed=true;
-  closeSheet();toast(t('schedDone'));void checkSched();if(view==='chat')drawMsgs()
+  if(window.AreVOriginalBindings?.active()){await checkSched();if(current()){const pending=schedList().filter(s=>entries.some(x=>x.id===s.id));if(pending.some(s=>!s.vivoCid)){closeSheet();toast(AT('Не все сообщения подтверждены сервером. Проверьте расписание.','Not all messages were confirmed by server. Check scheduled messages.'))}else{closeSheet();toast(t('schedDone'))}}}else{closeSheet();toast(t('schedDone'));void checkSched()}if(view==='chat')drawMsgs()
  }catch(e){if(current())er.textContent=AT('Не удалось сохранить сообщение. Попробуйте ещё раз.','Could not save this message. Try again.')}
  finally{if(!committed)stored.forEach(id=>void mediaDiscard(id));schedSaving=false}
 }
@@ -156,7 +158,7 @@ async function schedFlip(){
  }
 }
 function schedReviewNote(){return AT('Получатель не подтверждён','Recipient not verified')}
-function schedLocalNote(){return AT('Отправка с этого устройства, пока ArevChat открыт. Если закрыть приложение, просроченные сообщения отправятся при следующем открытии.','Sent from this device while ArevChat is open. If you close it, overdue messages are sent the next time it opens.')}
+function schedLocalNote(){if(window.AreVOriginalBindings?.active())return AT('После подтверждения сервером сообщение отправится даже при закрытом ArevChat.','After server confirmation, messages send even when ArevChat is closed.');return AT('Отправка с этого устройства, пока ArevChat открыт. Если закрыть приложение, просроченные сообщения отправятся при следующем открытии.','Sent from this device while ArevChat is open. If you close it, overdue messages are sent the next time it opens.')}
 function schedScopeOK(s){
  const d=s?.target;
  return !!(d?.ownId&&d.peerId&&d.k===s.chat&&mediaAllowed(d));
@@ -164,6 +166,7 @@ function schedScopeOK(s){
 function schedStatus(s){
  if(!schedScopeOK(s))return schedReviewNote();
  if(s.failed==='missing_attachment')return schedMissingNote();
+ if(window.AreVOriginalBindings?.active())return s.vivoCid?nickOf(s.target.peer)+' · '+schedHuman(s.when):AT('Ожидает подтверждения сервера','Waiting for server confirmation');
  if(schedHandedOff(s))return AT('Передано на отправку','Handed off for sending');
  return nickOf(s.target.peer)+' · '+(s.when<=Date.now()?AT('Ожидает отправки','Waiting to send'):schedHuman(s.when));
 }
@@ -194,7 +197,8 @@ function cancelSched(id){
  if(s.mid)void mediaDiscard(s.mid);
  return 'cancelled';
 }
-function cancelScheduledAction(id){
+async function cancelScheduledAction(id){
+ if(window.AreVOriginalBindings?.active())return vivoScheduleAction(id,false);
  try{
   const result=cancelSched(id);
   if(result==='handed_off'){toast(schedTooLate());return}
@@ -202,7 +206,8 @@ function cancelScheduledAction(id){
   closeSheet();if(view==='chat')drawMsgs();toast(AT('Отправка отменена','Sending cancelled'))
  }catch(e){toast(AT('Не удалось отменить отправку. Попробуйте ещё раз.','Could not cancel sending. Try again.'))}
 }
-function sendScheduledNow(id){
+async function sendScheduledNow(id){
+ if(window.AreVOriginalBindings?.active())return vivoScheduleAction(id,true);
  const list=schedList(),s=list.find(x=>x.id===id);if(!s)return;
  if(schedHandedOff(s)){toast(schedTooLate());return}
  if(s.failed){toast(schedMissingNote());return}
@@ -233,8 +238,13 @@ async function schedView(id){
   b.innerHTML=s.kind==='voice'?`<audio controls src="${u}" style="width:100%"></audio>`:s.kind==='photo'?`<img src="${u}" class="slive" style="object-fit:contain">`:s.kind==='circle'?`<video class="sprev" src="${u}" playsinline loop onclick="this.paused?this.play():this.pause()"></video>`:`<video src="${u}" controls playsinline class="slive" style="object-fit:contain"></video>`;
  }catch(e){if(current())b.textContent=AT('Не удалось открыть вложение. Попробуйте ещё раз.','Could not open the attachment. Try again.')}
 }
+let vivoScheduleBusy=false;
+async function vivoScheduleAction(id,sendNow){if(vivoScheduleBusy)return toast(AT('Подождите подтверждения сервера','Wait for server confirmation'));const tr=window.AreVOriginalBindings?.transport(),s=schedList().find(x=>x.id===id);if(!tr||!s)return;vivoScheduleBusy=true;try{if(!s.vivoCid&&!sendNow){const cid=await tr.clientId({id:s.target.peerId},s.id);await tr.request('/v6/messages/cancel',{clientId:cid,ifMissing:true});if(tr!==window.AreVOriginalBindings.transport())return;saveSchedList(schedList().filter(x=>x.id!==id));if(s.mid)void mediaDiscard(s.mid);closeSheet();if(view==='chat')drawMsgs();toast(AT('Отправка отменена','Sending cancelled'));return}if(!s.vivoCid){const blob=s.mid?await idbGet(s.mid):null,r=await window.AreVOriginalBindings.active().schedule(s,blob);if(tr!==window.AreVOriginalBindings.transport())return;s.vivoCid=r.clientId;s.vivoId=r.id;saveSchedList(schedList().map(x=>x.id===id?s:x))}await tr.request(sendNow?'/v6/messages/send-now':'/v6/messages/cancel',{clientId:s.vivoCid});if(tr!==window.AreVOriginalBindings.transport())return;if(sendNow)await vivoScheduleMaterialize(s,Date.now());else{saveSchedList(schedList().filter(x=>x.id!==id));if(s.mid)void mediaDiscard(s.mid)}closeSheet();if(view==='chat')drawMsgs();toast(sendNow?AT('Сообщение отправляется','Sending message'):AT('Отправка отменена','Sending cancelled'))}catch{toast(AT('Сервер не подтвердил действие. Проверьте расписание.','Server did not confirm the action. Check scheduled messages.'))}finally{vivoScheduleBusy=false}}
+async function vivoScheduleMaterialize(s,ts){const k=s.chat,a=msgs(k);if(!a.some(m=>m.id===s.id||m.vivoCid===s.vivoCid)){const m={id:s.id,vivoId:s.vivoId,vivoCid:s.vivoCid,from:me,to:s.target.peer,text:s.text||'',t:ts,ok:true,dl:false};if(s.mid)Object.assign(m,{mid:s.mid,kind:s.kind==='photo'?'image':s.kind,name:s.name||'Attachment'});addMsg(k,m,false);if(!await persistMsgs(k))throw Error('Scheduled message not saved')}saveSchedList(schedList().filter(x=>x.id!==s.id));if(view==='chat'&&chat===k)drawMsgs();if(view==='chats')drawChatList()}
+async function vivoScheduleSync(){if(vivoScheduleBusy)return;const tr=window.AreVOriginalBindings?.transport(),bridge=window.AreVOriginalBindings?.active();if(!tr||!bridge)return;vivoScheduleBusy=true;try{for(const s of schedList()){if(tr!==window.AreVOriginalBindings.transport())return;if(!schedScopeOK(s))continue;try{if(!s.vivoCid){if(s.failed)continue;const blob=s.mid?await idbGet(s.mid):null;if(s.mid&&!blob?.size){markScheduledMissing(s.id,s.mid);continue}const r=await bridge.schedule(s,blob);if(tr!==window.AreVOriginalBindings.transport())return;s.vivoCid=r.clientId;s.vivoId=r.id;saveSchedList(schedList().map(x=>x.id===s.id?s:x))}const status=(await tr.request('/v6/messages/status',{ids:[s.vivoCid]})).statuses?.[s.vivoCid];if(tr!==window.AreVOriginalBindings.transport())return;if(['queued','delivered','read'].includes(status))await vivoScheduleMaterialize(s,s.when)}catch(e){if(tr!==window.AreVOriginalBindings.transport())return}}}finally{vivoScheduleBusy=false}}
 let schedCheckBusy=false;
 async function checkSched(){
+ if(window.AreVOriginalBindings?.active())return vivoScheduleSync();
  if(!me||!fam||!DEVK||document.hidden||schedCheckBusy)return;
  const owner=me,due=schedList().filter(s=>!s.sent&&!s.failed&&Number.isFinite(s.when)&&s.when<=Date.now()).sort((a,b)=>a.when-b.when);
  if(!due.length)return;

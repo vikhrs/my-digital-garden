@@ -23,6 +23,8 @@ function installMessenger(app, db, requireUser, clock = Date.now) {
     return JSON.stringify(pub);
   }
   function withKey(profile){const row=keyFor.get(profile.id);const details=db.prepare('SELECT display_name,bio FROM vivo_profile_details WHERE user_id=?').get(profile.id),avatar=db.prepare('SELECT image FROM vivo_profile_avatar WHERE user_id=?').get(profile.id);return {...profile,...(details?{name:details.display_name,bio:details.bio}:{}),avatar:avatar?.image||null,publicKey:row?JSON.parse(row.public_key):null};}
+  db.exec('CREATE TABLE IF NOT EXISTS vivo6_username_reservations(username TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE)');
+  const reservedName=db.prepare('SELECT user_id FROM vivo6_username_reservations WHERE username=?');
   const own = db.prepare('SELECT username, created_at FROM messenger_profiles WHERE user_id = ?');
   const publicProfile = db.prepare('SELECT u.id, p.username, u.name FROM messenger_profiles p JOIN users u ON u.id=p.user_id WHERE p.username=?');
   const existing = db.prepare('SELECT user_id FROM messenger_profiles WHERE user_id = ?');
@@ -38,7 +40,7 @@ function installMessenger(app, db, requireUser, clock = Date.now) {
       return res.status(400).json({error:'invalid_username'});
     const prior=own.get(id);
     if(prior) return prior.username===input?res.json({...req.arevUser,...prior}):res.status(409).json({error:'username_already_set'});
-    if(findName.get(input)) return res.status(409).json({error:'username_taken'});
+    if(findName.get(input)||reservedName.get(input)) return res.status(409).json({error:'username_taken'});
     try { insert.run(id,input); } catch(err) {
       if(findName.get(input)) return res.status(409).json({error:'username_taken'});
       throw err;

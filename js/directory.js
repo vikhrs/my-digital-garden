@@ -7,17 +7,14 @@
  const valid=(u,profile,pid)=>username.test(u)&&!(profile?regBad(u):!pid&&regBad(u))&&!window.arevAccount.local(u,profile,pid);
  async function lookup(q,{exact=false,signal}={}){
   if(!username.test(q))return [];
-  const pattern=q.replace(/_/g,'\\_')+(exact?'':'%');
-  // Directory rows are public. Don't wait for auth-session restoration or a stale SDK token.
-  const url=new URL(SB_URL+'/rest/v1/profiles');
-  url.search=new URLSearchParams({select:'username,nick,id',is_banned:'not.is.true',username:'ilike.'+pattern,order:'username.asc',limit:exact?'6':'24'}).toString();
-  const response=await fetch(url,{headers:{apikey:SB_KEY},signal,cache:'no-store'});
-  if(!response.ok)throw Error('Directory lookup failed');
-  const data=await response.json();
-  if(!Array.isArray(data))throw Error('Unexpected directory response');
-  return (data||[]).flatMap(d=>{
+  const transport=window.AreVOriginalTransport?.active();
+  if(!transport)throw Error('Sign in to ArevChat first');
+  let data;
+  try{data=exact?[await transport.lookup(q)]:await transport.search(q)}catch(e){if(exact&&(e.status===404||e.message==='API: HTTP 404'))return [];throw e}
+  if(signal?.aborted)throw new DOMException('Aborted','AbortError');
+  return data.flatMap(d=>{
    const user=norm(d.username);
-   return username.test(user)&&(exact?user===q:user.startsWith(q))?[{user,nick:String(d.nick||user).slice(0,40),pid:window.arevAccount.uuid(d.id)?d.id:''}]:[];
+   return username.test(user)&&(exact?user===q:user.startsWith(q))?[{user,nick:String(d.name||user).slice(0,40),pid:d.id,profile:d}]:[];
   });
  }
  function paint(list,state,local,q){

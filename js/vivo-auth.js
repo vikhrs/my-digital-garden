@@ -8,6 +8,7 @@ async function json(path,options){
  try{
   const res=await fetch(API+path,{...options,signal:controller.signal,mode:'cors',credentials:'omit',cache:'no-store',redirect:'error'});
   if(!res.ok){const e=Error('API: HTTP '+res.status);try{const b=await res.json();e.code=b.error;}catch{}throw e;}
+  if(res.status===204)return null;
   if(!/application\/json/i.test(res.headers.get('content-type')||''))throw Error('The API returned an unexpected response. Check Serveo.');
   return await res.json();
  }catch(e){if(e&&typeof e==='object')e.arevStage=path;throw e;}
@@ -40,7 +41,7 @@ async function signIn(credential,mode,acceptance,progress=()=>{}){
   return {user:session.user,profile};
  }finally{busy=false}
 }
-function signOut(){++generation;session=null;window.google?.accounts?.id?.disableAutoSelect();}
+function signOut({forget=true}={}){const owner=session?.user.id;window.AreVOriginalBindings?.disconnect();window.AreVOriginalTransport?.disconnect();++generation;session=null;if(forget)void window.AreVVault?.forgetSession(owner).catch(()=>{});window.google?.accounts?.id?.disableAutoSelect();}
 function mount(){
  const byId=id=>document.getElementById(id);
  const btn=byId('vivoGoogleButton'),regBtn=byId('vivoGoogleRegisterButton'),slot=byId('vivoGoogleSlot'),status=byId('vivoGoogleStatus'),panel=byId('vivoGoogleProfile'),out=byId('vivoGoogleLogout'),dialog=byId('vivoConsentDialog'),notice=byId('vivoConsentStatus'),close=byId('vivoConsentClose'),register=byId('vivoRegisterStart'),legal=byId('rConsent'),title=byId('vivoConsentTitle');
@@ -119,8 +120,24 @@ function mount(){
  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&stepOpen()&&!opening&&!busy&&!receiving)closeStep();});
  const form=byId('vivoUsernameForm'),input=byId('vivoUsername');
  async function profileRequest(method,username){if(!session)throw Error('Sign in with Google first.');return json('/profile/me',{method,headers:{Authorization:'Bearer '+session.token,...(method==='POST'?{'Content-Type':'application/json'}:{})},...(method==='POST'?{body:JSON.stringify({username})}:{})});}
- function renderProfile(p){if(!p||p.id!==session?.user.id)throw Error('Your profile could not be verified.');form.hidden=!!p.username;show(p.username?'Account @'+p.username+' is ready. Chat integration is not yet available.':'Choose a unique username.');}
- form.addEventListener('submit',async e=>{e.preventDefault();if(!session)return;const user=session.user.id;try{const p=await profileRequest('POST',input.value.trim().toLowerCase());if(session?.user.id===user)renderProfile(p);}catch(e){if(session?.user.id===user)show(e.message==='API: HTTP 409'?'That username is unavailable or has already been set.':e.message);}});
+ async function renderProfile(p){
+  if(!p||p.id!==session?.user.id)throw Error('Your profile could not be verified.');form.hidden=!!p.username;
+  if(!p.username){show('Choose a unique username.');return}
+  const current=generation,owner=session.user.id;
+  const request=(path,body,deviceToken)=>{
+   if(!session||generation!==current||session.user.id!==owner)throw Error('Session expired. Please sign in again.');
+   if(!/^\/v6\/[a-z0-9/-]+$/.test(path))throw Error('Unavailable operation');
+   return json(path,{method:body===undefined?'GET':'POST',headers:{Authorization:'Bearer '+session.token,...(deviceToken?{'X-Arev-Device':deviceToken}:{}),...(body===undefined?{}:{'Content-Type':'application/json'})},...(body===undefined?{}:{body:JSON.stringify(body)})});
+  };
+  show('Preparing your private chat keys…');
+  let transport;try{transport=await window.AreVOriginalTransport.connect(p,request,window.AreVVault)}catch(e){if(e.code!=='device_pairing_required')throw e;await window.AreVOriginalBackupUI.linkDevice(p,request);if(current!==generation)return;transport=await window.AreVOriginalTransport.connect(p,request,window.AreVVault)}
+  if(current!==generation)return;
+  await window.AreVVault.rememberSession(p.id,session.token,{id:p.id,username:p.username,name:p.name||session.user.name,email:session.user.email});
+  if(current!==generation){await window.AreVVault.forgetSession(p.id);return}
+  await window.AreVOriginalBindings.enter({profile:{...p,name:p.name||session.user.name},transport,store:{get:k=>window.AreVVault.get('vault','original-binding|'+p.id+'|'+k),put:(k,v)=>window.AreVVault.put('vault','original-binding|'+p.id+'|'+k,v)},onSignOut:async()=>{signOut();await window.AreVVault.forgetSession(p.id);panel.hidden=true;form.hidden=true;input.value='';status.textContent='';register.hidden=false;syncConsent()}});
+  if(current!==generation)return;releaseStartup(true);
+ }
+ form.addEventListener('submit',async e=>{e.preventDefault();if(!session)return;const user=session.user.id;try{const p=await profileRequest('POST',input.value.trim().toLowerCase());if(session?.user.id===user)await renderProfile(p);}catch(e){if(session?.user.id===user)show(e.message==='API: HTTP 409'?'That username is unavailable or has already been set.':e.message);}});
  out.addEventListener('click',()=>{signOut();panel.hidden=true;form.hidden=true;input.value='';status.textContent='';register.hidden=false;syncConsent();});
  async function receive(result){
   if(busy||receiving||session)return;
@@ -135,7 +152,7 @@ function mount(){
    if(mode==='register'&&p.username){signOut();throw Object.assign(Error('An account already exists.'),{code:'account_already_exists'});}
    byId('vivoGoogleName').textContent=user.name||user.email||user.id;
    if(stepOpen())closeStep();loginSlot.hidden=true;register.hidden=true;panel.hidden=false;status.textContent='Checking your profile…';
-   if(session?.user.id===user.id)renderProfile(p);
+   if(session?.user.id===user.id)await renderProfile(p);
   }catch(e){signOut();show(e.code==='account_not_found'?'Account not found. Choose Create an account.':e.code==='account_already_exists'?'An account already exists. Go back and sign in.':e.name==='AbortError'?({
     '/health':'ArevChat server connection timed out. Try again.',
     '/auth/google':'Google verification timed out on the ArevChat server. Try again.',
@@ -157,6 +174,18 @@ function mount(){
  function initializeGoogle(){if(googleReady)return;try{window.google.accounts.id.initialize({client_id:CLIENT_ID,callback:receive,ux_mode:'popup',auto_select:false});renderGoogle(btn,'login');renderGoogle(regBtn,'register');googleReady=true;syncConsent();}catch(e){loadError='Unable to initialize Google sign-in.';syncConsent();}}
  if(window.google?.accounts?.id)initializeGoogle();else if(script){script.addEventListener('load',initializeGoogle,{once:true});script.addEventListener('error',()=>{loadError='Unable to load Google sign-in.';syncConsent();},{once:true});}
  setTimeout(()=>{renderTimedOut=true;syncConsent();},6500);
+ // Verify a restored encrypted session and its device before using any account state.
+ if(!restoreStep())void(async()=>{let saved=null,attempt=generation;
+  try{saved=await window.AreVVault.restoreSession();if(!saved||session||busy||receiving||attempt!==generation)return;
+   receiving=true;syncConsent();const headers={Authorization:'Bearer '+saved.token};const [identity,p]=await Promise.all([json('/auth/me',{headers}),json('/profile/me',{headers})]);
+   if(attempt!==generation||session)return;
+   if(identity?.id!==saved.user||p?.id!==saved.user||!p.username)throw Error('Saved account could not be verified.');
+   session={token:saved.token,user:Object.freeze({id:identity.id,name:String(identity.name||''),email:String(identity.email||'')})};
+   byId('vivoGoogleName').textContent=session.user.name||session.user.email||session.user.id;
+   loginSlot.hidden=true;register.hidden=true;panel.hidden=false;await renderProfile(p);
+  }catch(e){if(attempt!==generation)return;const unavailable=e?.name==='AbortError'||e instanceof TypeError||/^API: HTTP 50[234]$/.test(e?.message||'');if(saved?.profile?.id===saved?.user&&unavailable){try{const p=saved.profile,identity=await window.AreVVault.readIdentity(p.id);if(!identity?.device?.token)throw Error('No verified device');session={token:saved.token,user:Object.freeze({id:p.id,name:p.name||p.username,email:p.email||''})};const transport=window.AreVOriginalTransport.open({profile:p,identity,request:async()=>{throw Error('Offline. Connect to ArevChat to synchronize.')},store:{get:k=>window.AreVVault.get('vault','original-transport|'+k),put:(k,v)=>window.AreVVault.put('vault','original-transport|'+k,v)}});await window.AreVOriginalBindings.enterOffline({profile:p,transport,store:{get:k=>window.AreVVault.get('vault','original-binding|'+p.id+'|'+k),put:(k,v)=>window.AreVVault.put('vault','original-binding|'+p.id+'|'+k,v)},onSignOut:async()=>{signOut();await window.AreVVault.forgetSession(p.id);panel.hidden=true;form.hidden=true;register.hidden=false;syncConsent()}});releaseStartup(true);let reconnecting=false;const retry=async()=>{if(!window.__arevOriginalOffline||!session){clearInterval(timer);return}if(reconnecting||navigator.onLine===false)return;reconnecting=true;try{await json('/health',{method:'GET'});if(window.__arevOriginalOffline&&session)location.reload()}catch{}finally{reconnecting=false}};const timer=setInterval(retry,15000);window.addEventListener('online',retry,{once:true});return}catch(err){session=null;window.AreVOriginalBindings?.disconnect();window.__arevOriginalOwnerId=null;me=null}}signOut();panel.hidden=true;form.hidden=true;register.hidden=false;show('Sign in with Google again.');}
+  finally{receiving=false;syncConsent()}
+ })();
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mount,{once:true});else mount();
 })();

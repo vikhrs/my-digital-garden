@@ -57,6 +57,7 @@ async function chatDelBoth(k){
  const from=me;if(!arevHistoryOwner(k,from))return;
  if(!await uiAsk(AT('Удалить переписку у обоих? Сообщения до этого момента исчезнут и у собеседника.','Delete this chat for both people? The other person will also lose the messages up to now.'),AT('Удалить у обоих','Delete for both'),AT('Отмена','Cancel'))||from!==me)return;
  try{
+  const migrated=window.AreVOriginalBindings?.active();if(migrated){await migrated.clearBoth(k);if(me===from){arevDeletePaint(k);toast(AT('Переписка удалена','Chat deleted'))}return}
   const o={t:'chatdel',from,to:peerOf(k),ts:Date.now()},sg=await signPayload(o);
   if(from!==me)return;
   wipeChat(k,o.ts);arevDeletePaint(k);
