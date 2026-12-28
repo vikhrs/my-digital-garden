@@ -189,3 +189,148 @@ html body #messenger .originalHeader .logo{color:var(--ar-accent)!important}
 #messenger .chatFilters button[aria-pressed="true"]{color:var(--ar-accent);box-shadow:inset 0 -2px 0 var(--ar-accent)}
 #messenger .chatFilters button[aria-pressed="false"]{color:var(--ar-muted)}
 @media(min-width:701px){#messenger:not(.in-chat):not(.section-mode) #desktopHint{grid-column:2;grid-row:2;align-self:center;justify-self:center;display:grid;justify-items:center;gap:12px;padding:22px;text-align:center;color:var(--ar-muted);margin-bottom:70px}#desktopHint svg{width:44px;height:44px;color:var(--ar-accent)}#desktopHint strong{font-size:20px;font-weight:650;color:var(--ar-text)}#desktopHint small{font-size:14px}}
+
+/* PRISM: a new visual world inspired by dark optical glass.
+   Product mode: use flat readable surfaces and one crafted, floating glass rail.
+   The layout/behavior is intact; Vivo data models and API are not modified. */
+html:is(:not([data-theme]),[data-theme="winter"],[data-theme="dark"]){
+ --pr-bg:#0d0e13;--pr-card:#171923;--pr-panel:#1d202c;--pr-line:#343847;
+ --pr-text:#f6f7fb;--pr-muted:#abb2c4;--pr-accent:#aebeff;--pr-accent-on:#11182d;
+ --pr-send:#253765;--pr-incoming:#1a1e2b;--pr-glass:rgba(31,35,47,.70);
+ --pr-edge:rgba(223,230,255,.21);--pr-selected:rgba(190,205,255,.17);
+}
+html[data-theme="light"]{
+ --pr-bg:#f5f6fb;--pr-card:#fff;--pr-panel:#eaedf5;--pr-line:#ccd2df;
+ --pr-text:#20283c;--pr-muted:#526078;--pr-accent:#3954b8;--pr-accent-on:#fff;
+ --pr-send:#dce5ff;--pr-incoming:#fff;--pr-glass:rgba(255,255,255,.75);
+ --pr-edge:rgba(63,80,115,.22);--pr-selected:rgba(57,84,184,.12);
+}
+html[data-theme="blue"]{
+ --pr-bg:#0d192b;--pr-card:#18263c;--pr-panel:#203652;--pr-line:#3d5577;
+ --pr-text:#f2f7ff;--pr-muted:#bdcce1;--pr-accent:#9dd6ff;--pr-accent-on:#102139;
+ --pr-send:#294b76;--pr-incoming:#192c45;--pr-glass:rgba(23,37,55,.73);
+ --pr-edge:rgba(195,218,250,.21);--pr-selected:rgba(170,208,250,.15);
+}
+html[data-theme="red"]{
+ --pr-bg:#20151d;--pr-card:#2c2029;--pr-panel:#3e2d38;--pr-line:#634957;
+ --pr-text:#fff5fa;--pr-muted:#dfc4d2;--pr-accent:#ffb5ce;--pr-accent-on:#361725;
+ --pr-send:#6b324c;--pr-incoming:#36242e;--pr-glass:rgba(46,27,40,.72);
+ --pr-edge:rgba(249,202,224,.21);--pr-selected:rgba(255,194,221,.15);
+}
+html,body{color:var(--pr-text);background:var(--pr-bg)!important}
+html body:has(#auth:not([hidden])){background:var(--pr-bg)!important}
+html body:has(#auth:not([hidden]))::before,html body:has(#auth:not([hidden]))::after{display:none!important}
+html body #auth{--gold:var(--pr-accent);--muted:var(--pr-muted);--text:var(--pr-text);background:transparent!important;color:var(--pr-text)}
+/* Distinct login composition with a restrained optical arc. Never overlay Google controls. */
+html body #auth #pageLogin.vivo-flat-login{isolation:isolate;grid-template-rows:minmax(0,.66fr) auto minmax(0,.98fr) auto;padding-bottom:max(24px,env(safe-area-inset-bottom))}
+#pageLogin .vivoBrand{position:relative;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:14px;min-height:110px}
+#pageLogin .vivoBrand::before{
+ content:"";position:absolute;z-index:-1;pointer-events:none;left:50%;top:35%;width:min(360px,92vw);height:min(360px,92vw);transform:translate(-50%,-50%);
+ border-radius:50%;background:radial-gradient(circle,transparent 35%,rgba(153,168,250,.08) 36%,transparent 38%,transparent 53%,rgba(153,168,250,.11) 54%,transparent 55%,transparent 69%,rgba(153,168,250,.09) 70%,transparent 71%);mask-image:linear-gradient(145deg,transparent 2%,black 58%,transparent 96%)
+}
+#pageLogin .vivoBrand img{width:62px;height:62px;border-radius:20px;object-fit:contain;filter:drop-shadow(0 10px 24px rgba(100,111,240,.29))}
+#pageLogin .vivoBrand h1{color:var(--pr-text);font-size:clamp(34px,9vw,44px);line-height:1.04;font-weight:770;letter-spacing:-.04em}
+#pageLogin .vivoRegisterLink,#pageLogin .vivoStepHeader button,#pageLogin #rConsent{color:var(--pr-text)!important}
+#pageLogin .vivoLegalLinks,#pageLogin #vivoGoogleStatus,#pageLogin #vivoConsentStatus{color:var(--pr-muted)!important}
+#pageLogin .vivoStepContent h1{color:var(--pr-text)!important;font-size:clamp(28px,7vw,34px);letter-spacing:-.035em}
+html body #auth #rConsent input[type=checkbox]{accent-color:var(--pr-accent)}
+#pageLogin .vivoRegisterLink{padding:10px 16px;min-height:48px;color:var(--pr-accent)!important}
+#pageLogin .vivoLegalLinks a{color:var(--pr-muted)}
+@media(max-height:520px){html body #auth #pageLogin.vivo-flat-login{grid-template-rows:minmax(0,.2fr) auto minmax(0,.35fr) auto}#pageLogin .vivoBrand img{width:46px;height:46px}#pageLogin .vivoBrand h1{font-size:28px}#pageLogin .vivoBrand{gap:7px;min-height:80px}}
+/* Remove every old seasonal ornament on the new world. */
+html:not([data-theme=light]):not([data-theme=blue]):not([data-theme=red]) body #messenger:not([hidden]),html body #messenger:not([hidden]){
+ --bg:var(--pr-bg)!important;--panel:var(--pr-card)!important;--line:var(--pr-line)!important;--text:var(--pr-text)!important;--muted:var(--pr-muted)!important;--gold:var(--pr-accent)!important;--green:var(--pr-send)!important;
+ --ar-bg:var(--pr-bg)!important;--ar-card:var(--pr-card)!important;--ar-elev:var(--pr-panel)!important;--ar-line:var(--pr-line)!important;--ar-text:var(--pr-text)!important;--ar-muted:var(--pr-muted)!important;--ar-accent:var(--pr-accent)!important;--ar-send:var(--pr-send)!important;
+ --ar-festive-snow:none!important;--ar-festive-garland:none!important;--ar-focus:var(--pr-accent);--ar-glass:var(--pr-glass);--ar-glass-edge:var(--pr-edge);--ar-glass-active:var(--pr-selected);
+ color:var(--pr-text)!important;background:var(--pr-bg)!important;grid-template-rows:56px minmax(0,1fr) 0;
+}
+html body #messenger:not([hidden])::before,html body #messenger:not([hidden])::after{display:none!important}
+html body #messenger:not([hidden]) .originalHeader,html:not([data-theme=light]):not([data-theme=blue]):not([data-theme=red]) body #messenger:not([hidden]) .originalHeader{padding:10px 20px;min-height:56px;background:var(--pr-bg)!important;border-bottom:1px solid var(--pr-line)!important}
+html body #messenger:not([hidden]) .originalHeader .logo,html:not([data-theme=light]):not([data-theme=blue]):not([data-theme=red]) body #messenger:not([hidden]) .originalHeader .logo{display:flex;align-items:center;gap:9px;font-size:19px;color:var(--pr-text)!important;letter-spacing:-.02em;font-weight:740}
+#messenger .originalHeader .logo img{width:27px;height:27px;object-fit:contain;border-radius:8px}
+html body #messenger .original-panel{padding:20px 19px 110px}
+#messenger #sidebar{display:flex;flex-direction:column}
+#messenger .sidebarTitle{order:0;margin:0 0 15px}
+#messenger .sidebarTitle h2{font-size:33px;letter-spacing:-.045em;font-weight:740;line-height:1.1}
+#messenger .sidebarTitle .iconBtn{border-radius:16px!important;background:var(--pr-accent)!important;color:var(--pr-accent-on)!important;border:0!important;width:46px;height:46px}
+#messenger .sidebarTitle .iconBtn svg{stroke:currentColor}
+#messenger #searchForm{order:1;min-height:51px;border-radius:14px!important;background:var(--pr-card)!important;border:1px solid var(--pr-line)!important;margin:0 0 20px;padding:0 8px}
+#messenger #searchForm>.iconBtn{color:var(--pr-accent)!important}
+#messenger #searchForm>.iconBtn svg{color:var(--pr-accent)!important}
+#messenger #searchForm input{color:var(--pr-text)!important;font-size:15px}
+#messenger #searchForm input::placeholder{color:var(--pr-muted)!important}
+#messenger #searchStatus{order:2;margin:0 0 6px}
+#messenger #storyBar{order:3;min-height:88px;margin:0 0 13px;padding:0;gap:15px}
+#messenger .storyTile:first-child{width:63px;height:63px;border:1px solid var(--pr-line);background:var(--pr-card);color:var(--pr-accent);margin:0 0 18px;font-size:29px;position:relative;display:grid;place-items:center}
+#messenger .storyTile:first-child::after{content:"Your story";position:absolute;top:66px;left:-3px;right:-3px;text-align:center;font-size:10px;font-weight:550;color:var(--pr-muted);white-space:nowrap}
+#messenger .storyInitial{border:2px solid var(--pr-accent);background:var(--pr-card);color:var(--pr-accent)}
+#messenger .chatFilters{order:4;display:flex;gap:8px;padding:4px;background:var(--pr-card);border:1px solid var(--pr-line);border-radius:13px;margin:0 0 9px;width:fit-content}
+#messenger .chatFilters button{min-height:39px;border-radius:10px!important;padding:8px 14px!important;font-weight:650;font-size:13px;box-shadow:none!important;border:0!important;color:var(--pr-muted)!important}
+#messenger .chatFilters button[aria-pressed=true]{color:var(--pr-text)!important;background:var(--pr-panel)!important;box-shadow:0 1px 5px #0002!important}
+#messenger #chats{order:5}
+#messenger #chats li{border-bottom:1px solid var(--pr-line)}
+#messenger #chats li button{min-height:74px;padding:10px 2px;color:var(--pr-text)!important}
+#messenger #chats li button:hover,#messenger #chats li button[aria-current=true]{background:var(--pr-card)!important}
+#messenger #chats .initial{border:1px solid var(--pr-line);background:var(--pr-panel);color:var(--pr-accent)}
+#messenger #empty{order:6;margin:25px auto 0;padding:19px 14px;max-width:320px;display:grid;justify-items:center;gap:9px;color:var(--pr-muted)}
+#messenger #empty[hidden]{display:none!important}
+#messenger #empty .emptyGlyph{width:58px;height:58px;border-radius:50%;border:1px solid var(--pr-line);display:grid;place-items:center;color:var(--pr-accent)}
+#messenger #empty .emptyGlyph svg{width:29px;height:29px}
+#messenger #empty strong{font-size:17px;font-weight:680;line-height:1.3;color:var(--pr-text)}
+#messenger #empty small{font-size:13px;line-height:1.5;color:var(--pr-muted)}
+/* Liquid Glass retained: one light-catching material surface, compact four glyphs. */
+html body #messenger nav#originalNav{height:68px;border-color:var(--pr-edge)!important;background:var(--pr-glass)!important;box-shadow:0 14px 28px rgba(0,0,0,.32),inset 0 1px 0 rgba(230,235,255,.21),inset 0 -1px 0 rgba(230,235,255,.05)!important}
+html body #messenger nav#originalNav .nb{color:var(--pr-muted)!important}
+html body #messenger nav#originalNav .nb.active{background:var(--pr-selected)!important;color:var(--pr-text)!important;box-shadow:inset 0 1px 0 var(--pr-edge)}
+/* Profile becomes an optical-glass portrait, not a series of nested cards. */
+#messenger #profilePanel .hero{position:relative;isolation:isolate;display:flex;align-items:center;justify-content:center;min-height:232px;padding:25px 18px 22px;margin:0 0 23px;border:1px solid var(--pr-line);border-radius:23px;background:var(--pr-card)!important;overflow:hidden}
+#messenger #profilePanel .hero::before{content:"";position:absolute;inset:0;z-index:-1;background:radial-gradient(ellipse at 75% -8%,color-mix(in srgb,var(--pr-accent) 18%,transparent),transparent 58%),repeating-linear-gradient(124deg,transparent 0 36px,color-mix(in srgb,var(--pr-accent) 7%,transparent) 37px 38px,transparent 39px 77px);mask-image:linear-gradient(#000 0%,transparent 85%);pointer-events:none}
+#messenger #profilePanel .hero img{width:88px;height:88px;border-radius:26px;border:2px solid var(--pr-line);box-shadow:0 10px 25px #0004}
+#messenger #profilePanel .profileName{font-size:27px;letter-spacing:-.035em;color:var(--pr-text)}
+#messenger #identity,#messenger #ownBio{color:var(--pr-muted)!important}
+html body #messenger .original-panel .grp{background:transparent!important;border:0!important;border-radius:0!important;margin:0 0 16px;border-bottom:1px solid var(--pr-line)!important}
+html body #messenger .original-panel .r2{min-height:64px;gap:15px;padding:13px 3px;border-bottom:1px solid var(--pr-line)!important;color:var(--pr-text)!important;background:transparent!important}
+html body #messenger .original-panel .r2:last-child{border-bottom:0!important}
+#messenger .original-panel .originalRow>.rowGlyph{width:38px;height:38px;background:transparent!important;border:1px solid var(--pr-line);border-radius:12px;color:var(--pr-accent)}
+#messenger .original-panel .originalRow>.grow b{font-size:16px;font-weight:660;letter-spacing:-.02em}
+#messenger .original-panel .originalRow>.grow small{color:var(--pr-muted);font-size:12px}
+#messenger .original-panel .originalRow>.dangerGlyph{color:#ffb3ba}
+#messenger #settingsPanel>.grp:first-child{background:var(--pr-card)!important;border:1px solid var(--pr-line)!important;border-radius:18px!important;padding:0 12px;margin:0 0 23px}
+#messenger #settingsPanel>.grp:first-child .r2{min-height:82px;padding:10px 4px;gap:15px}
+#messenger #settingsAvatar{border-radius:16px}
+#messenger #settingsName{font-size:20px!important;color:var(--pr-text)}
+#messenger #settingsUser{font-size:14px!important;color:var(--pr-muted)}
+/* Conversation and auxiliary sheets use the same new tokens. */
+#messenger #conversation .chatHead{background:var(--pr-card)!important;border-color:var(--pr-line)!important}
+#messenger #conversation .chatHead .iconBtn{color:var(--pr-accent)!important}
+#messenger #conversation #peerName{color:var(--pr-text)!important}
+#messenger #conversation #peerFingerprint{color:var(--pr-muted)!important}
+html body #messenger #messages .bubble{background:var(--pr-incoming)!important;border:1px solid var(--pr-line)!important;color:var(--pr-text)!important;border-radius:18px 18px 18px 6px!important}
+html body #messenger #messages .bubble.mine{background:var(--pr-send)!important;border-color:color-mix(in srgb,var(--pr-send) 78%,var(--pr-accent))!important;border-radius:18px 18px 6px 18px!important}
+#messenger #compose{background:var(--pr-card)!important;border-top:1px solid var(--pr-line)!important}
+#messenger #draft{background:var(--pr-bg)!important;color:var(--pr-text)!important;border-color:var(--pr-line)!important;border-radius:15px!important}
+#messenger #compose>button{background:var(--pr-accent)!important;color:var(--pr-accent-on)!important;border:0!important;border-radius:15px!important}
+#messenger .attachmentBar{background:var(--pr-bg)!important;border-color:var(--pr-line)!important}
+#messenger .attachmentBar button{background:var(--pr-card)!important;color:var(--pr-text)!important;border-color:var(--pr-line)!important}
+html body #messenger dialog{background:var(--pr-card)!important;color:var(--pr-text)!important;border:1px solid var(--pr-line);border-radius:26px;padding:22px;box-shadow:0 24px 70px #0008}
+#messenger dialog h2{color:var(--pr-text)!important;font-size:26px;font-weight:720;letter-spacing:-.03em}
+#messenger dialog h3{color:var(--pr-text)!important;font-size:18px}
+#messenger dialog .primary{background:var(--pr-accent)!important;color:var(--pr-accent-on)!important}
+#messenger dialog .linkBtn{color:var(--pr-accent)!important}
+#messenger dialog input:not([type=checkbox]),#messenger dialog textarea,#messenger dialog select{background:var(--pr-bg)!important;color:var(--pr-text)!important;border-color:var(--pr-line)!important}
+#messenger .giftCard{background:var(--pr-panel)!important;border-color:var(--pr-line);color:var(--pr-text)}
+#messenger #giftDialog #dailyRays,#messenger #giftDialog #dailyCollectible{background:var(--pr-panel)!important;color:var(--pr-accent)!important;border-color:var(--pr-line)}
+#messenger #giftDialog #raysBalance{font-size:15px;font-variant-numeric:tabular-nums;color:var(--pr-accent)}
+#messenger #desktopHint{color:var(--pr-muted)}
+#messenger #desktopHint strong{color:var(--pr-text)}
+#messenger #desktopHint svg{color:var(--pr-accent)}
+@media(max-width:360px){html body #messenger .original-panel{padding-inline:13px}#messenger .sidebarTitle h2{font-size:30px}}
+@media(min-width:701px){html body #messenger.in-chat{grid-template-rows:56px minmax(0,1fr)}}
+@media(prefers-reduced-motion:reduce){#messenger *,#auth *{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+/* Replace legacy page-scale hack and ensure the composer hugs the visible edge. */
+html{zoom:1!important}
+html body{height:100dvh!important;max-height:100dvh!important}
+html body:has(#messenger:not([hidden]))::before,html body:has(#messenger:not([hidden]))::after{display:none!important}
+html body #messenger:not([hidden]){height:100dvh!important;max-height:none!important}
+@media(max-width:700px){html:not([data-theme=light]):not([data-theme=blue]):not([data-theme=red]) body #messenger.in-chat:not([hidden]),html body #messenger.in-chat:not([hidden]){grid-template-rows:0 minmax(0,1fr)!important}html body #messenger.in-chat .originalHeader{display:none!important}html body #messenger.in-chat #conversation{grid-row:2}}
+@media(min-width:701px){html:not([data-theme=light]):not([data-theme=blue]):not([data-theme=red]) body #messenger.in-chat:not([hidden]),html body #messenger.in-chat:not([hidden]){grid-template-rows:56px minmax(0,1fr)!important}}
