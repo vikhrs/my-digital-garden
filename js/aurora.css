@@ -1288,3 +1288,20 @@ dialog.arev-backup-dialog::backdrop {background:#0009;backdrop-filter:blur(4px)}
 .arev-backup-check input {flex:none;accent-color:var(--ar-accent,var(--a));width:18px;height:18px;margin:0}
 .arev-backup-error {font-size:13px;color:var(--ar-alert,#ff9696);margin:0}
 .arev-backup-error:empty {display:none}
+
+/* Chat data hub, real storage quota and encrypted device transfer. */
+.arev-data-list {display:grid;gap:0;border:1px solid var(--ar-line,var(--line));border-radius:20px;overflow:hidden;background:var(--ar-card,var(--card))}
+.arev-data-list:empty {display:none}
+.arev-data-list .arev-backup-summary {border:0;border-radius:0}
+.arev-data-entry {display:flex;align-items:center;text-align:start;gap:12px;padding:14px 14px;min-height:64px;width:100%;border:0;border-bottom:1px solid var(--ar-line,var(--line));background:transparent;color:var(--ar-text,var(--text));font:inherit;cursor:pointer}
+.arev-data-entry:last-child {border-bottom:0}
+.arev-data-entry:active {background:color-mix(in srgb,var(--ar-accent,var(--a)) 12%,transparent)}
+.arev-data-icon {width:42px;height:42px;flex:none;border-radius:14px;display:grid;place-items:center;background:color-mix(in srgb,var(--ar-accent,var(--a)) 15%,transparent);color:var(--ar-accent,var(--a))}
+.arev-data-icon svg {width:25px;height:25px}
+.arev-data-entry-text {display:grid;flex:1;min-width:0;gap:4px}
+.arev-data-entry-text b {font-weight:700;font-size:15px}
+.arev-data-entry-text small {color:var(--ar-muted,var(--dim));font-size:12px}
+.arev-data-chevron {font-size:24px;color:var(--ar-muted,var(--dim))}
+.arev-storage-meter {width:100%;height:12px;accent-color:var(--ar-accent,var(--a));margin:12px 0}
+.arev-transfer-steps {margin:0;padding-inline-start:20px;display:grid;gap:10px;font-size:14px;line-height:1.55}
+.arev-transfer-code {font-size:25px;letter-spacing:4px;font-variant-numeric:tabular-nums;color:var(--ar-accent,var(--a))}
