@@ -1259,3 +1259,32 @@ html:is([data-theme="dark"],[data-theme="light"]) body .gfL[data-edit][aria-busy
 html:is([data-theme="dark"],[data-theme="light"]) body .gfL[data-edit][aria-busy="true"] [data-gf="editsave"]::after{content:"";position:absolute;inset:calc(50% - 9px);border:2px solid var(--ar-line);border-top-color:var(--ar-accent);border-radius:50%;animation:ar-profile-save .7s linear infinite}
 @keyframes ar-profile-save{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){html body .gfL[data-edit][aria-busy="true"] [data-gf="editsave"]::after{animation:none}}
+
+/* Google Drive backup: themed action buttons and isolated password form. */
+.arev-backup-panel {display:grid;gap:12px;min-width:0}
+.arev-backup-summary {background:var(--ar-card,var(--card));border:1px solid var(--ar-line,var(--line));border-radius:20px;padding:18px;display:grid;gap:12px}
+.arev-backup-summary h3,.arev-backup-form h3 {margin:0;color:var(--ar-text,var(--text));font-size:20px;line-height:1.25}
+.arev-backup-summary .sub,.arev-backup-form .sub {font-size:14px;line-height:1.55;margin:0;color:var(--ar-muted,var(--dim))}
+.arev-backup-badge {justify-self:start;display:inline-flex;align-items:center;border-radius:20px;background:color-mix(in srgb,var(--ar-accent,var(--a)) 13%,transparent);color:var(--ar-accent,var(--a));padding:6px 11px;font-size:12px;font-weight:700}
+.arev-backup-meta {display:flex;justify-content:space-between;align-items:center;gap:12px;padding-top:12px;border-top:1px solid var(--ar-line,var(--line));font-size:13px;color:var(--ar-muted,var(--dim))}
+.arev-backup-meta strong {text-align:end;color:var(--ar-text,var(--text));max-width:62%;font-size:13px;overflow-wrap:anywhere}
+.arev-backup-primary,.arev-backup-secondary {width:100%;min-height:48px;border-radius:16px;padding:12px 16px;box-sizing:border-box;font:inherit;font-weight:700;cursor:pointer;margin:8px 0 0;transition:opacity .15s,transform .15s}
+.arev-backup-primary {background:var(--ar-accent,var(--a));color:var(--ar-on-accent,#111);border:1px solid transparent}
+.arev-backup-secondary {background:transparent;color:var(--ar-text,var(--text));border:1px solid var(--ar-line,var(--line))}
+.arev-backup-primary:active:not(:disabled),.arev-backup-secondary:active:not(:disabled){transform:scale(.985)}
+.arev-backup-primary:disabled {opacity:.55;cursor:wait}
+.arev-backup-status {margin-top:10px;font-size:13px;color:var(--ar-muted,var(--dim));line-height:1.4;overflow-wrap:anywhere}
+.arev-backup-status:empty {display:none}
+.arev-backup-status progress {display:block;width:100%;height:8px;accent-color:var(--ar-accent,var(--a));margin-top:8px}
+dialog.arev-backup-dialog {width:min(420px,calc(100% - 32px));max-width:none;max-height:calc(100dvh - 32px);overflow:auto;border:1px solid var(--ar-line,var(--line));border-radius:24px;padding:20px;box-sizing:border-box;background:var(--ar-card,var(--card,#18201f));color:var(--ar-text,var(--text,#fff));box-shadow:0 20px 70px #0006}
+dialog.arev-backup-dialog::backdrop {background:#0009;backdrop-filter:blur(4px)}
+.arev-backup-form {display:grid;gap:12px}
+.arev-backup-form .arev-backup-primary,.arev-backup-form .arev-backup-secondary {margin:0}
+.arev-backup-detail {font-size:12px;border:1px solid var(--ar-line,var(--line));padding:10px 12px;border-radius:12px;color:var(--ar-muted,var(--dim))}
+.arev-backup-field {display:grid;gap:6px;font-size:13px;font-weight:700}
+.arev-backup-field input {box-sizing:border-box;width:100%;min-height:46px;background:color-mix(in srgb,var(--ar-bg,var(--bg)) 85%,transparent);color:var(--ar-text,var(--text));border:1px solid var(--ar-line,var(--line));border-radius:12px;padding:10px 12px;font:inherit;font-size:16px}
+.arev-backup-field input:focus {border-color:var(--ar-accent,var(--a));outline:none;box-shadow:none}
+.arev-backup-check {display:flex;gap:8px;align-items:flex-start;font-size:13px;line-height:1.4}
+.arev-backup-check input {flex:none;accent-color:var(--ar-accent,var(--a));width:18px;height:18px;margin:0}
+.arev-backup-error {font-size:13px;color:var(--ar-alert,#ff9696);margin:0}
+.arev-backup-error:empty {display:none}

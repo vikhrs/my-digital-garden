@@ -91,7 +91,7 @@ const offlineResponse=()=>new Response(offlinePage,{status:503,headers:{'Content
 // Cache the immutable public application shell only. Never cache API, auth,
 // chat/media responses, user-specific navigations or cross-origin resources.
 const SHELL_PREFIX='arev-shell:'+app.pathname+':';
-const SHELL_CACHE=SHELL_PREFIX+'210-ticket-confirmation';
+const SHELL_CACHE=SHELL_PREFIX+'211-drive-backup';
 const SHELL_URL=new URL('index.html',app).href;
 const SHELL_FILES=[
  "manifest.webmanifest?v=2",
@@ -118,7 +118,7 @@ const SHELL_FILES=[
  "js/sent-sound.js?v=153",
  "js/linked-text.js?v=166-drive",
  "js/full-backup.js?v=original-vivo-1",
- "js/device-auth.js?v=166-drive",
+ "js/device-auth.js?v=211-drive-backup",
  "js/directory.js?v=original-vivo-2",
  "js/vivo-device-vault.js?v=207-persistent-session",
  "js/vivo-transport.js?v=204-recording-performance",
@@ -128,10 +128,10 @@ const SHELL_FILES=[
  "js/vivo-original-gifts.js?v=210-ticket-confirmation",
  "js/vivo-original-stories.js?v=original-vivo-1",
  "js/vivo-original-favorites.js?v=203-media-recording",
- "js/vivo-original-backup.js?v=original-vivo-1",
- "js/vivo-original-backup-ui.js?v=original-vivo-1",
+ "js/vivo-original-backup.js?v=211-drive-backup",
+ "js/vivo-original-backup-ui.js?v=211-drive-backup",
  "js/vivo-original-push.js?v=original-vivo-1",
- "js/aurora.css?v=209-profile-rewards",
+ "js/aurora.css?v=211-drive-backup",
  "assets/icons/arevchat-pwa-192.png",
  "assets/icons/arevchat-pwa-512.png",
  "assets/audio/arev-ringback.mp3",
