@@ -1,6 +1,6 @@
 (function(){
 'use strict';
-const API='https://api.arevchat.com';
+const API='https://qxzmkvtprwnfhsjdblycgaeui.arevchat.com';
 const CLIENT_ID='3202816749-8dkl9baqef3cflpnjrcb3dmjevokpvo5.apps.googleusercontent.com';
 let session=null, busy=false, generation=0, healthPromise=null, healthAt=0;
 async function json(path,options={},timeout=25000){

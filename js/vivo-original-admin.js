@@ -2,7 +2,7 @@
  * No relay, shared admin keys or private messaging access. */
 'use strict';
 (()=>{
-const API='https://api.arevchat.com',CLIENT='3202816749-8dkl9baqef3cflpnjrcb3dmjevokpvo5.apps.googleusercontent.com',$=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const API='https://qxzmkvtprwnfhsjdblycgaeui.arevchat.com',CLIENT='3202816749-8dkl9baqef3cflpnjrcb3dmjevokpvo5.apps.googleusercontent.com',$=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let session=null,tab='home',state=null,verify=null,organizations=null,epoch=0,timer=null,objectURL=null;
 function toast(message){$('#toast').textContent=message;$('#toast').classList.add('show');setTimeout(()=>$('#toast')?.classList.remove('show'),3000)}
 function closeM(){if(objectURL){URL.revokeObjectURL(objectURL);objectURL=null}$('#md').classList.remove('show');$('#mb').replaceChildren()}
