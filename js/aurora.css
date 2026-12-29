@@ -1241,3 +1241,21 @@ html[data-theme][data-theme] body #rec.gfFl:not(.voice) #recCircleHead {color:#2
   html[data-theme][data-theme] body #rec:not(.voice){--ar-rec-size:min(60vw,39dvh,240px);--ar-rec-top:39%}
   html[data-theme][data-theme] body #rec:not(.voice) #recCircleHead{top:calc(var(--ar-rec-top) - var(--ar-rec-size)/2 - 29px)}
 }
+
+/* Profile editor controls belong to the appearance. A focused label and caret
+   identify the active field without painting a second rectangular input ring. */
+html:is([data-theme="dark"],[data-theme="light"]){--ar-default-profile-cover:var(--ar-festive-garland) right top/185px auto no-repeat,var(--ar-festive-snow) center/240px repeat,radial-gradient(ellipse at 50% 0%,var(--ar-wash),transparent 75%),var(--ar-card)}
+html:is([data-theme="dark"],[data-theme="light"]) body #screen .agPB:not([data-custom-cover]){background:var(--ar-default-profile-cover)!important}
+html:is([data-theme="dark"],[data-theme="light"]) body .gfL[data-edit] .edGrp{background:var(--ar-card)!important;color:var(--ar-text)!important;border:1px solid var(--ar-line);border-radius:16px}
+html:is([data-theme="dark"],[data-theme="light"]) body .gfL[data-edit] .edF{border-bottom-color:var(--ar-line)!important}
+html:is([data-theme="dark"],[data-theme="light"]) body .gfL[data-edit] .edF>small{color:var(--ar-muted);opacity:1;transition:none}
+html:is([data-theme="dark"],[data-theme="light"]) body .gfL[data-edit] .edF:focus-within>small{color:var(--ar-accent)!important}
+html:is([data-theme="dark"],[data-theme="light"]) body .gfL[data-edit] .edF :is(#eName,#eUser,#eBio,#eLoc),
+html:is([data-theme="dark"],[data-theme="light"]) body .gfL[data-edit] .edF :is(#eName,#eUser,#eBio,#eLoc):focus{border:0!important;outline:none!important;box-shadow:none!important;background:transparent!important;color:var(--ar-text)!important;caret-color:var(--ar-accent)}
+html:is([data-theme="dark"],[data-theme="light"]) body .gfL[data-edit] .edF :is(#eName,#eUser,#eBio,#eLoc)::placeholder{color:var(--ar-muted);opacity:.75}
+html:is([data-theme="dark"],[data-theme="light"]) body .gfL[data-edit] .gfBgS button{width:30px;height:30px;padding:0;border-radius:50%;border:2px solid rgba(255,255,255,.45);cursor:pointer;display:block}
+html:is([data-theme="dark"],[data-theme="light"]) body .gfL[data-edit] .gfBgS button[aria-pressed="true"]{outline:2px solid var(--ar-accent);outline-offset:2px}
+html:is([data-theme="dark"],[data-theme="light"]) body .gfL[data-edit][aria-busy="true"] [data-gf="editsave"]{color:transparent!important;position:relative;cursor:progress;opacity:1!important}
+html:is([data-theme="dark"],[data-theme="light"]) body .gfL[data-edit][aria-busy="true"] [data-gf="editsave"]::after{content:"";position:absolute;inset:calc(50% - 9px);border:2px solid var(--ar-line);border-top-color:var(--ar-accent);border-radius:50%;animation:ar-profile-save .7s linear infinite}
+@keyframes ar-profile-save{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){html body .gfL[data-edit][aria-busy="true"] [data-gf="editsave"]::after{animation:none}}

@@ -800,8 +800,8 @@ if(typeof window.AndroidHost?.launchShellRendered==='function'){
   <script defer src="js/vivo-device-vault.js?v=207-persistent-session"></script>
   <script defer src="js/vivo-transport.js?v=204-recording-performance"></script>
   <script defer src="js/vivo-original-chat.js?v=204-recording-performance"></script>
-  <script defer src="js/vivo-original-settings.js?v=original-vivo-1"></script>
-  <script defer src="js/vivo-original-gifts.js?v=original-vivo-1"></script>
+  <script defer src="js/vivo-original-settings.js?v=209-profile-rewards"></script>
+  <script defer src="js/vivo-original-gifts.js?v=209-profile-rewards"></script>
   <script defer src="js/vivo-original-stories.js?v=original-vivo-1"></script>
   <script defer src="js/vivo-original-favorites.js?v=203-media-recording"></script>
   <script defer src="js/vivo-original-bindings.js?v=207-persistent-session"></script>
@@ -5067,8 +5067,9 @@ const VER_SVG=`<svg viewBox="0 0 24 24"><path fill="#fff" d="M12 1.5l2.6 1.9 3.2
 const lighten=(h,k)=>{const n=parseInt(h.slice(1),16),r=n>>16,g=(n>>8)&255,b=n&255,f=x=>Math.round(x+(255-x)*k).toString(16).padStart(2,'0');return '#'+f(r)+f(g)+f(b)};
 const badgeSvg=c=>{const id='bg'+c.slice(1),hi=lighten(c,.55);return `<svg class="vkB" style="--c:${c}" viewBox="0 0 24 24"><defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${hi}"/><stop offset=".5" stop-color="${c}"/><stop offset="1" stop-color="${c}"/></linearGradient></defs><path fill="url(#${id})" stroke="${hi}" stroke-width=".5" d="M12 1.5l2.6 1.9 3.2-.1 1 3 2.6 1.9-1 3 1 3-2.6 1.9-1 3-3.2-.1L12 22.5l-2.6-1.9-3.2.1-1-3-2.6-1.9 1-3-1-3 2.6-1.9 1-3 3.2.1z"/><path d="M6.2 8.2c1.2-2.6 3.6-4.2 6.2-4.5" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="1.3" stroke-linecap="round"/><path d="M8 12.3l2.7 2.7L16.3 9.4" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`};
 const PBG=['linear-gradient(160deg,#2a1066,#0b0630 70%,#0d2a66)','linear-gradient(160deg,#00c6ff,#0072ff 60%,#1a0a5e)','linear-gradient(160deg,#ff5fa2,#7b2ff7 65%,#1a0a5e)','linear-gradient(160deg,#00f5a0,#00677a 65%,#050b2e)','linear-gradient(160deg,#ffb347,#ff3d71 60%,#2a0a4a)','linear-gradient(160deg,#434343,#0b0b0b)','linear-gradient(160deg,#4776e6,#8e54e9 60%,#12063a)','linear-gradient(160deg,#134e5e,#71b280 70%,#06141a)'];
-const pbgCss=v=>{if(!v)return '';if(/^p:\d$/.test(v))return PBG[+v.slice(2)]||'';return `url('${v}') center/cover no-repeat`};
-const pbgOf=u=>u===me?((users()[me]||{}).pbg||''):((jl('psPbgv_'+me,{})[u]||{}).bg||'');
+const pbgCss=v=>{if(!v)return '';if(/^p:[0-7]$/.test(v))return PBG[+v.slice(2)]||'';return /^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(v)?`url('${v}') center/cover no-repeat`:''};
+// Vivo supplies the cover with the authenticated peer profile; the legacy family relay is not used.
+const pbgOf=u=>u===me||window.AreVOriginalBindings?.active()?((users()[u]||{}).pbg||''):((jl('psPbgv_'+me,{})[u]||{}).bg||'');
 function pbgSend(){try{if(typeof fam==='undefined'||!fam)return;const o={t:'pbg',user:me,bg:(users()[me]||{}).pbg||'',ts:Date.now()};pub(o).catch(()=>{});const d=users()[me];if(d&&d.ext)pubP(o).catch(()=>{})}catch(e){}}
 window.gfPbg=function(o){if(!o||!o.user||o.user===me||typeof o.bg!=='string'||o.bg.length>120000)return;if(o.bg&&!/^p:\d$/.test(o.bg)&&!/^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(o.bg))return;const v=Object.assign({},jl('psPbgv_'+me,{}));if((v[o.user]||{}).bg===o.bg)return;v[o.user]={bg:o.bg,t:+o.ts||Date.now()};js('psPbgv_'+me,v);try{const lay=document.querySelector('.gfL[data-prof="'+o.user+'"]');if(lay)drawProf(lay)}catch(e){}};
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&Date.now()-(window.__pbgT||0)>300000){window.__pbgT=Date.now();pbgSend()}});
@@ -5103,7 +5104,7 @@ async function ensureMine(){
 }
 const __pf={};
 async function peerFetch(u){if(!u||u===me||u===SYSU)return;if(__pf[u]&&Date.now()-__pf[u]<600000)return;__pf[u]=Date.now();
-if(window.AreVOriginalBindings?.active()){const tr=window.AreVOriginalBindings.transport(),owner=me;try{const known=users()[u]?.publicId,p=known?await tr.byId(known):await tr.lookup(u);if(me!==owner||tr!==window.AreVOriginalBindings.transport()||known!==p.id||p.username!==u)return;const db=users();if(db[u]){db[u].uid=p.uid||'';db[u].uidCanonical=!!p.uid;db[u].reg=Date.parse(p.createdAt)||0;saveUsers(db)}window.AreVOriginalBindings.rememberBadges(u,p);const d=document.querySelector('.gfL[data-prof="'+u+'"]');if(d)drawProf(d)}catch{}return;}
+if(window.AreVOriginalBindings?.active()){const tr=window.AreVOriginalBindings.transport(),owner=me;try{const known=users()[u]?.publicId,p=known?await tr.byId(known):await tr.lookup(u);if(me!==owner||tr!==window.AreVOriginalBindings.transport()||(known&&known!==p.id)||p.username!==u)return;const db=users();if(db[u]){db[u].uid=p.uid||'';db[u].uidCanonical=!!p.uid;db[u].reg=Date.parse(p.createdAt)||0;db[u].pbg=p.cover||'';saveUsers(db)}window.AreVOriginalBindings.rememberBadges(u,p);const d=document.querySelector('.gfL[data-prof="'+u+'"]');if(d)drawProf(d)}catch{}return;}
 
 try{const sb=getSupabase();let q=await sb.from('profiles').select('id,uid,created_at').eq('username',u).maybeSingle();if(q&&q.error)q=await sb.from('profiles').select('created_at').eq('username',u).maybeSingle();const r=q&&q.data;if(!r)return;
 const db=users();if(!db[u]||db[u].publicId&&r.id&&String(db[u].publicId).toLowerCase()!==String(r.id).toLowerCase())return;let ch=false;if(r.uid&&UID_RE.test(String(r.uid))&&db[u].uid!==String(r.uid)){db[u].uid=String(r.uid);ch=true}const x=r.created_at?Date.parse(r.created_at):0;if(x&&!db[u].reg){db[u].reg=x;ch=true}
@@ -5295,8 +5296,9 @@ const f=document.createElement('div');f.className='appVer';f.textContent=APP_VER
 function privSheetNew(){openSheet(`<div class="bar" style="justify-content:space-between"><b>${t('privT')}</b><button class="ibtn" data-act="close">${ic('close')}</button></div><div class="grp">${row('chat','#34c759',t('privMsg'),PLN(privOf().msg),'privMsg')}${row('radar','#2f9bff',t('privSeen'),PLN(privOf().seen),'privSeen')}</div>`)}
 privSet=async function(kind,v){const prefs=window.AreVOriginalBindings?.settings();if(prefs){try{await prefs.privacy(kind,v)}catch(e){toast(e.message);return}}const pv=privOf();pv[kind]=v;localStorage['psPriv_'+me]=JSON.stringify(pv);privSheetNew();if(view==='profile')renderProfile();if(fam){const go=()=>{try{pubHello();pingSeen.h=0;pingSeen(true)}catch(e){}};go();setTimeout(go,4000);setTimeout(go,15000)}};
 const _ps=privacySheet;privacySheet=function(){_ps();try{const b=document.querySelector('#sheetBox .bar b');if(b)b.textContent=L('Security');const gs=document.querySelectorAll('#sheetBox .grp');if(gs.length)gs[0].insertAdjacentHTML('beforeend',row('phone','#00b8d4',t('turnT'),localStorage['psTurn_'+me]?t('on'):t('turnSub'),'turnSet'))}catch(e){}};
-const heroBg=v=>'background:'+(pbgCss(v)||PBG[0]);
-function bgPrevUpd(){const p=document.querySelector('#eBgPrev');if(p)p.style.cssText=heroBg(window.__pendBg!==undefined?window.__pendBg:((users()[me]||{}).pbg||''))}
+// With no explicit cover, show the live appearance on both the preview and own profile.
+const heroBg=v=>'background:'+(pbgCss(v)||'var(--ar-default-profile-cover)');
+function bgPrevUpd(){const p=document.querySelector('#eBgPrev'),value=window.__pendBg!==undefined?window.__pendBg:((users()[me]||{}).pbg||'');if(p)p.style.cssText=heroBg(value);document.querySelectorAll('.gfL[data-edit] [data-gf="bgpre"]').forEach(b=>b.setAttribute('aria-pressed',String(value==='p:'+b.dataset.v)))}
 const todayS=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 const bdTxt=()=>fmtBd(window.__pendBd)||t('pfBdNone');
 const NF='autocomplete="nope" autocorrect="off" spellcheck="false" enterkeyhint="done"';
@@ -5305,7 +5307,7 @@ const pv=pendAv?`<div class="av" style="width:104px;height:104px;background-imag
 const bio=String(u.bio||'').slice(0,BIO_MAX);
 const d=layer(`<div class="csW"><div class="csTop"><button class="csX" data-gf="close">✕</button><b>${esc(t('editP'))}</b><button class="csX" data-gf="editsave" style="background:linear-gradient(135deg,var(--a),var(--a2));color:#04021a;border:0;font-weight:800">✓</button></div>
 <div class="edHero" id="eBgPrev" style="${heroBg(u.pbg||'')}"><label class="edBgB">📷 ${L('Choose background photo')}<input type="file" id="eBgIn" accept="image/*" style="display:none"></label><label class="edAv"><div id="avPrev" style="display:flex;justify-content:center">${pv}</div><span class="edCam">📷</span><input type="file" id="avIn" accept="image/*" style="display:none"></label></div>
-<div class="gfBgS">${PBG.map((g,i)=>`<i data-gf="bgpre" data-v="${i}" style="background:${g}"></i>`).join('')}</div><div style="display:flex;justify-content:center;margin:6px 0 10px"><button class="pill" data-gf="bgclr">${L('Reset')}</button></div>
+<div class="gfBgS">${PBG.map((g,i)=>`<button type="button" data-gf="bgpre" data-v="${i}" style="background:${g}" aria-label="${esc(L('Profile background')+' '+(i+1))}" aria-pressed="${u.pbg==='p:'+i}"></button>`).join('')}</div><div style="display:flex;justify-content:center;margin:6px 0 10px"><button class="pill" data-gf="bgclr">${L('Reset')}</button></div>
 <div class="edGrp">
 <label class="edF"><small>${esc(t('name'))}</small><input id="eName" name="ps_n" maxlength="40" ${NF} autocapitalize="words" value="${esc(u.nick||me)}"></label>
 <label class="edF pre"><small>${esc(t('uname'))}</small><span class="edPre">@</span><input id="eUser" name="ps_u" maxlength="20" ${NF} autocapitalize="none" value="${esc(me)}"></label>
@@ -5313,7 +5315,7 @@ const d=layer(`<div class="csW"><div class="csTop"><button class="csX" data-gf="
 <div class="edF tap" data-gf="bdpick"><small>${esc(t('pfBdIn'))}</small><div class="edVal" id="eBdTxt">${esc(bdTxt())}</div><button class="pill edClr" data-gf="bdclr" type="button">${esc(t('pfBdClr'))}</button></div>
 <label class="edF"><small>${esc(t('pfLocIn'))}</small><input id="eLoc" name="ps_l" maxlength="60" ${NF} autocapitalize="sentences" placeholder="${esc(t('pfLocPh'))}" value="${esc(u.loc||'')}"></label>
 </div>
-<div class="err" id="eErr" style="margin-top:12px"></div></div>`,'',{'data-edit':'1'});
+<div class="err" id="eErr" role="status" aria-live="polite" style="margin-top:12px"></div></div>`,'',{'data-edit':'1'});
 d.addEventListener('input',e=>{if(e.target&&e.target.id==='eBio'){const c=d.querySelector('#eCnt');if(c)c.textContent=e.target.value.length+'/'+BIO_MAX}});
 const sb=document.createElement('div');sb.className='edSb';document.body.appendChild(sb);let tm;
 d.addEventListener('scroll',()=>{const h=d.clientHeight,sh=d.scrollHeight;if(sh<=h+2){sb.style.opacity=0;return}const th=Math.max(36,h*h/sh);sb.style.height=th+'px';sb.style.top=(d.scrollTop/(sh-h))*(h-th)+'px';sb.style.opacity=.85;clearTimeout(tm);tm=setTimeout(()=>{sb.style.opacity=0;if(!d.isConnected)sb.remove()},900)},{passive:true})};
@@ -5324,11 +5326,13 @@ const d=layer(`<div class="gfS"><div style="display:flex;justify-content:space-b
 d.dataset.ly=ly;setTimeout(()=>{try{d.querySelector('#bdD').scrollTop=(+m[3]-1)*40;d.querySelector('#bdM').scrollTop=(+m[2]-1)*40;d.querySelector('#bdY').scrollTop=(ly-Math.min(+m[1],ly))*40}catch(e){}},40)}
 function bdApply(d){const ix=id=>Math.round(d.querySelector(id).scrollTop/40);const ly=+d.dataset.ly;let y=ly-Math.max(0,Math.min(ix('#bdY'),ly-1900)),mo=Math.max(0,Math.min(11,ix('#bdM'))),dd=Math.max(1,Math.min(31,ix('#bdD')+1));const dim=new Date(y,mo+1,0).getDate();if(dd>dim)dd=dim;let v=y+'-'+String(mo+1).padStart(2,'0')+'-'+String(dd).padStart(2,'0');if(v>todayS())v=todayS();window.__pendBd=v;const x=document.querySelector('#eBdTxt');if(x)x.textContent=bdTxt();d.remove()}
 const _sp=saveProfile;saveProfile=async function(){const prefs=window.AreVOriginalBindings?.settings();if(prefs){
- const owner=me,current=users()[owner],err=document.querySelector('#eErr'),name=document.querySelector('#eName')?.value.trim(),username=document.querySelector('#eUser')?.value.trim().toLowerCase();if(!current||!name||name.length>60){if(err)err.textContent=t('e1r');return}if(username!==owner&&!/^[a-z0-9_]{3,20}$/.test(username||'')){if(err)err.textContent=t('e5');return}
+ const owner=me,current=users()[owner],editor=document.querySelector('.gfL[data-edit]'),err=editor?.querySelector('#eErr'),name=editor?.querySelector('#eName')?.value.trim(),username=editor?.querySelector('#eUser')?.value.trim().toLowerCase();if(!editor||editor.getAttribute('aria-busy')==='true')return;if(!current||!name||name.length>60){if(err)err.textContent=t('e1r');return}if(username!==owner&&!/^[a-z0-9_]{3,20}$/.test(username||'')){if(err)err.textContent=t('e5');return}
+ const previous={displayName:current.nick||owner,bio:current.bio||'',birthday:current.bd||'',location:current.loc||'',cover:current.pbg||'',avatar:current.avatar||''};
+ const buttons=[...editor.querySelectorAll('button')],inputs=[...editor.querySelectorAll('input,textarea')];if(err)err.textContent='';editor.setAttribute('aria-busy','true');buttons.forEach(b=>b.disabled=true);inputs.forEach(i=>i.disabled=true);
  const compress=async data=>{if(!data||/^p:[0-7]$/.test(data)||data.length<=120000)return data;const image=new Image();await new Promise((ok,no)=>{image.onload=ok;image.onerror=no;image.src=data});let scale=1;for(let i=0;i<10;i++){const c=document.createElement('canvas');c.width=Math.max(32,Math.round(image.width*scale));c.height=Math.max(32,Math.round(image.height*scale));c.getContext('2d').drawImage(image,0,0,c.width,c.height);const value=c.toDataURL('image/jpeg',.65);if(value.length<=120000)return value;scale*=.75}throw Error(AT('Изображение слишком большое.','Image is too large.'))};
- try{const bio=(document.querySelector('#eBio')?.value??current.bio??'').trim().slice(0,BIO_MAX),birthday=window.__pendBd??current.bd??'',location=(document.querySelector('#eLoc')?.value??current.loc??'').trim().slice(0,60),cover=await compress(window.__pendBg??current.pbg??''),avatar=pendAv?await compress(pendAv):undefined;if(me!==owner||!window.AreVOriginalBindings?.active())return;
- const result=await prefs.profile({displayName:name,bio,birthday,location,cover,...(avatar?{avatar}:{})});if(me!==owner)return;const db=users();Object.assign(db[owner],{nick:result.displayName,bio:result.bio,bd:result.birthday??birthday,loc:result.location??location,pbg:result.cover??cover,...(avatar?{avatar}:{})});saveUsers(db);if(username!==owner){const tr=window.AreVOriginalBindings.transport();const renamed=await tr.request('/v6/profile/rename',{username});if(renamed.id!==tr.profile.id||renamed.username!==username)throw Error('Username change not confirmed');location.reload();return}pendAv=null;window.__pendBg=undefined;updateMeAv();closeSheet();document.querySelectorAll('.gfL[data-edit]').forEach(x=>x.remove());toast(t('saved'));render();return
- }catch(e){if(err&&me===owner)err.textContent=e.message;return}
+ try{const bio=(editor.querySelector('#eBio')?.value??current.bio??'').trim().slice(0,BIO_MAX),birthday=window.__pendBd??current.bd??'',place=(editor.querySelector('#eLoc')?.value??current.loc??'').trim().slice(0,60),[cover,avatar]=await Promise.all([compress(window.__pendBg??current.pbg??''),pendAv?compress(pendAv):undefined]);if(me!==owner||window.AreVOriginalBindings?.settings()!==prefs)return;
+ const result=await prefs.profile({displayName:name,bio,birthday,location:place,cover,...(avatar?{avatar}:{})},previous);if(me!==owner||window.AreVOriginalBindings?.settings()!==prefs)return;const db=users();Object.assign(db[owner],{nick:result.displayName,bio:result.bio,bd:result.birthday??birthday,loc:result.location??place,pbg:result.cover??cover,...(avatar?{avatar}:{})});saveUsers(db);if(username!==owner){const tr=window.AreVOriginalBindings.transport();const renamed=await tr.request('/v6/profile/rename',{username});if(renamed.id!==tr.profile.id||renamed.username!==username)throw Error('Username change not confirmed');window.location.reload();return}pendAv=null;window.__pendBg=undefined;updateMeAv();closeSheet();editor.remove();document.querySelectorAll('.edSb').forEach(x=>x.remove());toast(t('saved'));render();return
+ }catch(e){if(err&&me===owner)err.textContent=e.message;return}finally{editor.removeAttribute('aria-busy');buttons.forEach(b=>b.disabled=false);inputs.forEach(i=>i.disabled=false)}
  }let chB=false;try{const e=document.querySelector('#eBio');const db=users();if(db[me]&&me!==SYSU){if(e)db[me].bio=e.value.trim().slice(0,BIO_MAX);if(window.__pendBd!==undefined){const v=window.__pendBd;db[me].bd=(/^\d{4}-\d{2}-\d{2}$/.test(v)&&v>='1900-01-01'&&v<=todayS())?v:''}const lc=document.querySelector('#eLoc');if(lc)db[me].loc=lc.value.trim().slice(0,60);if(window.__pendBg!==undefined){db[me].pbg=window.__pendBg;chB=true;window.__pendBg=undefined}saveUsers(db)}}catch(x){}
 const r=_sp();try{const er=document.querySelector('#eErr');if(!er||!er.textContent){document.querySelectorAll('.gfL[data-edit]').forEach(x=>x.remove())}}catch(x){}
 setTimeout(()=>{try{pubHello();if(chB)pbgSend()}catch(x){}},700);return r};
@@ -7034,7 +7038,9 @@ function decorOwn(oldGiftRow){const sc=document.querySelector('#screen'),hero=sc
   if(!row.isConnected)pfI.appendChild(row);row.__giftState=giftState;
  }
  let box=sc.querySelector('.agPB');
- if(!box){const pb=hero.style.background||'';box=document.createElement('div');box.className='agPB';if(pb&&/gradient|url|#|rgb/.test(pb))box.style.background=pb;hero.parentNode.insertBefore(box,hero);box.appendChild(hero);if(pfI)box.appendChild(pfI)}
+ if(!box){box=document.createElement('div');box.className='agPB';hero.parentNode.insertBefore(box,hero);box.appendChild(hero);if(pfI)box.appendChild(pfI)}
+ // The wrapper, not the inner transparent hero, owns the saved static cover.
+ const cover=hero.style.background||'';box.toggleAttribute('data-custom-cover',!!cover);if(cover)box.style.setProperty('background',cover,'important');else box.style.removeProperty('background');
  const rE=sc.querySelector('[data-act=editProfile]'),ag=rE&&rE.closest('.grp');
  if(ag&&ag.parentNode!==box){const rS=ag.querySelector('[data-act=storyAdd]'),rF=ag.querySelector('[data-act=editFam]');ag.insertBefore(rE,ag.firstChild);if(rS)rE.after(rS);if(rF)(rS||rE).after(rF);ag.classList.add('agAct');box.insertBefore(ag,pfI||null)}
  sc.__agProfileBG=JSON.stringify(c.bg||[]);bgInject(hero,(c.bg||[]).map(by).filter(Boolean),'me');
@@ -7235,7 +7241,7 @@ document.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest
 const b=e.target.closest&&e.target.closest('[data-ib]');if(b){e.preventDefault();const o=document.getElementById('ibr');if(b.dataset.ib==='x')close();else if(o)window.open(o.dataset.u,'_blank','noopener')}},true);
 })();
 </script>
-<link rel="stylesheet" href="js/aurora.css?v=208-search-focus">
+<link rel="stylesheet" href="js/aurora.css?v=209-profile-rewards">
 <style id="vivoFlatLoginCss">
 html body #auth #pageLogin.vivo-flat-login {position:relative;width:min(100%,436px);height:100%;min-height:360px;align-self:stretch;display:grid;grid-template-rows:minmax(0,1.1fr) auto minmax(0,.64fr) auto;grid-template-columns:100%;padding:12px 10px max(16px,env(safe-area-inset-bottom));margin:0;background:transparent!important;border:0!important;box-shadow:none!important;border-radius:0!important}
 html body #auth #pageLogin[hidden],html body #auth #pageLogin.hidden{display:none!important}

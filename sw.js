@@ -91,7 +91,7 @@ const offlineResponse=()=>new Response(offlinePage,{status:503,headers:{'Content
 // Cache the immutable public application shell only. Never cache API, auth,
 // chat/media responses, user-specific navigations or cross-origin resources.
 const SHELL_PREFIX='arev-shell:'+app.pathname+':';
-const SHELL_CACHE=SHELL_PREFIX+'208-original-search-focus';
+const SHELL_CACHE=SHELL_PREFIX+'209-original-profile-rewards';
 const SHELL_URL=new URL('index.html',app).href;
 const SHELL_FILES=[
  "manifest.webmanifest?v=2",
@@ -123,15 +123,15 @@ const SHELL_FILES=[
  "js/vivo-device-vault.js?v=207-persistent-session",
  "js/vivo-transport.js?v=204-recording-performance",
  "js/vivo-original-chat.js?v=204-recording-performance",
- "js/vivo-original-settings.js?v=original-vivo-1",
+ "js/vivo-original-settings.js?v=209-profile-rewards",
  "js/vivo-original-bindings.js?v=207-persistent-session",
- "js/vivo-original-gifts.js?v=original-vivo-1",
+ "js/vivo-original-gifts.js?v=209-profile-rewards",
  "js/vivo-original-stories.js?v=original-vivo-1",
  "js/vivo-original-favorites.js?v=203-media-recording",
  "js/vivo-original-backup.js?v=original-vivo-1",
  "js/vivo-original-backup-ui.js?v=original-vivo-1",
  "js/vivo-original-push.js?v=original-vivo-1",
- "js/aurora.css?v=208-search-focus",
+ "js/aurora.css?v=209-profile-rewards",
  "assets/icons/arevchat-pwa-192.png",
  "assets/icons/arevchat-pwa-512.png",
  "assets/audio/arev-ringback.mp3",
