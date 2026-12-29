@@ -32,6 +32,8 @@ jobs:
             node "tests/$test.test.cjs"
           done
           node tests/vivo-contract-v6.cjs
+          node tests/vivo-local-history.test.cjs
+          node tests/vivo-local-favorites.test.cjs
           node tests/vivo-original-reward-cycle.cjs
           node tests/vivo-original-admin-adjust.cjs
           node tests/vivo-pages-static.cjs
