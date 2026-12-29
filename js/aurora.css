@@ -793,7 +793,14 @@ html:is([data-theme="dark"],[data-theme="light"]) body .sbar #pIn {
 }
 html:is([data-theme="dark"],[data-theme="light"]) body .sbar #pIn::placeholder {color:var(--ar-muted);opacity:1}
 html:is([data-theme="dark"],[data-theme="light"]) body .sbar svg {color:var(--ar-muted)!important}
-html:is([data-theme="dark"],[data-theme="light"]) body .sbar:focus-within {border-color:var(--ar-accent)!important}
+/* The container alone owns the search field outline. No nested input focus ring. */
+html:is([data-theme="dark"],[data-theme="light"]) body #app #screen .sbar:focus-within {
+  border-color:var(--ar-accent)!important;box-shadow:none!important;
+}
+html:is([data-theme="dark"],[data-theme="light"]) body #app #screen .sbar #pIn,
+html:is([data-theme="dark"],[data-theme="light"]) body #app #screen .sbar #pIn:focus {
+  background:transparent!important;border:0!important;outline:none!important;box-shadow:none!important;
+}
 /* Chat list: quiet dividers, larger contact names, unobtrusive unread highlights. */
 html:is([data-theme="dark"],[data-theme="light"]) body #clist .chat {
   min-height:72px;border-radius:17px!important;padding:10px 10px!important;gap:12px;
