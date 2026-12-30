@@ -50,7 +50,7 @@ html:is([data-theme="dark"],[data-theme="light"]) body #clist .chat {
 html:is([data-theme="dark"],[data-theme="light"]) body #clist .chat:not(.archrow) {
   background:linear-gradient(var(--ar-line),var(--ar-line)) right bottom / calc(100% - 68px) 1px no-repeat!important;
 }
-html:is([data-theme="dark"],[data-theme="light"]) body #clist .chat:is(.unr,.arev-pressed,:active) {
+html:is([data-theme="dark"],[data-theme="light"]) body #clist .chat:is(.arev-pressed,:active) {
   background:var(--ar-card)!important;
 }
 html:is([data-theme="dark"],[data-theme="light"]) body #clist .chat b {
@@ -809,7 +809,7 @@ html:is([data-theme="dark"],[data-theme="light"]) body #clist .chat {
 html:is([data-theme="dark"],[data-theme="light"]) body #clist .chat:not(.archrow) {
   background:linear-gradient(var(--ar-line),var(--ar-line)) right bottom / calc(100% - 74px) 1px no-repeat!important;
 }
-html:is([data-theme="dark"],[data-theme="light"]) body #clist .chat:is(.unr,.arev-pressed,:active) {
+html:is([data-theme="dark"],[data-theme="light"]) body #clist .chat:is(.arev-pressed,:active) {
   background:var(--ar-card)!important;
 }
 html:is([data-theme="dark"],[data-theme="light"]) body #clist .chat>div:nth-child(2)>b {
@@ -1337,4 +1337,32 @@ html[data-theme] body :is(.r2[data-act],button.r2,.r2[data-gf],.btn,.ibtn,.pill,
 }
 @media (prefers-reduced-motion:reduce) {
   html[data-theme] body #app nav #lgPill {transition:none!important}
+}
+
+/* Unread chats keep the same quiet list rows, with a small theme-aware counter. */
+html[data-theme] body #app #clist .chat.unr:not(.archrow):not(:active):not(.arev-pressed) {
+  background:linear-gradient(var(--ar-line,var(--line)),var(--ar-line,var(--line))) right bottom / calc(100% - 74px) 1px no-repeat!important;
+}
+html[dir="rtl"][data-theme] body #app #clist .chat.unr:not(.archrow):not(:active):not(.arev-pressed) {background-position:left bottom!important}
+html[data-theme] body #app #clist .chat.unr>div:nth-child(2)>b {font-weight:740!important}
+html[data-theme] body #app #clist .chat.unr small {color:var(--ar-text,var(--text))!important;font-weight:550!important}
+html[data-theme] body #app #clist .chat>.bdg {
+  box-sizing:border-box;min-width:21px!important;height:21px!important;padding:0 6px!important;
+  margin:0 1px 0 0!important;margin-inline: auto 1px!important;border-radius:999px!important;
+  font-size:11px!important;line-height:1!important;font-weight:750!important;letter-spacing:0;
+  font-variant-numeric:tabular-nums;background:var(--ar-accent,var(--a))!important;
+  color:var(--ar-on-accent,var(--bg))!important;box-shadow:none!important;border:0!important;
+  align-self:center;
+}
+html[data-theme] body #app #clist .chat>.bdg.mt {
+  background:var(--ar-raised,var(--card))!important;color:var(--ar-muted,var(--dim))!important;
+}
+/* Keep the total badge close to the chat icon, without a red halo or heavy rim. */
+html[data-theme] body #app nav .nb[data-view="chats"][data-badge]::after {
+  box-sizing:border-box;top:3px!important;left:auto!important;right:auto!important;
+  inset-inline-start:calc(50% + 7px)!important;inset-inline-end:auto!important;
+  min-width:17px!important;height:17px!important;padding:0 5px!important;border-radius:999px!important;
+  border:0!important;background:var(--ar-accent,var(--a))!important;color:var(--ar-on-accent,var(--bg))!important;
+  font-size:10px!important;line-height:1!important;font-weight:750!important;
+  font-variant-numeric:tabular-nums;box-shadow:none!important;pointer-events:none;
 }

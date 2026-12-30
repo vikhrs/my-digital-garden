@@ -58,16 +58,17 @@
   if(SYSU!==me&&SYSU.includes(q)&&local[SYSU]&&valid(SYSU,local[SYSU]))merged.set(SYSU,{user:SYSU,nick:nickOf(SYSU)||SYSU,local:true});
   const sorted=[...merged.values()].sort((a,b)=>(b.user===q)-(a.user===q)||Number(b.user.startsWith(q))-Number(a.user.startsWith(q))||a.user.localeCompare(b.user)).slice(0,25);
   const cards=sorted.map(d=>{
-   const u=d.user,n=esc(d.nick);
-   const img=local[u]&&(!d.pid||local[u].publicId===d.pid)?av(u,46):`<div class="av" style="width:46px;height:46px;font-size:19px">${esc((Array.from(d.nick)[0]||'?').toUpperCase())}</div>`;
-   return `<button type="button" class="chat arev-directory-result" data-directory-user="${esc(u)}">${img}<span class="arev-directory-label"><b>${n}${vb(u)}</b><small>@${esc(u)}</small></span></button>`;
+   const u=d.user,n=esc(d.nick),at=u.indexOf(q),shown=at<0?esc(u):esc(u.slice(0,at))+'<mark>'+esc(u.slice(at,at+q.length))+'</mark>'+esc(u.slice(at+q.length));
+   const img=local[u]&&(!d.pid||local[u].publicId===d.pid)?av(u,38):`<div class="av arev-directory-avatar-placeholder" aria-hidden="true">${esc((Array.from(d.nick.trim())[0]||u[0]||'?').toUpperCase())}</div>`;
+   return `<button type="button" class="chat arev-directory-result" data-directory-user="${esc(u)}">${img}<span class="arev-directory-label"><span class="arev-directory-name"><b><bdi>${n}</bdi></b>${vb(u)}</span><small><bdi dir="ltr">@${shown}</bdi></small></span></button>`;
   }).join('');
   let msg='';
   if(state?.status==='pending')msg=locale('Ищем пользователей…','Searching for people…');
   else if(state?.status==='error')msg=state.updateRequired?locale('Поиск по первой букве требует обновления сервера.','Single-character search requires a server update.'):state.rateLimited?locale('Слишком много запросов. Подожди и повтори.','Too many requests. Wait and try again.'):state.willRetry?locale('Нет связи с сервером. Поиск возобновится автоматически.','Server is temporarily unavailable. Search will retry.'):locale('Не удалось выполнить поиск. Попробуй ещё раз.','Search failed. Try again.');
   else if(!sorted.length&&q)msg=searchTerm.test(q)?locale('Пользователь не найден','No users found'):locale('Введи @имя пользователя','Enter a username');
   else if(state?.rows.refine||state?.rows.length>=24)msg=locale('Уточни имя пользователя (показано до 24 результатов).','Refine the username (up to 24 results shown).');
-  const notice=msg?`<div class="arev-directory-note" role="status">${esc(msg)}${(state?.status==='error'||state?.status==='done'&&!sorted.length)?' <button type="button" data-directory-retry>'+esc(locale('Повторить','Retry'))+'</button>':''}</div>`:'';
+  const kind=state?.status==='pending'?'loading':state?.status==='error'?'error':!sorted.length?'empty':'refine';
+  const notice=msg?`<div class="arev-directory-note" data-kind="${kind}" role="status">${kind==='loading'?'<span class="arev-directory-spinner" aria-hidden="true"></span>':''}<span class="arev-directory-note-text">${esc(msg)}</span>${(state?.status==='error'||state?.status==='done'&&!sorted.length)?'<button type="button" data-directory-retry>'+esc(locale('Повторить','Retry'))+'</button>':''}</div>`:'';
   const html=cards+notice;
   if(window.arevDeferTapList?.(list,()=>{if(list.isConnected&&view==='chats'&&norm(pq)===q)drawPeople()}))return;
   if(list.__directoryMarkup!==html||!list.querySelector('[data-directory-user],.arev-directory-note')){list.__directoryMarkup=html;list.innerHTML=html}
