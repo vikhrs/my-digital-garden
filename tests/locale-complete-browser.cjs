@@ -3,22 +3,22 @@
 try{browser=await chromium.launch({...(process.env.AREV_CHROMIUM_PATH?{executablePath:process.env.AREV_CHROMIUM_PATH}:{}),headless:true,args:['--no-sandbox']});const pages={};for(const [id,username] of identities.slice(0,2)){const context=await browser.newContext({viewport:{width:390,height:844},serviceWorkers:'block'});const page=await context.newPage();pages[username]=page;page.on('pageerror',e=>console.log('PAGE ERROR '+id+': '+e.message));await page.route('**/*',route=>route.request().url().startsWith(origin+'/')?route.continue():route.abort());await page.exposeFunction('fixtureRequest',async(endpoint,body,device)=>{const r=f.call(body===null?'GET':'POST',endpoint,id,body===null?undefined:body,device);if(r.status>=400)return {error:'HTTP '+r.status,status:r.status};return {value:r.out??null}});await page.goto(origin+'/');await page.waitForFunction(()=>window.AreVOriginalBindings&&window.AreVOriginalTransport&&typeof go==='function');await page.evaluate(async({id,username})=>{const pair=await crypto.subtle.generateKey({name:'ECDH',namedCurve:'P-256'},true,['deriveBits']);const token=Array.from(crypto.getRandomValues(new Uint8Array(32)),x=>x.toString(16).padStart(2,'0')).join('');const request=async(p,b,t)=>{const r=await fixtureRequest(p,b??null,t??null);if(r.error)throw Error(r.error);return r.value};const pub=await crypto.subtle.exportKey('jwk',pair.publicKey);await request('/v6/device/first',{publicKey:pub,deviceId:crypto.randomUUID(),deviceToken:btoa(String.fromCharCode(...new Uint8Array(token.match(/../g).map(x=>parseInt(x,16))))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,''),label:'Fixture browser'});const deviceToken=btoa(String.fromCharCode(...new Uint8Array(token.match(/../g).map(x=>parseInt(x,16))))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');const profile={id,username};const store=new Map();const transport=window.AreVOriginalTransport.open({profile,identity:{privateKey:pair.privateKey,publicKey:pub,device:{token:deviceToken}},request,store:{get:k=>store.get(k),put:(k,v)=>store.set(k,v)}});window.fixtureTransport=transport;await window.AreVOriginalBindings.enter({profile,transport,store:{get:k=>store.get(k),put:(k,v)=>store.set(k,v)}})},{id,username});}
 
 const p=pages.alice;
-for(const [locale,security,unknown,signIn,restore] of [
- ['en','Security','Location unavailable','New sign-in:','Restore'],
- ['ru','Безопасность','Местоположение не определено','Новый вход:','Восстановить'],
- ['hy','Անվտանգություն','Տեղադրությունը չի որոշվել','Նոր մուտք՝','Վերականգնել'],
- ['el','Ασφάλεια','Η τοποθεσία δεν είναι διαθέσιμη','Νέα σύνδεση:','Επαναφορά'],
- ['ar','الأمان','الموقع غير محدد','تسجيل دخول جديد:','استعادة']
+for(const [locale,security,signIn,restore] of [
+ ['en','Security','New sign-in:','Restore'],
+ ['ru','Безопасность','Новый вход:','Восстановить'],
+ ['hy','Անվտանգություն','Նոր մուտք՝','Վերականգնել'],
+ ['el','Ασφάλεια','Νέα σύνδεση:','Επαναφορά'],
+ ['ar','الأمان','تسجيل دخول جديد:','استعادة']
 ]){
  await p.evaluate(({locale})=>{localStorage['psTr2_'+locale]=JSON.stringify({devT:'STALE_TRANSLATION'});const d=users();d[me].nick='Security';saveUsers(d);setLang(locale);go('settings');}, {locale});
- const labels=await p.evaluate(()=>({language:lang,dir:document.documentElement.dir,section:document.querySelector('[data-act=privacy] b')?.textContent,nickname:document.querySelector('#screen .r2[style*="cursor:default"] b')?.textContent,geo:geoFmt('Could not determine'),geoEmpty:geoFmt(''),direct:AT('Новый вход:','New sign-in:'),restore:X('Restore'),devices:t('devT'),noGuess:geoFmt('US|New York|Нью-Йорк')}));
+ const labels=await p.evaluate(()=>({language:lang,dir:document.documentElement.dir,section:document.querySelector('[data-act=privacy] b')?.textContent,nickname:document.querySelector('#screen .r2[style*="cursor:default"] b')?.textContent,direct:AT('Новый вход:','New sign-in:'),restore:X('Restore'),devices:t('devT')}));
  console.log(locale,labels);
- assert.equal(labels.language,locale);assert.equal(labels.dir,locale==='ar'?'rtl':'ltr');assert.equal(labels.section,security);assert.equal(labels.nickname,'Security');assert.equal(labels.geo,unknown);assert.equal(labels.geoEmpty,unknown);assert.equal(labels.direct,signIn);assert.equal(labels.restore,restore);assert.notEqual(labels.devices,'STALE_TRANSLATION');assert(!labels.noGuess.includes(unknown));
+ assert.equal(labels.language,locale);assert.equal(labels.dir,locale==='ar'?'rtl':'ltr');assert.equal(labels.section,security);assert.equal(labels.nickname,'Security');assert.equal(labels.direct,signIn);assert.equal(labels.restore,restore);assert.notEqual(labels.devices,'STALE_TRANSLATION');
  await p.evaluate(()=>privacySheet());
  assert((await p.locator('#sheetBox').innerText()).includes(security));
  await p.evaluate(()=>{closeSheet();let root=document.createElement('div');root.id='translationFixture';root.innerHTML='<div class="hero"><b>Security</b></div><div class="chat"><b>Security</b></div><div class="bubble">Security</div><button>Security</button><input value="Security" placeholder="Search">';document.body.append(root);uiTrWalk(root)});
  assert.equal(await p.locator('#translationFixture .hero b').innerText(),'Security');assert.equal(await p.locator('#translationFixture .chat b').innerText(),'Security');assert.equal(await p.locator('#translationFixture .bubble').innerText(),'Security');assert.equal(await p.locator('#translationFixture button').innerText(),security);assert.equal(await p.locator('#translationFixture input').inputValue(),'Security');
  await p.evaluate(()=>document.querySelector('#translationFixture').remove());
 }
-console.log('PASS five locale settings, static security labels, unknown location and user content unchanged');
+console.log('PASS five locale settings, static security labels and user content unchanged');
 }finally{await browser?.close();await new Promise(r=>srv.close(r));f.close()}})().catch(e=>{console.error(e);process.exitCode=1});

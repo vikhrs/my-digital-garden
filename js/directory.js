@@ -48,6 +48,7 @@
   return result;
  }
  const current=state=>query===state&&me===state.owner&&view==='chats'&&norm(pq)===state.q&&state.list.isConnected&&state.transport===activeTransport();
+ const activeInput=state=>current(state)&&!document.hidden&&navigator.onLine!==false&&document.activeElement?.id==='pIn'&&document.activeElement.isConnected;
  const stopQuery=()=>{query?.ctl.abort();clearTimeout(query?.timer);query=null};
  function paint(list,state,local,q){
   const merged=new Map();
@@ -63,13 +64,41 @@
   }).join('');
   let msg='';
   if(state?.status==='pending')msg=locale('Ищем пользователей…','Searching for people…');
-  else if(state?.status==='error')msg=state.updateRequired?locale('Поиск по первой букве требует обновления сервера.','Single-character search requires a server update.'):state.rateLimited?locale('Слишком много запросов. Подожди и повтори.','Too many requests. Wait and try again.'):state.retryable?locale('Нет связи с сервером. Поиск возобновится автоматически.','Server is temporarily unavailable. Search will retry.'):locale('Не удалось выполнить поиск. Попробуй ещё раз.','Search failed. Try again.');
+  else if(state?.status==='error')msg=state.updateRequired?locale('Поиск по первой букве требует обновления сервера.','Single-character search requires a server update.'):state.rateLimited?locale('Слишком много запросов. Подожди и повтори.','Too many requests. Wait and try again.'):state.willRetry?locale('Нет связи с сервером. Поиск возобновится автоматически.','Server is temporarily unavailable. Search will retry.'):locale('Не удалось выполнить поиск. Попробуй ещё раз.','Search failed. Try again.');
   else if(!sorted.length&&q)msg=searchTerm.test(q)?locale('Пользователь не найден','No users found'):locale('Введи @имя пользователя','Enter a username');
   else if(state?.rows.refine||state?.rows.length>=24)msg=locale('Уточни имя пользователя (показано до 24 результатов).','Refine the username (up to 24 results shown).');
-  const notice=msg?`<div class="arev-directory-note" role="status">${esc(msg)}${state?.status==='error'?' <button type="button" data-directory-retry>'+esc(locale('Повторить','Retry'))+'</button>':''}</div>`:'';
+  const notice=msg?`<div class="arev-directory-note" role="status">${esc(msg)}${(state?.status==='error'||state?.status==='done'&&!sorted.length)?' <button type="button" data-directory-retry>'+esc(locale('Повторить','Retry'))+'</button>':''}</div>`:'';
   const html=cards+notice;
   if(window.arevDeferTapList?.(list,()=>{if(list.isConnected&&view==='chats'&&norm(pq)===q)drawPeople()}))return;
   if(list.__directoryMarkup!==html||!list.querySelector('[data-directory-user],.arev-directory-note')){list.__directoryMarkup=html;list.innerHTML=html}
+ }
+ // A username can become discoverable moments after registration. Recheck
+ // a visible empty full-name search at bounded intervals; never cache the
+ // negative result indefinitely or bulk-refresh background searches.
+ const newAccountIntervals=[2500,5000,10000];
+ function startQuery(list,q,owner,tr,attempt=0){
+  stopQuery();
+  const state={q,owner,list,transport:tr,ctl:new AbortController(),status:'pending',rows:[],attempt};query=state;
+  const previousAttempt=()=>newAccountIntervals[state.attempt];
+  function scheduleAgain(delay,autoAttempt){
+   state.timer=setTimeout(()=>{
+    if(!activeInput(state)||state.selecting)return;
+    startQuery(list,q,owner,tr,autoAttempt);paint(list,query,users(),q);
+   },delay);
+  }
+  state.timer=setTimeout(async()=>{
+   if(!current(state))return;
+   const slow=setTimeout(()=>state.ctl.abort(),16000);
+   try{
+    state.rows=await lookup(q,{signal:state.ctl.signal,transport:tr});state.status='done';state.done=Date.now();
+    const nextDelay=previousAttempt();if(!state.rows.length&&username.test(q)&&nextDelay!==undefined&&activeInput(state))scheduleAgain(nextDelay,state.attempt+1);
+   }catch(e){
+    state.status='error';state.updateRequired=q.length<3&&code(e)===400;state.rateLimited=code(e)===429;
+    state.retryable=!state.updateRequired&&!state.rateLimited&&(e instanceof TypeError||e?.name==='AbortError'||/offline|failed to fetch|network|HTTP 50[234]/i.test(String(e?.message||'')));
+    state.willRetry=state.retryable&&state.attempt<newAccountIntervals.length&&activeInput(state);if(state.willRetry)scheduleAgain(12000,state.attempt+1);
+   }finally{clearTimeout(slow)}
+   if(current(state))drawPeople();
+  },220);
  }
  function draw(list,value){
   if(!list)return;
@@ -78,20 +107,19 @@
    stopQuery();
    if(!q){list.__directoryMarkup=null;list.innerHTML='';return}paint(list,null,users(),q);return;
   }
-  if(!query||query.q!==q||query.owner!==owner||query.list!==list||query.transport!==tr||(query.status==='done'&&!query.selecting&&Date.now()-query.done>10000)){
-   stopQuery();
-   const state={q,owner,list,transport:tr,ctl:new AbortController(),status:'pending',rows:[]};query=state;
-   state.timer=setTimeout(async()=>{
-    if(!current(state))return;
-    const slow=setTimeout(()=>state.ctl.abort(),16000);
-    try{state.rows=await lookup(q,{signal:state.ctl.signal,transport:tr});state.status='done';state.done=Date.now()}
-    catch(e){state.status='error';state.updateRequired=q.length<3&&code(e)===400;state.rateLimited=code(e)===429;state.retryable=!state.updateRequired&&!state.rateLimited&&(e instanceof TypeError||e?.name==='AbortError'||/offline|failed to fetch|network|HTTP 50[234]/i.test(String(e?.message||'')));if(state.retryable&&current(state)){state.timer=setTimeout(()=>{if(current(state)){stopQuery();drawPeople()}},12000)}}
-    finally{clearTimeout(slow)}
-    if(current(state))drawPeople();
-   },220);
+  if(!query||query.q!==q||query.owner!==owner||query.list!==list||query.transport!==tr||(query.status==='done'&&query.rows.length&&!query.selecting&&Date.now()-query.done>10000)){
+   startQuery(list,q,owner,tr);
   }
   paint(list,query,users(),q);
  }
+ function visibleRecheck(){
+  const state=query;if(!state||!activeInput(state)||state.status==='pending'||state.selecting)return;
+  if(state.status==='done'&&(!state.rows.length||Date.now()-state.done>10000)||state.status==='error'&&state.retryable){startQuery(state.list,state.q,state.owner,state.transport);paint(state.list,query,users(),state.q)}
+ }
+ window.addEventListener('focus',visibleRecheck);
+ window.addEventListener('online',visibleRecheck);
+ document.addEventListener('visibilitychange',visibleRecheck);
+ document.addEventListener('focusin',e=>{if(e.target.id==='pIn')visibleRecheck()});
  function remember(d){
   const db=users(),u=d.user,old=db[u];if(!valid(u,old,d.pid))return false;
   // Do not redirect messages/chat history tied to an existing identity

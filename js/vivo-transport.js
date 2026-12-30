@@ -28,10 +28,38 @@
   const safeMime=m=>/^(image\/(jpeg|png|gif|webp|avif)|video\/(mp4|webm|ogg)|audio\/(mpeg|mp4|webm|ogg|wav|aac))$/i.test(m)?m.toLowerCase():'application/octet-stream';
   async function uploadMedia(p,file,localId,{circle=false,onProgress=()=>{},deliverAt}={}){assertActive();if(!(file instanceof Blob)||file.size<1||file.size>52428800||typeof localId!=='string'||!localId||localId.length>200)throw Error('Invalid attachment');const mediaId=b64(await crypto.subtle.digest('SHA-256',te.encode(JSON.stringify(['arev-original-media',id,p.id,localId])))),total=Math.ceil(file.size/131072),key=await keyFor(p);await req('/v6/media/start',{id:mediaId,to:p.id,total,bytes:file.size,...(deliverAt!==undefined?{deliverAt}:{})});let done=0;const upload=async index=>{assertActive();const slot=id+'|media|'+mediaId+'|'+index,bytes=await file.slice(index*131072,(index+1)*131072).arrayBuffer(),hash=b64(await crypto.subtle.digest('SHA-256',bytes));let stored=await store.get(slot);if(stored&&stored.hash!==hash)throw Error('Attachment identifier conflict');if(!stored){const iv=crypto.getRandomValues(new Uint8Array(12));stored={hash,data:'m1.'+b64(iv)+'.'+b64(await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:mediaAad(id,p.id,mediaId,index)},key,bytes))};await store.put(slot,stored)}await req('/v6/media/chunk',{id:mediaId,index,data:stored.data});onProgress(++done/total)};for(let first=0;first<total;first+=4){const results=await Promise.allSettled(Array.from({length:Math.min(4,total-first)},(_,i)=>upload(first+i)));const failed=results.find(r=>r.status==='rejected');if(failed)throw failed.reason}return '@arev5:'+JSON.stringify({v:5,type:'media',id:mediaId,bytes:file.size,total,mime:safeMime(file.type.split(';')[0]),name:String(file.name||'Attachment').slice(0,160),circle:!!circle})}
   async function downloadMedia(msg){assertActive();if(![msg.from,msg.to].includes(id)||!msg.text?.startsWith('@arev5:'))throw Error('Invalid attachment');const x=JSON.parse(msg.text.slice(7));if(x?.v!==5||x.type!=='media'||!/^[A-Za-z0-9_-]{16,80}$/.test(x.id)||!Number.isInteger(x.bytes)||x.bytes<1||x.bytes>52428800||x.total!==Math.ceil(x.bytes/131072))throw Error('Invalid attachment');const pid=msg.from===id?msg.to:msg.from,p=cache.get(pid)?.profile===msg.peer&&msg.peer?.id===pid?msg.peer:await byId(pid),key=await keyFor(p),parts=[];const download=async index=>{assertActive();const stored=await store.get(id+'|media|'+x.id+'|'+index),data=stored?.data||(await req('/v6/media/get',{id:x.id,index})).data;const v=String(data).split('.');if(v.length!==3||v[0]!=='m1'||un64(v[1]).length!==12)throw Error('Invalid attachment envelope');const bytes=await crypto.subtle.decrypt({name:'AES-GCM',iv:un64(v[1]),additionalData:mediaAad(msg.from,msg.to,x.id,index)},key,un64(v[2]));if(bytes.byteLength!==Math.min(131072,x.bytes-index*131072))throw Error('Invalid attachment size');return bytes};for(let first=0;first<x.total;first+=4){parts.push(...await Promise.all(Array.from({length:Math.min(4,x.total-first)},(_,i)=>download(first+i))))}assertActive();return new Blob(parts,{type:safeMime(x.mime||'')})}
-  async function poll(onMessage){if(typeof onMessage!=='function')throw Error('A durable incoming message handler is required');const r=await req('/v6/messages/poll');if(!Array.isArray(r.messages))throw Error('Invalid message response');for(const m of r.messages){assertActive();if(!m?.id||!m.clientId||!m.from||!m.to||![m.from,m.to].includes(id))throw Error('Unrelated message rejected');const p=await byId(m.from===id?m.to:m.from),text=await decrypt(await keyFor(p),m);assertActive();await onMessage({...m,peer:p,text});await req('/v6/messages/ack',{id:m.id,localStored:true})}return r.messages.length}
+  // The delivery queue may contain an expired peer, an unreadable envelope,
+  // or a local write failure. None of those should stop delivery of unrelated
+  // messages. Never ACK failed/unverified envelopes; retry them separately.
+  const failedIncoming=new Map();
+  async function poll(onMessage,onFailure){
+   if(typeof onMessage!=='function')throw Error('A durable incoming message handler is required');
+   const r=await req('/v6/messages/poll');if(!Array.isArray(r.messages))throw Error('Invalid message response');
+   const reporting=typeof onFailure==='function',seen=new Set(r.messages.map(m=>m?.id));for(const key of failedIncoming.keys())if(!seen.has(key))failedIncoming.delete(key);
+   let count=0,pending=0,firstError;
+   for(const m of r.messages){
+    assertActive();const key=m?.id,previous=failedIncoming.get(key);
+    if(reporting&&previous?.retryAt>Date.now()){pending++;continue}
+    try{
+     if(!m?.id||!m.clientId||!m.from||m.to!==id||m.from===id)throw Error('Unrelated message rejected');
+     const p=await byId(m.from),text=await decrypt(await keyFor(p),m);assertActive();
+     await onMessage({...m,peer:p,text});assertActive();
+     await req('/v6/messages/ack',{id:m.id,localStored:true});failedIncoming.delete(key);count++;
+    }catch(e){
+     assertActive();
+     // Session denial still reaches the existing verified-session lifecycle;
+     // never disguise a revoked/expired credential as a damaged message.
+     if(['device_revoked_or_invalid','device_required','account_suspended','persistent_session_revoked'].includes(e?.code)||e?.httpStatus===401||e?.status===401||e?.message==='API: HTTP 401')throw e;
+     pending++;if(!firstError)firstError=e;
+     if(reporting&&typeof key==='string'){const attempts=(previous?.attempts||0)+1;failedIncoming.set(key,{attempts,retryAt:Date.now()+Math.min(30000,1000*2**Math.min(5,attempts-1))})}
+    }
+   }
+   assertActive();if(reporting)onFailure(pending);else if(firstError)throw firstError;
+   return count;
+  }
   async function favoritesKey(){assertActive();const pub=await crypto.subtle.importKey('jwk',publicKey(identity.publicKey||profile.publicKey||{}),{name:'ECDH',namedCurve:'P-256'},false,[]),raw=await crypto.subtle.deriveBits({name:'ECDH',public:pub},identity.privateKey,256),material=await crypto.subtle.importKey('raw',raw,'HKDF',false,['deriveKey']);return crypto.subtle.deriveKey({name:'HKDF',hash:'SHA-256',salt:te.encode('arevchat-favorites-f1'),info:te.encode(id)},material,{name:'AES-GCM',length:256},false,['encrypt','decrypt'])}
   async function storyWrapKey(peerId){const key=peerId===id?await favoritesKey():await keyFor(await byId(peerId));return key}
-  return Object.freeze({favoritesKey,storyWrapKey,profile:Object.freeze({id:profile.id,username:profile.username,name:profile.name||profile.username,createdAt:profile.created_at||null}),lookup,search,byId,clientId,deliver,poll,uploadMedia,downloadMedia,request:req,close(){closed=true;cache.clear();flights.clear()}})
+  return Object.freeze({favoritesKey,storyWrapKey,profile:Object.freeze({id:profile.id,username:profile.username,name:profile.name||profile.username,createdAt:profile.created_at||null}),lookup,search,byId,clientId,deliver,poll,uploadMedia,downloadMedia,request:req,close(){closed=true;cache.clear();flights.clear();failedIncoming.clear()}})
  }
  let current=null,connectionGeneration=0;
  function disconnect(){connectionGeneration++;current?.close();current=null}

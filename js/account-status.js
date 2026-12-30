@@ -18,17 +18,15 @@
  }
  function local(u,a,id){
   if(!NAME.test(u||'')||u===SYSU)return '';
-  const legacy=adStatus(u,a?.ruid,a?.rt||a?.t),pid=String(id||a?.publicId||'').toLowerCase();
+  const pid=String(id||a?.publicId||'').toLowerCase(),verified=UUID.test(pid);
+  // A verified Vivo identity is the canonical binding. A historical admin
+  // record for a DIFFERENT identity with the same nickname cannot hide it.
+  // Exact UUID tombstones and genuinely unbound legacy rules remain in force.
+  const legacy=adStatus(u,verified?pid:a?.ruid,verified?(a?.reg||a?.rt||a?.t):(a?.rt||a?.t));
   const canonical=NAME.test(a?.publicName||'')?a.publicName:u;
   const removed=ADS.accountDel||{};
-  if(UUID.test(pid)&&(removed[JSON.stringify([u,pid])]||removed[JSON.stringify([canonical,pid])]))return 'deleted';
-  if(legacy.d){
-   // A historic, UUID-bound removal must not hide a different server
-   // registration found later under the same name.
-   const boundHistory=!a?.ruid&&UUID.test(pid)&&!ADS.u[u]?.dlLegacy&&
-    Object.keys(removed).some(k=>k.startsWith('["'+u+'",'));
-   if(!boundHistory)return 'deleted';
-  }
+  if(verified&&(ADS.del?.[pid]||removed[JSON.stringify([u,pid])]||removed[JSON.stringify([canonical,pid])]))return 'deleted';
+  if(legacy.d)return 'deleted';
   if(legacy.b)return 'blocked';
   return ''
  }

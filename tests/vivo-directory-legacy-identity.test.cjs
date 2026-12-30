@@ -1,0 +1,15 @@
+'use strict';
+const assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs');
+const newId='33333333-3333-4333-8333-333333333333',old='44444444-4444-4444-8444-444444444444',ADS={u:{friendnew:{dl:12800,b:true,bu:old}},del:{[old]:12800},accountDel:{}},context={ADS,SYSU:'arevchat',window:{},localStorage:{getItem:()=>''}};
+const index=fs.readFileSync(require.resolve('../index.html'),'utf8'),ad=index.match(/function adStatus\(u,uid,rt\)\{.*?\}\n/)?.[0];assert(ad);
+vm.createContext(context);vm.runInContext(ad,context);vm.runInContext(fs.readFileSync(require.resolve('../js/account-status.js'),'utf8'),context);
+const A=context.window.arevAccount,peer={publicId:newId,t:20000,reg:19000};
+assert.equal(A.local('friendnew',undefined,newId),'');
+assert.equal(A.hidden('friendnew',peer),false);
+assert.equal(A.local('friendnew',undefined,old),'deleted');
+ADS.del[newId]=19001;assert.equal(A.local('friendnew',peer,newId),'deleted');assert(A.hidden('friendnew',peer));delete ADS.del[newId];
+ADS.accountDel[JSON.stringify(['friendnew',newId])]=true;assert.equal(A.local('friendnew',peer,newId),'deleted');delete ADS.accountDel[JSON.stringify(['friendnew',newId])];
+ADS.u.friendnew.bu=newId;assert.equal(A.local('friendnew',peer,newId),'blocked');ADS.u.friendnew.b=false;
+ADS.u.friendnew.dlLegacy=19500;assert.equal(A.local('friendnew',peer,newId),'deleted');
+ADS.u.friendnew.dlLegacy=18000;assert.equal(A.local('friendnew',peer,newId),'');
+console.log('PASS canonical verified Vivo identity distinguishes old UUID, current deletion/block and legacy unbound dates');
