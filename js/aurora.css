@@ -1425,9 +1425,6 @@ html[data-theme][data-theme] body #sheet.arev-chat-actions .arev-actions-menu .a
 html[data-theme][data-theme] body #sheet.arev-chat-actions .arev-actions-menu .arev-action-row.arev-action-danger .grow b{
  color:var(--ar-alert,var(--red,#ff7185))!important;
 }
-html[data-theme][data-theme] body #sheet.arev-chat-actions .arev-actions-menu .arev-action-row.arev-action-separator{
- margin-top:3px;border-top:1px solid var(--ar-line,var(--line))!important;border-radius:0 0 13px 13px!important;
-}
 html[data-theme][data-theme] body #sheet.arev-chat-actions .arev-actions-menu .arev-action-row:is(:active,.arev-pressed,:focus-visible){
  background:color-mix(in srgb,var(--ar-accent,var(--a)) 11%,transparent)!important;
  transform:none!important;scale:1!important;opacity:1!important;
@@ -1440,32 +1437,34 @@ html[data-theme][data-theme] body #sheet.arev-chat-actions .arev-actions-menu .a
 /* Conversation identity bar — narrow screens keep full control hit areas and a
    truly shrinkable title; verification/gift markers never share its ellipsis. */
 html[data-theme] body #app #screen.chatv .chead.arev-chat-head{
-  box-sizing:border-box;padding:5px 8px!important;
+  box-sizing:border-box;padding:4px 8px!important;
   background:var(--ar-header,var(--bg))!important;border:0!important;
-  border-bottom:1px solid var(--ar-line,var(--line))!important;
-  border-radius:0!important;box-shadow:none!important;
+  border-radius:0!important;
+  /* A soft depth edge instead of the visible horizontal rule. */
+  box-shadow:0 2px 6px color-mix(in srgb,var(--ar-bg,var(--bg)) 28%,transparent)!important;
+  position:relative;z-index:6;
 }
 html[data-theme] body #app #screen.chatv .arev-chat-head>.bar{
-  display:flex;align-items:center;justify-content:initial;min-height:44px;
+  display:flex;align-items:center;justify-content:initial;min-height:48px;
   margin:0!important;gap:3px!important;
 }
 html[data-theme] body #app #screen.chatv .arev-chat-head-profile{
-  flex:1 1 0;min-width:0!important;min-height:44px!important;
-  display:flex;align-items:center;gap:9px!important;box-sizing:border-box;
+  flex:1 1 0;min-width:0!important;min-height:48px!important;
+  display:flex;align-items:center;gap:10px!important;box-sizing:border-box;
   padding:2px 3px;border-radius:12px!important;background:transparent!important;
 }
 html[data-theme] body #app #screen.chatv .arev-chat-head-profile>[class~="av"]{
-  flex:0 0 38px;width:38px!important;height:38px!important;font-size:16px!important;
+  flex:0 0 40px;width:40px!important;height:40px!important;font-size:17px!important;
   border-radius:50%!important;box-shadow:none!important;
 }
 html[data-theme] body #app #screen.chatv .arev-chat-head-copy{
   flex:1 1 0;min-width:0!important;max-width:none!important;
-  display:flex;flex-direction:column;gap:2px;text-align:start;
+  display:flex;flex-direction:column;gap:1px;text-align:start;
 }
 html[data-theme] body #app #screen.chatv .arev-chat-head-copy>b{
   display:flex!important;align-items:center;gap:5px;min-width:0!important;
-  max-width:100%;margin:0!important;line-height:20px!important;
-  overflow:hidden!important;font-size:15px!important;font-weight:700!important;
+  max-width:100%;margin:0!important;line-height:21px!important;
+  overflow:hidden!important;font-size:16px!important;font-weight:650!important;
   letter-spacing:normal;color:var(--ar-text,var(--text))!important;
 }
 html[data-theme] body #app #screen.chatv .arev-chat-head-name{
@@ -1479,15 +1478,15 @@ html[data-theme] body #app #screen.chatv .arev-chat-head-copy>b>.vb svg{
 }
 html[data-theme] body #app #screen.chatv .arev-chat-head #onl{
   display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;
-  min-width:0;max-width:100%;max-height:30px;margin:0!important;
+  min-width:0;max-width:100%;max-height:32px;margin:0!important;
   overflow:hidden;white-space:normal!important;overflow-wrap:anywhere;
   text-overflow:ellipsis;color:var(--ar-muted,var(--dim))!important;
-  line-height:15px!important;font-size:12px!important;
+  line-height:16px!important;font-size:13px!important;
 }
 html[data-theme] body #app #screen.chatv .arev-chat-head #onl:empty{display:none}
 html[data-theme] body #app #screen.chatv .arev-chat-head>.bar>button.ibtn{
   box-sizing:border-box;flex:0 0 40px!important;width:40px!important;min-width:40px!important;
-  height:44px!important;min-height:44px!important;margin:0!important;padding:0!important;
+  height:48px!important;min-height:48px!important;margin:0!important;padding:0!important;
   border:0!important;border-radius:50%!important;
   color:var(--ar-accent,var(--a))!important;background:transparent!important;
   box-shadow:none!important;touch-action:manipulation;scale:1!important;transform:none!important;

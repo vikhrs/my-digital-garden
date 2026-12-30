@@ -42,7 +42,7 @@ html.arev-web.arev-theme-pending body > :not(#arevThemeRetry):not(script):not(st
 html.arev-web.arev-theme-pending #auth,html.arev-web.arev-theme-pending #app,html.arev-web.arev-theme-pending #auth *,html.arev-web.arev-theme-pending #app * {visibility:hidden!important}
 #arevThemeRetry {position:fixed;inset:auto 16px 24px;z-index:2147483647;min-height:44px;background:var(--arev-first-bg);color:var(--arev-first-text);border:1px solid currentColor;border-radius:22px;padding:12px;font:500 14px system-ui;cursor:pointer}
 </style>
-<link rel="preload" as="style" href="js/aurora.css?v=219-messenger">
+<link rel="preload" as="style" href="js/aurora.css?v=220-messenger">
 <script>
 if(location.protocol==='http:'&&location.hostname==='web.arevchat.com'){
  document.documentElement.style.display='none';
@@ -7195,7 +7195,6 @@ function compactChatActions(k,g){
   const [,key,svg]=specs[i],btn=document.createElement('button');btn.type='button';
   for(const a of old.attributes)btn.setAttribute(a.name,a.value);
   btn.className='r2 arev-action-row'+(i>=6?' arev-action-danger':'');
-  if(i===6)btn.classList.add('arev-action-separator');
   const [name,detail]=labels[key];btn.innerHTML='<span class="ico" aria-hidden="true">'+svg+'</span><span class="grow"><b data-nt>'+esc(w(name))+'</b><small data-nt>'+esc(w(detail))+'</small></span>';
   old.replaceWith(btn);
  });
@@ -7389,7 +7388,7 @@ document.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest
 const b=e.target.closest&&e.target.closest('[data-ib]');if(b){e.preventDefault();const o=document.getElementById('ibr');if(b.dataset.ib==='x')close();else if(o)window.open(o.dataset.u,'_blank','noopener')}},true);
 })();
 </script>
-<link id="arevAppearanceStyles" rel="stylesheet" href="js/aurora.css?v=219-messenger">
+<link id="arevAppearanceStyles" rel="stylesheet" href="js/aurora.css?v=220-messenger">
 <style id="vivoFlatLoginCss">
 html body #auth #pageLogin.vivo-flat-login {position:relative;width:min(100%,436px);height:100%;min-height:360px;align-self:stretch;display:grid;grid-template-rows:minmax(0,1.1fr) auto minmax(0,.64fr) auto;grid-template-columns:100%;padding:12px 10px max(16px,env(safe-area-inset-bottom));margin:0;background:transparent!important;border:0!important;box-shadow:none!important;border-radius:0!important}
 html body #auth #pageLogin[hidden],html body #auth #pageLogin.hidden{display:none!important}

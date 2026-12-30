@@ -19,7 +19,7 @@ for(const width of [320,390]){
     const who=kind==='system'?SYSU:kind==='favorites'?me:'bobby';
     openChat(ckey(me,who));const head=$('#screen .arev-chat-head'),bar=head.querySelector('.bar'),profile=head.querySelector('.arev-chat-head-profile'),copy=head.querySelector('.arev-chat-head-copy'),name=head.querySelector('#chatHeadName'),status=head.querySelector('#onl'),av=profile.querySelector('.av'),badge=profile.querySelector('.vb'),buttons=[...bar.querySelectorAll('button')],visible=buttons.filter(b=>getComputedStyle(b).display!=='none'),r=x=>x.getBoundingClientRect();
     const expected=who===SYSU?t('sysSub'):who===me?t('favSub'):seenText(who);
-    out.push({kind,visible:visible.map(b=>b.dataset.act),labels:visible.map(b=>b.getAttribute('aria-label')),bounds:[...visible,profile,copy,av,...(badge?[badge]:[])].every(x=>r(x).left>=r(bar).left-1&&r(x).right<=r(bar).right+1),copyFits:r(copy).right<=r(profile).right+1,validName:name.textContent===(who===me?t('favT'):nickOf(who)),nameTitle:name.title===(who===me?t('favT'):nickOf(who)),status:status.textContent,expected,statusTitle:status.title,badge:who!==SYSU||!!badge,role:profile.getAttribute('role'),height:r(head).height,overflow:document.documentElement.scrollWidth>document.documentElement.clientWidth+1});
+    out.push({kind,visible:visible.map(b=>b.dataset.act),labels:visible.map(b=>b.getAttribute('aria-label')),bounds:[...visible,profile,copy,av,...(badge?[badge]:[])].every(x=>r(x).left>=r(bar).left-1&&r(x).right<=r(bar).right+1),copyFits:r(copy).right<=r(profile).right+1,validName:name.textContent===(who===me?t('favT'):nickOf(who)),nameTitle:name.title===(who===me?t('favT'):nickOf(who)),status:status.textContent,expected,statusTitle:status.title,badge:who!==SYSU||!!badge,role:profile.getAttribute('role'),height:r(head).height,edge:getComputedStyle(head).borderBottomWidth,shadow:getComputedStyle(head).boxShadow,overflow:document.documentElement.scrollWidth>document.documentElement.clientWidth+1});
    }
    return out;
   },{mode,appearance});
@@ -27,7 +27,7 @@ for(const width of [320,390]){
    assert(x.bounds&&x.copyFits&&!x.overflow,JSON.stringify({width,mode,appearance,x}));
    assert(x.validName&&x.nameTitle&&x.badge);assert.equal(x.status,x.expected);assert.equal(x.statusTitle,x.expected);
    assert(x.labels.every(Boolean));assert.deepEqual(x.visible,x.kind==='bobby'?['backChats','callA','callV','chatMenu']:['backChats','chatMenu']);assert.equal(x.role,x.kind==='bobby'?'button':null);
-   assert(x.height<=78,'unexpectedly tall header '+JSON.stringify(x));count++;
+   assert.equal(x.edge,'0px','No hard header divider');assert.notEqual(x.shadow,'none','Soft depth edge');assert(x.height<=78,'unexpectedly tall header '+JSON.stringify(x));count++;
   }
  }
 }
