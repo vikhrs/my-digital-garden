@@ -12,6 +12,7 @@
  root.classList.remove('arev-boot');root.classList.add('arev-web','arev-theme-pending');
  // The app restores its own chat/section scroll; the browser must not move the page a second time.
  try{history.scrollRestoration='manual'}catch(e){}
+ try{if(sessionStorage.getItem('gOpenPriv')==='1'&&sessionStorage.getItem('arevAddReturnOwner'))root.classList.add('arev-add-return');}catch(e){}
  try{const h=localStorage.getItem('arevVivoSessionHint');if(h==='1'||(h===null&&Object.keys(localStorage).some(k=>/^arevVivoOriginal:[^:]+:ownerUsername$/.test(k))))root.classList.add('arev-web-restore');}catch(e){}
  // A failed stylesheet must never uncover the obsolete layout. The retry is
  // local and does not clear credentials, storage or the already saved chats.
@@ -42,7 +43,7 @@ html.arev-web.arev-theme-pending body > :not(#arevThemeRetry):not(script):not(st
 html.arev-web.arev-theme-pending #auth,html.arev-web.arev-theme-pending #app,html.arev-web.arev-theme-pending #auth *,html.arev-web.arev-theme-pending #app * {visibility:hidden!important}
 #arevThemeRetry {position:fixed;inset:auto 16px 24px;z-index:2147483647;min-height:44px;background:var(--arev-first-bg);color:var(--arev-first-text);border:1px solid currentColor;border-radius:22px;padding:12px;font:500 14px system-ui;cursor:pointer}
 </style>
-<link rel="preload" as="style" href="js/aurora.css?v=223-messenger">
+<link rel="preload" as="style" href="js/aurora.css?v=224-messenger">
 <script>
 if(location.protocol==='http:'&&location.hostname==='web.arevchat.com'){
  document.documentElement.style.display='none';
@@ -67,6 +68,10 @@ html.arev-boot,html.arev-boot body{background:#06110e}
 #arevBoot{display:none}
 html.arev-web #arevBoot{display:none!important}
 html.arev-web.arev-web-restore:not(.hasme) #auth{display:none!important}
+html.arev-web:is(.arev-add-return,.arev-add-enter) :is(#auth,#app,#sheet,#addBack),
+html.arev-web:is(.arev-add-return,.arev-add-enter) :is(#auth,#app,#sheet) *{visibility:hidden!important;pointer-events:none!important}
+html body #auth:has(#vivoGoogleProfile:not([hidden])){height:min(100svh,var(--vivo-visible-height,100svh))!important}
+
 html.arev-web.arev-web-restore:not(.hasme) #app{display:flex!important;pointer-events:none;user-select:none;visibility:hidden!important}
 
 html.arev-boot #auth,html.arev-boot #app{visibility:hidden!important}
@@ -733,11 +738,11 @@ html body #auth #pageLogin[hidden],html body #auth #pageLogin.hidden{display:non
 #pageLogin .vivoGooglePill:active{transform:scale(.985)}
 #pageLogin .vivoLegalLinks{margin:22px 0 0;display:flex;justify-content:center;flex-wrap:wrap;gap:10px 20px;font-size:12px;line-height:1.55}
 #pageLogin .vivoLegalLinks a{color:var(--ar-muted,#c2d5ca);text-decoration:underline;text-underline-offset:3px}
-html body #auth:has(>#pageLogin.vivo-flat-login:not(.hidden):not([hidden])){padding-inline:14px;flex:0 1 auto;min-height:0;height:100vh;height:min(100dvh,100svh,var(--vivo-visible-height,100svh));max-height:100%;grid-template-rows:minmax(0,1fr);align-items:stretch}
+html body #auth:has(>#pageLogin.vivo-flat-login:not(.hidden):not([hidden])){padding-inline:14px;flex:0 1 auto;min-height:0;height:100vh;height:100svh;max-height:100%;grid-template-rows:minmax(0,1fr);align-items:stretch}
 #pageLogin .vivoGoogleSlot{position:relative;width:min(100%,400px,calc(100vw - 56px));max-width:400px;height:52px;min-height:52px;max-height:52px;margin:14px auto;isolation:isolate;flex:none;box-sizing:border-box;overflow:visible}
 #pageLogin .vivoGooglePlaceholder{position:absolute;inset:6px 0;box-sizing:border-box;display:flex;align-items:center;justify-content:center;gap:8px;border:1px solid #dadce0;border-radius:999px;background:#fff;color:#3c4043;font:500 14px/20px Roboto,Arial,sans-serif;pointer-events:none;user-select:none;transition:none!important;animation:none!important}
 #pageLogin .vivoGoogleSlot[data-ready="true"] .vivoGooglePlaceholder{visibility:hidden}
-#pageLogin .vivoGoogleSlot:not([data-ready="true"]) .vivoGooglePlaceholder{visibility:hidden}
+#pageLogin .vivoGoogleSlot:not([data-ready="true"]):not([data-unavailable="true"]) .vivoGooglePlaceholder{visibility:visible}
 #pageLogin .vivoGoogleSlot[data-unavailable="true"] .vivoGooglePlaceholder{visibility:hidden}
 #pageLogin #vivoGoogleSlot[data-consent="false"] .vivoGooglePlaceholder{opacity:.5}
 #pageLogin .vivoGoogleSlot[data-unavailable="true"] .vivoGooglePlaceholder{opacity:.55}
@@ -844,7 +849,7 @@ if(typeof window.AndroidHost?.launchShellRendered==='function'){
   <script defer src="js/vivo-original-backup-ui.js?v=217-messenger"></script>
   <script defer src="js/vivo-original-push.js?v=original-vivo-1"></script>
   <script defer src="js/vivo-persistent-session.js?v=207-persistent-session"></script>
-  <script defer src="js/vivo-auth.js?v=217-messenger"></script>
+  <script defer src="js/vivo-auth.js?v=224-messenger"></script>
 </div>
 <div class="card hidden" id="pageReg" inert style="display:none!important">
   <div class="logo">ArevChat</div><div class="sub" data-t="register"></div>
@@ -4589,7 +4594,7 @@ case 'accDel':accDel(id);return true;
 case 'copyLink':copyLink();return true;
 case 'impMenu':deviceGate('Confirm it’s you to import the backup.').then(ok=>{if(ok)impSheet('settings')});return true;
 case 'impTxtGo':impTxtGo();return true;
-case 'accAdd':try{localStorage.gAddFrom=me;sessionStorage.setItem('gAddFlow','1');if(window.AreVOriginalBindings?.active())sessionStorage.setItem('arevVivoAddOwner',window.__arevOriginalOwnerId);localStorage.gView='chats';localStorage.removeItem('gChat');localStorage.removeItem('gChatMe')}catch(e){}logout(true);return true;
+case 'accAdd':try{localStorage.gAddFrom=me;sessionStorage.setItem('gAddFlow','1');if(window.AreVOriginalBindings?.active()){sessionStorage.setItem('arevVivoAddOwner',window.__arevOriginalOwnerId);if(document.documentElement.classList.contains('arev-web'))document.documentElement.classList.add('arev-add-enter');}localStorage.gView='chats';localStorage.removeItem('gChat');localStorage.removeItem('gChatMe')}catch(e){}logout(true);return true;
 
 case 'codeSheet':return true;
 case 'chatData':chatDataSheet();return true;
@@ -4660,7 +4665,7 @@ applyAll();
 if(savedLang==='ru'&&lang!=='ru'){loadLang('ru',true).then(ok=>{if(ok||Object.keys(T.ru||{}).length>=Object.keys(T.en).length*.6){lang='ru';localStorage.psLang2='ru';applyAll();if(me&&users()[me])render();else renderAuthTiles()}})}
 // Legacy local usernames do not authenticate a Vivo session.
 window.arevInitialRender=Promise.resolve();document.documentElement.classList.remove('hasme');
-try{if(!me&&!sessionStorage.getItem('arevVivoAddOwner')&&localStorage.gAddFrom&&accList().includes(localStorage.gAddFrom)){const bk=document.createElement('button');bk.id='addBack';bk.innerHTML=ic('back');bk.setAttribute('aria-label','Back');bk.style.cssText='position:fixed;left:14px;top:14px;z-index:50;width:42px;height:42px;border-radius:50%;border:1px solid var(--line);background:var(--card);color:var(--text);font-size:20px;cursor:pointer';bk.onclick=()=>{try{localStorage.psMe=localStorage.gAddFrom;localStorage.removeItem('gAddFrom');sessionStorage.setItem('gOpenPriv','1');localStorage.gView='settings';localStorage.removeItem('gChat')}catch(e){}location.reload()};document.body.appendChild(bk)}else if(me&&sessionStorage.getItem('gOpenPriv')){sessionStorage.removeItem('gOpenPriv');try{go('settings');accountsSheet()}catch(e){}}}catch(e){}
+try{if(!me&&!sessionStorage.getItem('arevVivoAddOwner')&&localStorage.gAddFrom&&accList().includes(localStorage.gAddFrom)){const bk=document.createElement('button');bk.id='addBack';bk.innerHTML=ic('back');bk.setAttribute('aria-label','Back');bk.style.cssText='position:fixed;left:14px;top:14px;z-index:50;width:42px;height:42px;border-radius:50%;border:1px solid var(--line);background:var(--card);color:var(--text);font-size:20px;cursor:pointer';bk.onclick=()=>{try{localStorage.psMe=localStorage.gAddFrom;localStorage.removeItem('gAddFrom');sessionStorage.setItem('gOpenPriv','1');localStorage.gView='settings';localStorage.removeItem('gChat')}catch(e){}location.reload()};document.body.appendChild(bk)}else if(me&&sessionStorage.getItem('gOpenPriv')&&!sessionStorage.getItem('arevAddReturnOwner')){sessionStorage.removeItem('gOpenPriv');try{go('settings');accountsSheet()}catch(e){}}}catch(e){}
 
 
 function deviceGate(msg){return new Promise(res=>{let done=false;const fin=v=>{if(!done){done=true;res(v)}};const fb=()=>fin(true);try{if(!window.PublicKeyCredential||!navigator.credentials||!window.isSecureContext){fb();return}const b64=u=>btoa(String.fromCharCode(...new Uint8Array(u)));const un=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));const ch=crypto.getRandomValues(new Uint8Array(32));const id=localStorage.arevchatBioId;const p=id?navigator.credentials.get({publicKey:{challenge:ch,allowCredentials:[{type:'public-key',id:un(id),transports:['internal']}],userVerification:'required',timeout:60000}}):navigator.credentials.create({publicKey:{challenge:ch,rp:{name:'ArevChat'},user:{id:crypto.getRandomValues(new Uint8Array(16)),name:'arevchat',displayName:'ArevChat'},pubKeyCredParams:[{type:'public-key',alg:-7},{type:'public-key',alg:-257}],authenticatorSelection:{authenticatorAttachment:'platform',userVerification:'required',residentKey:'discouraged'},timeout:60000}});p.then(x=>{if(x&&!id){try{localStorage.arevchatBioId=b64(x.rawId)}catch(e){}}fin(!!x)}).catch(e=>{if(e&&e.name==='NotAllowedError'&&id){fin(false)}else fb()})}catch(e){fb()}})}
@@ -7493,7 +7498,7 @@ document.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest
 const b=e.target.closest&&e.target.closest('[data-ib]');if(b){e.preventDefault();const o=document.getElementById('ibr');if(b.dataset.ib==='x')close();else if(o)window.open(o.dataset.u,'_blank','noopener')}},true);
 })();
 </script>
-<link id="arevAppearanceStyles" rel="stylesheet" href="js/aurora.css?v=223-messenger">
+<link id="arevAppearanceStyles" rel="stylesheet" href="js/aurora.css?v=224-messenger">
 <style id="vivoFlatLoginCss">
 html body #auth #pageLogin.vivo-flat-login {position:relative;width:min(100%,436px);height:100%;min-height:360px;align-self:stretch;display:grid;grid-template-rows:minmax(0,1.1fr) auto minmax(0,.64fr) auto;grid-template-columns:100%;padding:12px 10px max(16px,env(safe-area-inset-bottom));margin:0;background:transparent!important;border:0!important;box-shadow:none!important;border-radius:0!important}
 html body #auth #pageLogin[hidden],html body #auth #pageLogin.hidden{display:none!important}
@@ -7506,11 +7511,11 @@ html body #auth #pageLogin[hidden],html body #auth #pageLogin.hidden{display:non
 #pageLogin .vivoGooglePill:active{transform:scale(.985)}
 #pageLogin .vivoLegalLinks{margin:22px 0 0;display:flex;justify-content:center;flex-wrap:wrap;gap:10px 20px;font-size:12px;line-height:1.55}
 #pageLogin .vivoLegalLinks a{color:var(--ar-muted,#c2d5ca);text-decoration:underline;text-underline-offset:3px}
-html body #auth:has(>#pageLogin.vivo-flat-login:not(.hidden):not([hidden])){padding-inline:14px;flex:0 1 auto;min-height:0;height:100vh;height:min(100dvh,100svh,var(--vivo-visible-height,100svh));max-height:100%;grid-template-rows:minmax(0,1fr);align-items:stretch}
+html body #auth:has(>#pageLogin.vivo-flat-login:not(.hidden):not([hidden])){padding-inline:14px;flex:0 1 auto;min-height:0;height:100vh;height:100svh;max-height:100%;grid-template-rows:minmax(0,1fr);align-items:stretch}
 #pageLogin .vivoGoogleSlot{position:relative;width:min(100%,400px,calc(100vw - 56px));max-width:400px;height:52px;min-height:52px;max-height:52px;margin:14px auto;isolation:isolate;flex:none;box-sizing:border-box;overflow:visible}
 #pageLogin .vivoGooglePlaceholder{position:absolute;inset:6px 0;box-sizing:border-box;display:flex;align-items:center;justify-content:center;gap:8px;border:1px solid #dadce0;border-radius:999px;background:#fff;color:#3c4043;font:500 14px/20px Roboto,Arial,sans-serif;pointer-events:none;user-select:none;transition:none!important;animation:none!important}
 #pageLogin .vivoGoogleSlot[data-ready="true"] .vivoGooglePlaceholder{visibility:hidden}
-#pageLogin .vivoGoogleSlot:not([data-ready="true"]) .vivoGooglePlaceholder{visibility:hidden}
+#pageLogin .vivoGoogleSlot:not([data-ready="true"]):not([data-unavailable="true"]) .vivoGooglePlaceholder{visibility:visible}
 #pageLogin .vivoGoogleSlot[data-unavailable="true"] .vivoGooglePlaceholder{visibility:hidden}
 #pageLogin #vivoGoogleSlot[data-consent="false"] .vivoGooglePlaceholder{opacity:.5}
 #pageLogin .vivoGoogleSlot[data-unavailable="true"] .vivoGooglePlaceholder{opacity:.55}

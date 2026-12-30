@@ -96,6 +96,10 @@ function mount(){
  let googleReady=false,loadError='',receiving=false,renderTimedOut=false,opening='',openingTimer=0,openingAway=false,openingGeneration=0;
  let startupRevealTimer=0,startupReleased=false,restorePending=true;
  const webRoot=document.documentElement,webApp=byId('app');
+ const returnOwner=()=>{try{return sessionStorage.getItem('gOpenPriv')==='1'?sessionStorage.getItem('arevAddReturnOwner'):null}catch(e){return null}};
+ const returning=!!returnOwner();
+ const clearReturn=()=>{try{sessionStorage.removeItem('gOpenPriv');sessionStorage.removeItem('arevAddReturnOwner')}catch(e){}webRoot.classList.remove('arev-add-return')};
+ if(returning&&webRoot.classList.contains('arev-web'))webRoot.classList.add('arev-add-return');
  const holdWeb=()=>{if(!webRoot.classList.contains('arev-web'))return;webRoot.classList.add('arev-web-restore');if(webApp)webApp.inert=true;};
  const revealWeb=()=>{if(!webRoot.classList.contains('arev-web'))return;webRoot.classList.remove('arev-web-restore');if(webApp)webApp.inert=false;};
  const sessionHint=present=>{try{localStorage.setItem('arevVivoSessionHint',present?'1':'0')}catch{}};
@@ -113,14 +117,14 @@ function mount(){
  function showAddBack(){
   if(!addOwner()||byId('addBack'))return;
   const back=document.createElement('button');back.id='addBack';back.type='button';back.className='ibtn';back.innerHTML=ic('back');back.setAttribute('aria-label',({ru:'Назад',hy:'Հետ',el:'Πίσω',ar:'رجوع'})[lang]||'Back');back.style.cssText='position:fixed;left:14px;top:14px;z-index:60;width:42px;height:42px;border-radius:50%;border:1px solid var(--line);background:var(--card);color:var(--text);cursor:pointer';
-  back.onclick=async()=>{if(busy||receiving||opening||back.disabled)return;back.disabled=true;const owner=addOwner();try{const saved=await window.AreVVault.restoreSession(owner);if(!saved||saved.user!==owner||saved.profile?.id!==owner)throw Error('Saved account could not be verified');await window.AreVVault.put('vault','last-user',owner);sessionHint(true);clearAddFlow();rememberStep('login');sessionStorage.setItem('gOpenPriv','1');location.reload()}catch(e){back.disabled=false;show(e.message)}};
+  back.onclick=async()=>{if(busy||receiving||opening||back.disabled)return;back.disabled=true;const owner=addOwner();try{const saved=await window.AreVVault.restoreSession(owner);if(!saved||saved.user!==owner||saved.profile?.id!==owner)throw Error('Saved account could not be verified');await window.AreVVault.put('vault','last-user',owner);sessionHint(true);clearAddFlow();rememberStep('login');sessionStorage.setItem('arevAddReturnOwner',owner);sessionStorage.setItem('gOpenPriv','1');webRoot.classList.add('arev-add-return');location.reload()}catch(e){back.disabled=false;show(e.message)}};
   document.body.append(back)
  }
- const leaveAuth=async(p,keep=false)=>{if(!keep)await persistent.revoke(p.id).catch(()=>{});signOut({forget:!keep});if(!keep){await window.AreVVault.forgetSession(p.id);dropVivoAccount(p.username)}panel.hidden=true;form.hidden=true;input.value='';status.textContent='';register.hidden=false;syncConsent();if(keep)showAddBack();else clearAddFlow()};
+ const leaveAuth=async(p,keep=false)=>{if(!keep)await persistent.revoke(p.id).catch(()=>{});signOut({forget:!keep});if(!keep){await window.AreVVault.forgetSession(p.id);dropVivoAccount(p.username)}panel.hidden=true;form.hidden=true;input.value='';status.textContent='';register.hidden=false;syncConsent();if(keep)showAddBack();else clearAddFlow();webRoot.classList.remove('arev-add-enter')};
  let switchingSaved=false;
  window.AreVSwitchSavedAccount=async(u,id)=>{if(switchingSaved||!session||!window.AreVOriginalBindings?.active()||id===session.user.id)return;switchingSaved=true;const owner=session.user.id;try{const saved=await window.AreVVault.restoreSession(id);if(!saved||saved.user!==id||saved.profile?.id!==id||saved.profile?.username!==u)throw Error('Saved account could not be verified. Sign in with Google again.');if(session?.user.id!==owner||!window.AreVOriginalBindings.active())return;closeSheet();await window.AreVOriginalBindings.leave(true);await window.AreVVault.put('vault','last-user',id);clearAddFlow();rememberStep('login');sessionHint(true);location.reload()}catch(e){toast(e.message)}finally{switchingSaved=false}};
  window.AreVForgetSavedAccount=async(u,id)=>{if(!session||id===session.user.id)return;const saved=await window.AreVVault.restoreSession(id);if(saved&&saved.profile?.id===id&&saved.profile?.username===u){await persistent.revoke(id).catch(()=>{});await window.AreVVault.forgetSession(id)}};
- function finishAddFlow(){clearAddFlow();try{if(sessionStorage.getItem('gOpenPriv')==='1'){sessionStorage.removeItem('gOpenPriv');go('settings');accountsSheet()}}catch(e){}}
+ function finishAddFlow(){clearAddFlow();try{if(sessionStorage.getItem('gOpenPriv')==='1'&&(!returnOwner()||returnOwner()===session?.user.id)){go('settings');accountsSheet()}}finally{clearReturn()}}
 
  const loaded={login:false,register:false};
  const page=byId('pageLogin'),loginSlot=byId('vivoLoginSlot');
@@ -140,7 +144,7 @@ function mount(){
 
  // The login panel is hidden while a session restores. Its hidden clientWidth
  // is zero; use the layout viewport, not a transient/hidden measurement.
- const buttonWidth=()=>Math.min(400,Math.max(180,Math.floor((document.documentElement.clientWidth||window.innerWidth||360)-56)));
+ const buttonWidth=()=>Math.min(400,Math.max(180,Math.floor((window.innerWidth||document.documentElement.clientWidth||360)-56)));
  const renderedWidths=new WeakMap();let googleResizeTimer=0;
  window.addEventListener('resize',()=>{clearTimeout(googleResizeTimer);googleResizeTimer=setTimeout(()=>{if(!googleReady||busy||receiving||opening||session)return;for(const [host,kind] of [[btn,'login'],[regBtn,'register']])if(Math.abs((renderedWidths.get(host)||0)-buttonWidth())>8)renderGoogle(host,kind)},180)},{passive:true});
  const stepOpen=()=>page.classList.contains('vivo-step-open');
@@ -207,7 +211,7 @@ function mount(){
     const before=active.token,after=await renewAccess(active,true);if(after===before)throw e;return perform();
    }
   };
-  let transport;try{transport=await window.AreVOriginalTransport.connect(p,request,window.AreVVault)}catch(e){if(e.code!=='device_pairing_required')throw e;preflight?.clear();window.AreVOriginalBindings?.clearPreview();restorePending=false;window.__arevRestoringSession=false;revealWeb();releaseStartup(true);await window.AreVOriginalBackupUI.linkDevice(p,request);if(current!==generation)return;transport=await window.AreVOriginalTransport.connect(p,request,window.AreVVault)}
+  let transport;try{transport=await window.AreVOriginalTransport.connect(p,request,window.AreVVault)}catch(e){if(e.code!=='device_pairing_required')throw e;preflight?.clear();window.AreVOriginalBindings?.clearPreview();restorePending=false;window.__arevRestoringSession=false;webRoot.classList.remove('arev-add-return');revealWeb();releaseStartup(true);await window.AreVOriginalBackupUI.linkDevice(p,request);if(current!==generation)return;transport=await window.AreVOriginalTransport.connect(p,request,window.AreVVault)}
   if(current!==generation)return;
   await window.AreVVault.rememberSession(p.id,session.token,{id:p.id,username:p.username,name:p.name||session.user.name,email:session.user.email});
   if(current!==generation){await window.AreVVault.forgetSession(p.id);return}
@@ -266,7 +270,7 @@ function mount(){
    const restoreTimeout=7000;
    const cached=saved.profile,local=cached?.id===saved.user&&cached?.username?await window.AreVVault.readIdentity(cached.id):null;
    // Only previously verified, encrypted local data is rendered during verification. The preview has no working network transport or user controls.
-   if(webRoot.classList.contains('arev-web')&&saved.profile?.id===saved.user&&saved.profile?.username){try{if(local?.device?.token&&local.privateKey){const transport=window.AreVOriginalTransport.open({profile:cached,identity:local,request:async()=>{throw Error('Offline. Connect to ArevChat to synchronize.')},store:{get:k=>window.AreVVault.get('vault','original-transport|'+cached.id+'|'+k),put:(k,v)=>window.AreVVault.put('vault','original-transport|'+cached.id+'|'+k,v)}});await window.AreVOriginalBindings.enterOffline({profile:cached,transport,preview:true,store:{get:k=>window.AreVVault.get('vault','original-binding|'+cached.id+'|'+k),put:(k,v)=>window.AreVVault.put('vault','original-binding|'+cached.id+'|'+k,v)}})}}catch(e){window.AreVOriginalBindings?.clearPreview()}}
+   if(!returning&&webRoot.classList.contains('arev-web')&&saved.profile?.id===saved.user&&saved.profile?.username){try{if(local?.device?.token&&local.privateKey){const transport=window.AreVOriginalTransport.open({profile:cached,identity:local,request:async()=>{throw Error('Offline. Connect to ArevChat to synchronize.')},store:{get:k=>window.AreVVault.get('vault','original-transport|'+cached.id+'|'+k),put:(k,v)=>window.AreVVault.put('vault','original-transport|'+cached.id+'|'+k,v)}});await window.AreVOriginalBindings.enterOffline({profile:cached,transport,preview:true,store:{get:k=>window.AreVVault.get('vault','original-binding|'+cached.id+'|'+k),put:(k,v)=>window.AreVVault.put('vault','original-binding|'+cached.id+'|'+k,v)}})}}catch(e){window.AreVOriginalBindings?.clearPreview()}}
    saved.token=await renewal;if(attempt!==generation)return;
    const headers={Authorization:'Bearer '+saved.token},verification=Promise.allSettled([json('/auth/me',{headers},restoreTimeout),json('/profile/me',{headers},restoreTimeout)]);
    const prepare=(path,device)=>{const promise=json(path,{method:'GET',headers:{...headers,...(device?{'X-Arev-Device':device}:{})}},restoreTimeout);void promise.catch(()=>{});prepared.set(path,{device,promise})};
@@ -284,11 +288,11 @@ function mount(){
   }catch(e){if(attempt!==generation)return;window.AreVOriginalBindings?.clearPreview();const denied=await confirmDenial(e,saved?.token,saved?.user);if(attempt!==generation)return;if(saved?.profile?.id===saved?.user&&!denied){try{const p=saved.profile,identity=await window.AreVVault.readIdentity(p.id);if(!identity?.device?.token)throw Error('No verified device');session={token:saved.token,user:Object.freeze({id:p.id,name:p.name||p.username,email:p.email||''})};const transport=window.AreVOriginalTransport.open({profile:p,identity,request:async()=>{throw Error('Offline. Connect to ArevChat to synchronize.')},store:{get:k=>window.AreVVault.get('vault','original-transport|'+k),put:(k,v)=>window.AreVVault.put('vault','original-transport|'+k,v)}});await window.AreVOriginalBindings.enterOffline({profile:p,transport,store:{get:k=>window.AreVVault.get('vault','original-binding|'+p.id+'|'+k),put:(k,v)=>window.AreVVault.put('vault','original-binding|'+p.id+'|'+k,v)},onSignOut:keep=>leaveAuth(p,keep)});rememberVivoAccount(p.username,p.id);finishAddFlow();sessionHint(true);restorePending=false;window.__arevRestoringSession=false;revealWeb();releaseStartup(true);let reconnecting=false;const retry=async()=>{if(!window.__arevOriginalOffline||!session){clearInterval(timer);return}if(reconnecting||navigator.onLine===false)return;reconnecting=true;try{await renewAccess(session);const h={Authorization:'Bearer '+session.token};const checked=await Promise.allSettled([json('/auth/me',{headers:h},7000),...['/v6/device/list','/v6/settings','/v6/profile/details','/v6/chat/preferences','/v6/blocks'].map(path=>json(path,{headers:{...h,'X-Arev-Device':identity.device.token}},7000))]);const rejection=checked.find(r=>r.status==='rejected'&&isDenialCandidate(r.reason));if(rejection&&await confirmDenial(rejection.reason,session?.token,p.id)){clearInterval(timer);await window.AreVOriginalBindings.leave();return}if(checked.every(r=>r.status==='fulfilled')&&checked[0].value?.id===p.id&&window.__arevOriginalOffline&&session)location.reload()}catch(e){if(e.code==='persistent_session_revoked'&&e.arevStage==='/v6/session/renew'){clearInterval(timer);await window.AreVOriginalBindings.leave()}}finally{reconnecting=false}};const timer=setInterval(retry,15000);setTimeout(retry,2500);window.addEventListener('online',retry,{once:true});return}catch(err){session=null;window.AreVOriginalBindings?.disconnect();window.__arevOriginalOwnerId=null;me=null}}// A broken cache, malformed response or non-auth endpoint must not
   // delete the encrypted credential. The user can retry or sign in again.
   preserveSession=!denied&&(!!saved||localStorage.getItem('arevVivoSessionHint')==='1');
-  signOut({forget:denied});panel.hidden=true;form.hidden=true;register.hidden=false;
+  if(denied)clearReturn();signOut({forget:denied});panel.hidden=true;form.hidden=true;register.hidden=false;
   show(denied?'Sign in with Google again.':'Connection interrupted. Your saved session has not been removed.');
   if(preserveSession){const retryButton=document.createElement('button');retryButton.type='button';retryButton.className='vivoSessionRetry';retryButton.textContent=AT('Повторить подключение','Retry connection');retryButton.onclick=()=>location.reload();status.append(document.createElement('br'),retryButton)}
   }
-  finally{prepared.clear();restorePending=false;window.__arevRestoringSession=false;receiving=false;sessionHint(preserveSession||!!session&&!!window.AreVOriginalBindings?.active());revealWeb();syncConsent();if(session&&window.AreVOriginalBindings?.active())releaseStartup(true)}
+  finally{prepared.clear();restorePending=false;window.__arevRestoringSession=false;receiving=false;sessionHint(preserveSession||!!session&&!!window.AreVOriginalBindings?.active());webRoot.classList.remove('arev-add-return','arev-add-enter');revealWeb();syncConsent();if(session&&window.AreVOriginalBindings?.active())releaseStartup(true)}
  })();else{restorePending=false;revealWeb();syncConsent();showAddBack();}
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mount,{once:true});else mount();

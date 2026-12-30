@@ -1580,3 +1580,19 @@ html[data-theme][data-theme] body #sheet.arev-chat-actions .arev-actions-menu.ar
 html[data-theme][data-theme] body #sheet.arev-chat-actions:has(.arev-inner-actions){
  z-index:62!important;
 }
+
+/* Media tiles already supply their own shape. Do not apply the legacy text
+   bubble's frame, fill, or mobile padding a second time. */
+html[data-theme] body #app #ml .bubble:is([data-kind="image"],[data-kind="photo"],[data-kind="video"],[data-kind="circle"],[data-kind="voice"]) {
+  background:transparent!important;
+  border:0!important;
+  padding:0!important;
+  box-shadow:none!important;
+  color:var(--ar-text)!important;
+}
+html[data-theme] body #app #ml .bubble:is([data-kind="image"],[data-kind="photo"],[data-kind="video"],[data-kind="circle"],[data-kind="voice"]) > .mtx {
+  display:block;padding:5px 8px 0;
+}
+html[data-theme] body #app #ml .bubble:is([data-kind="image"],[data-kind="photo"],[data-kind="video"],[data-kind="circle"],[data-kind="voice"]) > .mtimes:not(.mk) {
+  padding:0 8px 3px;color:var(--ar-muted)!important;
+}
