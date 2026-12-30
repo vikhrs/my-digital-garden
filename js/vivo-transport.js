@@ -17,11 +17,45 @@
   const id=profile.id,token=identity.device.token,cache=new Map(),flights=new Map();let closed=false;
   const assertActive=()=>{if(closed)throw Error('Session closed')};
   async function req(path,body){assertActive();if(!/^\/v6\/[a-z0-9/-]+$/.test(path))throw Error('Unsupported request');const r=await request(path,body,token);assertActive();return r}
-  async function peer(p){assertActive();if(!p?.id||p.id===id||!namePattern.test(p.username))throw Error('Invalid peer');const sig=fingerprint(p.publicKey),key=id+'|peer|'+p.id,old=await store.get(key);if(old&&old!==sig)throw Error('Peer key changed; verification required');if(!old)await store.put(key,sig);assertActive();const existing=cache.get(p.id);if(existing&&existing.sig!==sig)throw Error('Peer key changed; verification required');cache.set(p.id,{sig,profile:p,key:existing?.key});return p}
+  async function peer(p){assertActive();if(!p?.id||p.id===id||!namePattern.test(p.username))throw Error('Invalid peer');const sig=fingerprint(p.publicKey),key=id+'|peer|'+p.id,old=await store.get(key);if(old&&old!==sig)throw Object.assign(Error('Peer key changed; verification required'),{code:'peer_key_changed'});if(!old)await store.put(key,sig);assertActive();const existing=cache.get(p.id);if(existing&&existing.sig!==sig)throw Object.assign(Error('Peer key changed; verification required'),{code:'peer_key_changed'});cache.set(p.id,{sig,profile:p,key:existing?.key});return p}
   async function lookup(username){username=normalizeName(username);if(!namePattern.test(username))throw Error('Invalid username');const p=await req('/v6/profiles/lookup',{username});if(p?.username!==username)throw Error('Unexpected profile identity');return peer(p)}
   async function search(prefix){prefix=normalizeName(prefix);if(!searchPattern.test(prefix))return [];const r=await req('/v6/profiles/search',{prefix});if(!Array.isArray(r.profiles))throw Error('Invalid search response');const out=[],seen=new Set();for(const p of r.profiles.slice(0,24)){if(!p?.id||p.id===id||!namePattern.test(p.username)||!p.username.includes(prefix)||seen.has(p.username))continue;try{publicKey(p.publicKey)}catch{continue}seen.add(p.username);out.push(p)}assertActive();Object.defineProperties(out,{refine:{value:r.refine===true},directoryVersion:{value:typeof r.refine==='boolean'?2:1}});return out}
   async function byId(pid){return peer(await req('/v6/profiles/peer',{id:pid}))}
   async function keyFor(p){await peer(p);const c=cache.get(p.id);if(!c.key)c.key=derive(identity.privateKey,p.publicKey,id,p.id);return c.key}
+  // Compare public identity fingerprints, not encryption secrets. Both clients
+  // independently hash the same account-ID/key pairs in canonical order.
+  async function safetyNumber(pid){
+   assertActive();if(typeof pid!=='string'||!pid||pid===id)throw Error('Invalid peer');
+   const p=await req('/v6/profiles/peer',{id:pid});
+   if(p?.id!==pid)throw Error('Unexpected profile identity');
+   // Use exactly the public identity keys accepted by the existing encrypted
+   // transport. Never reset a pin or accept changed identity here.
+   await keyFor(p);
+   const own=publicKey(identity.publicKey||profile.publicKey||{});
+   await crypto.subtle.importKey('jwk',own,{name:'ECDH',namedCurve:'P-256'},false,[]);
+   const pairs=[[id,own],[p.id,publicKey(p.publicKey)]].sort((a,b)=>a[0]<b[0]?-1:a[0]>b[0]?1:0);
+   const digest=new Uint8Array(await crypto.subtle.digest('SHA-256',te.encode(JSON.stringify(['arevchat-safety-number-v1',pairs]))));
+   let n=0n;for(const byte of digest)n=(n<<8n)+BigInt(byte);
+   const code=(n%10n**60n).toString().padStart(60,'0'),key=id+'|safety-v1|'+p.id;
+   const record=await store.get(key);assertActive();
+   const verifiedAt=record?.code===code&&Number.isSafeInteger(record.verifiedAt)&&record.verifiedAt>0&&record.verifiedAt<=Date.now()?record.verifiedAt:null;
+   return Object.freeze({peerId:p.id,username:p.username,code,verifiedAt});
+  }
+  async function verifySafetyNumber(pid,supplied,expectedCode){
+   // A check is explicit and local. Re-fetch the current pinned key before
+   // marking anything verified, including after a reconnect or key rotation.
+   const clean=typeof supplied==='string'?supplied.replace(/\s/g,''):'';
+   if(!/^\d{60}$/.test(clean)||!/^\d{60}$/.test(expectedCode||''))throw Error('Invalid safety number');
+   const info=await safetyNumber(pid);
+   if(info.code!==expectedCode)throw Error('Verification code changed');
+   if(clean!==info.code){
+    assertActive();await store.put(id+'|safety-v1|'+info.peerId,{code:info.code,verifiedAt:null});assertActive();
+    return Object.freeze({matches:false});
+   }
+   assertActive();const verifiedAt=Date.now();
+   await store.put(id+'|safety-v1|'+info.peerId,{code:info.code,verifiedAt});assertActive();
+   return Object.freeze({matches:true,verifiedAt});
+  }
   async function clientId(p,localId,kind='message'){assertActive();return b64(await crypto.subtle.digest('SHA-256',te.encode(JSON.stringify(['arev-original',id,p.id,localId,kind]))))}
   async function deliver(p,localId,text,{kind='message',deliverAt}={}){assertActive();if(!['message','event','invite','signal'].includes(kind)||typeof text!=='string'||!text||typeof localId!=='string'||!localId||localId.length>200)throw Error('Invalid message');if(deliverAt!==undefined&&kind!=='message')throw Error('Invalid schedule');const cid=await clientId(p,localId,kind);if(flights.has(cid))return flights.get(cid);const promise=(async()=>{const slot=id+'|out|'+cid,hash=b64(await crypto.subtle.digest('SHA-256',te.encode(JSON.stringify([text,kind,deliverAt]))));let packet=await store.get(slot);if(packet&&packet.hash!==hash)throw Error('Local message identifier conflict');if(!packet){let mediaId=null;if(kind==='message'&&text.startsWith('@arev5:')){try{const x=JSON.parse(text.slice(7));if(x?.type==='media'&&/^[A-Za-z0-9_-]{16,80}$/.test(x.id))mediaId=x.id}catch{}}const ciphertext=await encrypt(await keyFor(p),id,p.id,cid,text);packet={hash,body:{to:p.id,clientId:cid,ciphertext,kind,...(mediaId?{mediaId}:{}),...(deliverAt!==undefined?{deliverAt}:{})}};await store.put(slot,packet)}return {...await req('/v6/messages/send',packet.body),clientId:cid}})();flights.set(cid,promise);try{return await promise}finally{flights.delete(cid)}}
   const mediaAad=(from,to,id,index)=>te.encode(JSON.stringify(['media-v1',from,to,id,index]));
@@ -59,7 +93,7 @@
   }
   async function favoritesKey(){assertActive();const pub=await crypto.subtle.importKey('jwk',publicKey(identity.publicKey||profile.publicKey||{}),{name:'ECDH',namedCurve:'P-256'},false,[]),raw=await crypto.subtle.deriveBits({name:'ECDH',public:pub},identity.privateKey,256),material=await crypto.subtle.importKey('raw',raw,'HKDF',false,['deriveKey']);return crypto.subtle.deriveKey({name:'HKDF',hash:'SHA-256',salt:te.encode('arevchat-favorites-f1'),info:te.encode(id)},material,{name:'AES-GCM',length:256},false,['encrypt','decrypt'])}
   async function storyWrapKey(peerId){const key=peerId===id?await favoritesKey():await keyFor(await byId(peerId));return key}
-  return Object.freeze({favoritesKey,storyWrapKey,profile:Object.freeze({id:profile.id,username:profile.username,name:profile.name||profile.username,createdAt:profile.created_at||null}),lookup,search,byId,clientId,deliver,poll,uploadMedia,downloadMedia,request:req,close(){closed=true;cache.clear();flights.clear();failedIncoming.clear()}})
+  return Object.freeze({favoritesKey,storyWrapKey,safetyNumber,verifySafetyNumber,profile:Object.freeze({id:profile.id,username:profile.username,name:profile.name||profile.username,createdAt:profile.created_at||null}),lookup,search,byId,clientId,deliver,poll,uploadMedia,downloadMedia,request:req,close(){closed=true;cache.clear();flights.clear();failedIncoming.clear()}})
  }
  let current=null,connectionGeneration=0;
  function disconnect(){connectionGeneration++;current?.close();current=null}

@@ -91,7 +91,7 @@ const offlineResponse=()=>new Response(offlinePage,{status:503,headers:{'Content
 // Cache the immutable public application shell only. Never cache API, auth,
 // chat/media responses, user-specific navigations or cross-origin resources.
 const SHELL_PREFIX='arev-shell:'+app.pathname+':';
-const SHELL_CACHE=SHELL_PREFIX+'220-messenger';
+const SHELL_CACHE=SHELL_PREFIX+'221-messenger';
 const SHELL_URL=new URL('index.html',app).href;
 const SHELL_FILES=[
  "js/locale-complete.js?v=217",
@@ -122,7 +122,7 @@ const SHELL_FILES=[
  "js/device-auth.js?v=217-messenger",
  "js/directory.js?v=218-messenger",
  "js/vivo-device-vault.js?v=217-messenger",
- "js/vivo-transport.js?v=217-messenger",
+ "js/vivo-transport.js?v=221-messenger",
  "js/vivo-original-chat.js?v=217-messenger",
  "js/vivo-original-settings.js?v=209-profile-rewards",
  "js/vivo-original-bindings.js?v=217-messenger",
@@ -132,7 +132,7 @@ const SHELL_FILES=[
  "js/vivo-original-backup.js?v=212-chat-data",
  "js/vivo-original-backup-ui.js?v=217-messenger",
  "js/vivo-original-push.js?v=original-vivo-1",
- "js/aurora.css?v=220-messenger",
+ "js/aurora.css?v=221-messenger",
  "assets/icons/arevchat-pwa-192.png",
  "assets/icons/arevchat-pwa-512.png",
  "assets/audio/arev-ringback.mp3",
