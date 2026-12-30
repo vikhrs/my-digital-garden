@@ -2,7 +2,7 @@
 'use strict';
 (function(root){
  const prior=root.arevBackup,V=root.AreVVault,B=root.AreVBackup;
- const word=(ru,en)=>typeof lang!=='undefined'&&lang==='ru'?ru:en;
+ const word=(ru,en)=>window.AT(ru,en);
  const transport=()=>root.AreVOriginalBindings?.transport();
  const formatSize=n=>{n=Number(n);return n>0?(n>=1048576?(n/1048576).toFixed(1)+' MB':Math.max(1,Math.round(n/1024))+' KB'):''};
  const formatDate=v=>{const d=new Date(v);return Number.isFinite(d.getTime())?d.toLocaleString(lang==='ru'?'ru-RU':undefined):word('Неизвестно','Unknown')};

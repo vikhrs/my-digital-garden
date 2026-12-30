@@ -1,90 +1,151 @@
 'use strict';
 (()=>{
- const username=/^[a-z0-9_]{3,20}$/;
+ const username=/^[a-z0-9_]{3,20}$/,searchTerm=/^[a-z0-9_]{1,20}$/;
  const norm=s=>String(s||'').normalize('NFKC').replace(/[\u200b-\u200f\u202a-\u202e\u2060\u2066-\u2069\ufeff]/g,'').trim().replace(/^@/,'').trim().toLowerCase();
- const locale=(ru,en)=>typeof lang==='string'&&lang==='ru'?ru:en;
+ const directoryWords={
+  'Searching for people…':['Օգտատերերի որոնում…','Αναζήτηση χρηστών…','جارٍ البحث عن المستخدمين…'],
+  'Single-character search requires a server update.':['Մեկ նիշով որոնման համար անհրաժեշտ է թարմացնել սերվերը։','Η αναζήτηση με έναν χαρακτήρα απαιτεί ενημέρωση του διακομιστή.','يتطلب البحث بحرف واحد تحديث الخادم.'],
+  'Too many requests. Wait and try again.':['Չափազանց շատ հարցումներ։ Սպասիր և նորից փորձիր։','Πάρα πολλά αιτήματα. Περιμένετε και δοκιμάστε ξανά.','طلبات كثيرة جدًا. انتظر وحاول مجددًا.'],
+  'Server is temporarily unavailable. Search will retry.':['Սերվերը ժամանակավորապես անհասանելի է։ Որոնումը կկրկնվի։','Ο διακομιστής δεν είναι προσωρινά διαθέσιμος. Η αναζήτηση θα επαναληφθεί.','الخادم غير متاح مؤقتًا. ستُعاد محاولة البحث.'],
+  'Search failed. Try again.':['Որոնումը ձախողվեց։ Նորից փորձիր։','Η αναζήτηση απέτυχε. Δοκιμάστε ξανά.','فشل البحث. حاول مجددًا.'],
+  'No users found':['Օգտատերեր չեն գտնվել','Δεν βρέθηκαν χρήστες','لم يتم العثور على مستخدمين'],
+  'Enter a username':['Մուտքագրիր օգտանունը','Εισαγάγετε όνομα χρήστη','أدخل اسم مستخدم'],
+  'Refine the username (up to 24 results shown).':['Մանրամասնիր օգտանունը (ցուցադրվում է մինչև 24 արդյունք)։','Πληκτρολογήστε περισσότερους χαρακτήρες (έως 24 αποτελέσματα).','حدّد اسم المستخدم بدقة أكبر (تُعرض حتى 24 نتيجة).'],
+  'Retry':['Կրկնել','Επανάληψη','إعادة المحاولة'],
+  'Profile unavailable':['Պրոֆիլն անհասանելի է','Το προφίλ δεν είναι διαθέσιμο','الملف الشخصي غير متاح'],
+  'User not found':['Օգտատերը չի գտնվել','Ο χρήστης δεν βρέθηκε','لم يتم العثور على المستخدم'],
+  'Could not open profile. Check your connection.':['Չհաջողվեց բացել պրոֆիլը։ Ստուգիր կապը։','Δεν ήταν δυνατό το άνοιγμα του προφίλ. Ελέγξτε τη σύνδεσή σας.','تعذّر فتح الملف الشخصي. تحقق من اتصالك.'],
+  'Could not verify the profile. Try again.':['Չհաջողվեց ստուգել պրոֆիլը։ Նորից փորձիր։','Δεν ήταν δυνατή η επαλήθευση του προφίλ. Δοκιμάστε ξανά.','تعذّر التحقق من الملف الشخصي. حاول مجددًا.'],
+  'The profile has changed. Check the contact.':['Պրոֆիլը փոխվել է։ Ստուգիր կոնտակտը։','Το προφίλ έχει αλλάξει. Ελέγξτε την επαφή.','تغيّر الملف الشخصي. تحقق من جهة الاتصال.']
+ };
+ const locale=(ru,en)=>typeof lang!=='string'?en:lang==='ru'?ru:lang==='en'?en:directoryWords[en]?.[['hy','el','ar'].indexOf(lang)]??window.AT?.(ru,en)??en;
+ const activeTransport=()=>window.AreVOriginalBindings?.transport();
+ const code=e=>e?.httpStatus||e?.status||Number(String(e?.message||'').match(/HTTP (\d{3})/)?.[1]);
+ const abort=()=>new DOMException('Aborted','AbortError');
+ function wait(promise,signal){
+  if(!signal)return promise;
+  if(signal.aborted){void promise.catch(()=>{});return Promise.reject(abort())}
+  return new Promise((resolve,reject)=>{const stop=()=>reject(abort());signal.addEventListener('abort',stop,{once:true});promise.then(resolve,reject).finally(()=>signal.removeEventListener('abort',stop))});
+ }
  let query=null;
- const valid=(u,profile,pid)=>username.test(u)&&!(profile?regBad(u):!pid&&regBad(u))&&!window.arevAccount.local(u,profile,pid);
- async function lookup(q,{exact=false,signal}={}){
-  if(!username.test(q))return [];
-  const transport=window.AreVOriginalBindings?.transport();
+ const valid=(u,profile,pid)=>username.test(u)&&!(pid?window.arevAccount.local(u,profile,pid):regBad(u)||window.arevAccount.local(u,profile,pid));
+ async function lookup(q,{exact=false,signal,transport=activeTransport()}={}){
+  if(!(exact?username:searchTerm).test(q))return [];
   if(!transport)throw Error('Sign in to ArevChat first');
   let data;
-  try{data=exact?[await transport.lookup(q)]:await transport.search(q)}catch(e){if(exact&&(e.status===404||e.message==='API: HTTP 404'))return [];throw e}
-  if(signal?.aborted)throw new DOMException('Aborted','AbortError');
-  return data.flatMap(d=>{
+  try{
+   data=exact?[await wait(transport.lookup(q),signal)]:await wait(transport.search(q),signal);
+   // Older Vivo installs only search prefixes. A full valid nickname can
+   // still be verified through their exact lookup until updated.
+   if(!exact&&!data.length&&data.directoryVersion!==2&&username.test(q))try{data=[await wait(transport.lookup(q),signal)]}catch(e){if(code(e)!==404)throw e}
+  }catch(e){if(exact&&code(e)===404)return [];throw e}
+  if(signal?.aborted||transport!==activeTransport())throw abort();
+  const result=data.flatMap(d=>{
    const user=norm(d.username);
-   return username.test(user)&&(exact?user===q:user.startsWith(q))?[{user,nick:String(d.name||user).slice(0,40),pid:d.id,profile:d}]:[];
+   return username.test(user)&&(exact?user===q:user.includes(q))?[{user,nick:String(d.name||user).slice(0,40),pid:d.id,profile:d}]:[];
   });
+  Object.defineProperty(result,'refine',{value:data.refine===true});
+  return result;
  }
+ const current=state=>query===state&&me===state.owner&&view==='chats'&&norm(pq)===state.q&&state.list.isConnected&&state.transport===activeTransport();
+ const stopQuery=()=>{query?.ctl.abort();clearTimeout(query?.timer);query=null};
  function paint(list,state,local,q){
   const merged=new Map();
   for(const d of state?.rows||[])if(d.user!==me&&valid(d.user,local[d.user],d.pid))merged.set(d.user,d);
-  for(const [u,d] of Object.entries(local))if(d&&u!==me&&u.startsWith(q)&&(username.test(u)||u===SYSU)&&valid(u,d)&&(!state||state.status==='error'||merged.has(u)||u===SYSU))merged.set(u,{user:u,nick:nickOf(u)||u,local:true});
-  const sorted=[...merged.values()].sort((a,b)=>(b.user===q)-(a.user===q)||a.user.localeCompare(b.user)).slice(0,40);
+  // Cached directory entries must not override fresh server visibility.
+  // Local saved conversations are still accessible when offline via the chat list.
+  if(SYSU!==me&&SYSU.includes(q)&&local[SYSU]&&valid(SYSU,local[SYSU]))merged.set(SYSU,{user:SYSU,nick:nickOf(SYSU)||SYSU,local:true});
+  const sorted=[...merged.values()].sort((a,b)=>(b.user===q)-(a.user===q)||Number(b.user.startsWith(q))-Number(a.user.startsWith(q))||a.user.localeCompare(b.user)).slice(0,25);
   const cards=sorted.map(d=>{
    const u=d.user,n=esc(d.nick);
-   const img=local[u]?av(u,46):`<div class="av" style="width:46px;height:46px;font-size:19px">${esc((Array.from(d.nick)[0]||'?').toUpperCase())}</div>`;
+   const img=local[u]&&(!d.pid||local[u].publicId===d.pid)?av(u,46):`<div class="av" style="width:46px;height:46px;font-size:19px">${esc((Array.from(d.nick)[0]||'?').toUpperCase())}</div>`;
    return `<button type="button" class="chat arev-directory-result" data-directory-user="${esc(u)}">${img}<span class="arev-directory-label"><b>${n}${vb(u)}</b><small>@${esc(u)}</small></span></button>`;
   }).join('');
-  const msg=state?.status==='pending'?locale('Ищем пользователей…','Searching for people…'):state?.status==='error'?(state.retryable?locale('Нет связи с сервером. Поиск возобновится автоматически.','Server is temporarily unavailable. Search will retry.'):locale('Не удалось выполнить поиск. Попробуй ещё раз.','Search failed. Try again.')):
-    !sorted.length&&q?(q.length<3?locale('Введи ещё символы','Type at least 3 characters'):username.test(q)?locale('Пользователь не найден','No users found'):locale('Введи @имя пользователя','Enter a username')):'';
+  let msg='';
+  if(state?.status==='pending')msg=locale('Ищем пользователей…','Searching for people…');
+  else if(state?.status==='error')msg=state.updateRequired?locale('Поиск по первой букве требует обновления сервера.','Single-character search requires a server update.'):state.rateLimited?locale('Слишком много запросов. Подожди и повтори.','Too many requests. Wait and try again.'):state.retryable?locale('Нет связи с сервером. Поиск возобновится автоматически.','Server is temporarily unavailable. Search will retry.'):locale('Не удалось выполнить поиск. Попробуй ещё раз.','Search failed. Try again.');
+  else if(!sorted.length&&q)msg=searchTerm.test(q)?locale('Пользователь не найден','No users found'):locale('Введи @имя пользователя','Enter a username');
+  else if(state?.rows.refine||state?.rows.length>=24)msg=locale('Уточни имя пользователя (показано до 24 результатов).','Refine the username (up to 24 results shown).');
   const notice=msg?`<div class="arev-directory-note" role="status">${esc(msg)}${state?.status==='error'?' <button type="button" data-directory-retry>'+esc(locale('Повторить','Retry'))+'</button>':''}</div>`:'';
   const html=cards+notice;
+  if(window.arevDeferTapList?.(list,()=>{if(list.isConnected&&view==='chats'&&norm(pq)===q)drawPeople()}))return;
   if(list.__directoryMarkup!==html||!list.querySelector('[data-directory-user],.arev-directory-note')){list.__directoryMarkup=html;list.innerHTML=html}
  }
  function draw(list,value){
   if(!list)return;
-  const q=norm(value),owner=me,canSearch=owner&&username.test(q);
+  const q=norm(value),owner=me,tr=activeTransport(),canSearch=owner&&searchTerm.test(q);
   if(!canSearch){
-   query?.ctl.abort();clearTimeout(query?.timer);query=null;
+   stopQuery();
    if(!q){list.__directoryMarkup=null;list.innerHTML='';return}paint(list,null,users(),q);return;
   }
-  if(!query||query.q!==q||query.owner!==owner||(query.status==='done'&&Date.now()-query.done>30000)){
-   query?.ctl.abort();clearTimeout(query?.timer);
-   const state={q,owner,ctl:new AbortController(),status:'pending',rows:[]};query=state;
+  if(!query||query.q!==q||query.owner!==owner||query.list!==list||query.transport!==tr||(query.status==='done'&&!query.selecting&&Date.now()-query.done>10000)){
+   stopQuery();
+   const state={q,owner,list,transport:tr,ctl:new AbortController(),status:'pending',rows:[]};query=state;
    state.timer=setTimeout(async()=>{
-    const slow=setTimeout(()=>state.ctl.abort(),15000);
-    try{state.rows=await lookup(q,{signal:state.ctl.signal});state.status='done';state.done=Date.now()}
-    catch(e){state.status='error';state.retryable=e instanceof TypeError||e?.name==='AbortError'||/offline|failed to fetch|network|HTTP 50[234]/i.test(String(e?.message||''));if(state.retryable&&query===state&&me===owner&&view==='chats'&&norm(pq)===q){state.timer=setTimeout(()=>{if(query===state&&me===owner&&view==='chats'&&norm(pq)===q){query=null;drawPeople()}},12000)}}
+    if(!current(state))return;
+    const slow=setTimeout(()=>state.ctl.abort(),16000);
+    try{state.rows=await lookup(q,{signal:state.ctl.signal,transport:tr});state.status='done';state.done=Date.now()}
+    catch(e){state.status='error';state.updateRequired=q.length<3&&code(e)===400;state.rateLimited=code(e)===429;state.retryable=!state.updateRequired&&!state.rateLimited&&(e instanceof TypeError||e?.name==='AbortError'||/offline|failed to fetch|network|HTTP 50[234]/i.test(String(e?.message||'')));if(state.retryable&&current(state)){state.timer=setTimeout(()=>{if(current(state)){stopQuery();drawPeople()}},12000)}}
     finally{clearTimeout(slow)}
-    if(query===state&&me===owner&&view==='chats'&&norm(pq)===q)drawPeople();
-   },240);
+    if(current(state))drawPeople();
+   },220);
   }
   paint(list,query,users(),q);
  }
  function remember(d){
-  const db=users(),u=d.user;if(!valid(u,db[u],d.pid))return false;
-  if(!db[u]){db[u]={nick:d.nick,peer:true,hash:'peer:',publicId:d.pid||'',t:Date.now()};saveUsers(db)}
-  else if(db[u].peer&&!db[u].publicId&&d.pid){db[u].publicId=d.pid;saveUsers(db)}
-  return true;
+  const db=users(),u=d.user,old=db[u];if(!valid(u,old,d.pid))return false;
+  // Do not redirect messages/chat history tied to an existing identity
+  // if someone else now has the same username.
+  if(old?.publicId&&old.publicId!==d.pid)return false;
+  if(old&&!old.peer&&!d.local&&old.ruid!==d.pid)return false;
+  if(!old)db[u]={nick:d.nick,peer:true,hash:'peer:',publicName:u,publicId:d.pid||'',t:Date.now()};
+  else if(old.peer){old.publicId=d.pid||old.publicId;old.publicName=u;old.nick=d.nick}
+  if(d.pid&&db[u]?.publicId===d.pid)window.arevAccount.mark?.(u,db[u],'');
+  saveUsers(db);return true;
  }
  let pickSeq=0;
  async function mention(u,button){
-  const owner=me,currentChat=chat,seq=++pickSeq;
-  const current=()=>seq===pickSeq&&owner===me&&view==='chat'&&currentChat===chat;
+  const owner=me,currentChat=chat,seq=++pickSeq,tr=activeTransport();
+  const live=()=>seq===pickSeq&&owner===me&&view==='chat'&&currentChat===chat&&tr===activeTransport();
   if(!owner||!username.test(u))return;
   if(!valid(u,users()[u])){toast(locale('Профиль недоступен','Profile unavailable'));return}
   {
    const ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),6500);button.setAttribute('aria-busy','true');
    try{
-    const rows=await lookup(u,{exact:true,signal:ctl.signal});if(!current())return;
+    const rows=await lookup(u,{exact:true,signal:ctl.signal,transport:tr});if(!live())return;
     if(!rows[0]||!remember(rows[0])){toast(locale('Пользователь не найден','User not found'));return}
-   }catch(e){if(!users()[u]){if(current())toast(locale('Не удалось открыть профиль. Проверь интернет.','Could not open profile. Check your connection.'));return}}
+   }catch(e){if(!users()[u]){if(live())toast(locale('Не удалось открыть профиль. Проверь интернет.','Could not open profile. Check your connection.'));return}}
    finally{clearTimeout(timer);button.removeAttribute('aria-busy')}
   }
-  if(current())window.arevShowDirectoryProfile?.(u,peerOf(chat)===u);
+  if(live())window.arevShowDirectoryProfile?.(u,peerOf(chat)===u);
  }
+ async function pick(u,button){
+  const state=query,d=state?.rows.find(row=>row.user===u);
+  if(u===SYSU&&valid(u,users()[u])){openPerson(u);return}
+  if(!d||!current(state)||!valid(u,users()[u],d.pid)||button.getAttribute('aria-busy')==='true')return;
+  const seq=++pickSeq,tr=state.transport,live=()=>seq===pickSeq&&current(state);
+  const ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),8000);
+  state.selecting=true;button.setAttribute('aria-busy','true');
+  try{
+   // Only the chosen profile is looked up and its encryption key pinned.
+   // A selected result may not have stale or changed identity.
+   const rows=await lookup(u,{exact:true,signal:ctl.signal,transport:tr});
+   if(!live())return;
+   const hit=rows[0];if(!hit){toast(locale('Пользователь не найден','User not found'));return}
+   if(hit.pid!==d.pid||!remember(hit)){toast(locale('Профиль изменился. Проверь контакт.','The profile has changed. Check the contact.'));return}
+   openPerson(u);
+  }catch(e){if(live())toast(locale('Не удалось проверить профиль. Попробуй ещё раз.','Could not verify the profile. Try again.'))}
+  finally{state.selecting=false;clearTimeout(timer);button.removeAttribute('aria-busy')}
+ }
+ // Empty input takes the normal chat-list path; invalidate its old query too.
+ for(const name of ['input','search'])document.addEventListener(name,e=>{if(e.target.id==='pIn'&&query&&norm(e.target.value)!==query.q)stopQuery()},true);
  document.addEventListener('click',e=>{
   const button=e.target.closest?.('button.arev-mention,button[data-directory-user],button[data-directory-retry]');
   if(!button)return;
   e.preventDefault();e.stopImmediatePropagation();
   if(button.classList.contains('arev-mention')){void mention(button.dataset.username,button);return}
-  if(button.hasAttribute('data-directory-retry')){query?.ctl.abort();clearTimeout(query?.timer);query=null;drawPeople();return}
-  const u=button.dataset.directoryUser,local=users()[u];
-  if(local&&valid(u,local)){openPerson(u);return}
-  const d=query?.owner===me&&query.q===norm(pq)?query.rows.find(row=>row.user===u):null;
-  if(d&&remember(d))openPerson(u);
+  if(button.hasAttribute('data-directory-retry')){stopQuery();drawPeople();return}
+  void pick(button.dataset.directoryUser,button);
  },true);
  function highlight(s){
   const term=String(window.__cq||'').trim();if(!term)return esc(s);

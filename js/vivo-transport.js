@@ -2,7 +2,8 @@
 'use strict';
 (function(root){
  const te=new TextEncoder(),td=new TextDecoder('utf-8',{fatal:true});
- const namePattern=/^[a-z0-9_]{3,20}$/;
+ const namePattern=/^[a-z0-9_]{3,20}$/,searchPattern=/^[a-z0-9_]{1,20}$/;
+ const normalizeName=s=>typeof s==='string'?s.normalize('NFKC').replace(/[\u200b-\u200f\u202a-\u202e\u2060\u2066-\u2069\ufeff]/g,'').trim().replace(/^@/,'').trim().toLowerCase():'';
  const b64=bytes=>{let s='';const a=new Uint8Array(bytes);for(let i=0;i<a.length;i+=8192)s+=String.fromCharCode(...a.subarray(i,i+8192));return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')};
  const un64=s=>{if(typeof s!=='string'||!/^[A-Za-z0-9_-]+$/.test(s))throw Error('Invalid envelope');return Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0))};
  function publicKey(j){if(j?.kty!=='EC'||j.crv!=='P-256'||!(/^[A-Za-z0-9_-]{43}$/.test(j.x)&&/^[A-Za-z0-9_-]{43}$/.test(j.y)))throw Error('Invalid peer key');return {kty:'EC',crv:'P-256',x:j.x,y:j.y}}
@@ -17,8 +18,8 @@
   const assertActive=()=>{if(closed)throw Error('Session closed')};
   async function req(path,body){assertActive();if(!/^\/v6\/[a-z0-9/-]+$/.test(path))throw Error('Unsupported request');const r=await request(path,body,token);assertActive();return r}
   async function peer(p){assertActive();if(!p?.id||p.id===id||!namePattern.test(p.username))throw Error('Invalid peer');const sig=fingerprint(p.publicKey),key=id+'|peer|'+p.id,old=await store.get(key);if(old&&old!==sig)throw Error('Peer key changed; verification required');if(!old)await store.put(key,sig);assertActive();const existing=cache.get(p.id);if(existing&&existing.sig!==sig)throw Error('Peer key changed; verification required');cache.set(p.id,{sig,profile:p,key:existing?.key});return p}
-  async function lookup(username){if(!namePattern.test(username))throw Error('Invalid username');return peer(await req('/v6/profiles/lookup',{username}))}
-  async function search(prefix){if(!namePattern.test(prefix))return [];const r=await req('/v6/profiles/search',{prefix});if(!Array.isArray(r.profiles))throw Error('Invalid search response');const out=[];for(const p of r.profiles)if(p.username?.startsWith(prefix))out.push(await peer(p));return out}
+  async function lookup(username){username=normalizeName(username);if(!namePattern.test(username))throw Error('Invalid username');const p=await req('/v6/profiles/lookup',{username});if(p?.username!==username)throw Error('Unexpected profile identity');return peer(p)}
+  async function search(prefix){prefix=normalizeName(prefix);if(!searchPattern.test(prefix))return [];const r=await req('/v6/profiles/search',{prefix});if(!Array.isArray(r.profiles))throw Error('Invalid search response');const out=[],seen=new Set();for(const p of r.profiles.slice(0,24)){if(!p?.id||p.id===id||!namePattern.test(p.username)||!p.username.includes(prefix)||seen.has(p.username))continue;try{publicKey(p.publicKey)}catch{continue}seen.add(p.username);out.push(p)}assertActive();Object.defineProperties(out,{refine:{value:r.refine===true},directoryVersion:{value:typeof r.refine==='boolean'?2:1}});return out}
   async function byId(pid){return peer(await req('/v6/profiles/peer',{id:pid}))}
   async function keyFor(p){await peer(p);const c=cache.get(p.id);if(!c.key)c.key=derive(identity.privateKey,p.publicKey,id,p.id);return c.key}
   async function clientId(p,localId,kind='message'){assertActive();return b64(await crypto.subtle.digest('SHA-256',te.encode(JSON.stringify(['arev-original',id,p.id,localId,kind]))))}
