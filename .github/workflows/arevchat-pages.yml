@@ -34,6 +34,7 @@ jobs:
           node tests/vivo-directory.test.cjs
           node tests/vivo-directory-recheck.test.cjs
           node tests/vivo-directory-legacy-identity.test.cjs
+          node tests/vivo-first-paint.test.cjs
           node tests/vivo-incoming-retry.test.cjs
           node tests/vivo-contract-v6.cjs
           node tests/vivo-local-history.test.cjs

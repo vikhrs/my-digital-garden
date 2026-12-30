@@ -1,0 +1,61 @@
+'use strict';
+const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict'),{randomBytes,generateKeyPairSync}=require('node:crypto'),{chromium}=require('playwright'),fixture=require('./vivo-contract-v6.cjs');
+(async()=>{
+ const alice='11111111-1111-4111-8111-111111111111',bobby='22222222-2222-4222-8222-222222222222',f=fixture([[alice,'alice'],[bobby,'bobby']]),root=path.resolve(__dirname,'..');
+ let browser,legacyCalls=0;
+ try{
+  const {publicKey}=generateKeyPairSync('ec',{namedCurve:'prime256v1'});assert.equal(f.call('POST','/v6/device/first',bobby,{publicKey:publicKey.export({format:'jwk'}),deviceId:'bobby_fixture_device_1',deviceToken:randomBytes(32).toString('base64url'),label:'fixture'}).status,201);
+  let executablePath=process.env.CHROMIUM_PATH;
+  if(!executablePath)try{executablePath=await(await import('@sparticuz/chromium')).default.executablePath()}catch{}
+  if(!executablePath)try{executablePath=await(await import('../../browser-lab/node_modules/@sparticuz/chromium/build/esm/index.js')).default.executablePath()}catch{}
+  browser=await chromium.launch({...(executablePath?{executablePath}:{}),headless:true,args:['--no-sandbox']});
+  const context=await browser.newContext({viewport:{width:390,height:675},deviceScaleFactor:1,isMobile:true,hasTouch:true,serviceWorkers:'block'}),page=await context.newPage();
+  page.on('pageerror',e=>console.error('PAGE',e.message));
+  await page.route('**/*',async r=>{const u=new URL(r.request().url()),req=r.request();
+   if(u.origin==='https://accounts.google.com')return r.fulfill({contentType:'application/javascript',body:`window.google={accounts:{id:{initialize(o){window.__testGoogle=o},renderButton(host,o){const frame=document.createElement('iframe');frame.srcdoc='<body>Sign in with Google</body>';frame.style.height='44px';frame.style.width=(Number(o.width)+20)+'px';host.append(frame);const b=document.createElement('button');b.textContent='Fixture Google';b.type='button';b.style.cssText='position:absolute;inset:0;opacity:0';b.onclick=()=>window.__testGoogle.callback({credential:'fixture-credential',state:o.state});host.append(b)},disableAutoSelect(){}}}}`});
+   if(u.origin==='https://qxzmkvtprwnfhsjdblycgaeui.arevchat.com'){
+    const headers={'Access-Control-Allow-Origin':'https://web.arevchat.com','Access-Control-Allow-Headers':'authorization,content-type,x-arev-device','Access-Control-Allow-Methods':'GET,POST,OPTIONS'};if(req.method()==='OPTIONS')return r.fulfill({status:204,headers});
+    const body=req.postDataJSON()||{};let status=200,out;
+    if(u.pathname==='/health')out={server:'ArevChat',authModes:true,messengerVersion:6,localHistory:true};
+    else if(u.pathname==='/auth/google')out={token:'fixture-token',user:{id:alice}};
+    else if(req.headers()['authorization']!=='Bearer fixture-token')return r.fulfill({status:401,headers});
+    else if(u.pathname==='/auth/me')out={id:alice,name:'Alice fixture',email:'alice@fixture.invalid'};
+    else {const v=f.call(req.method(),u.pathname,alice,body,req.headers()['x-arev-device']);status=v.status;out=v.out}
+    return r.fulfill({status,headers,contentType:'application/json',body:status===204?undefined:JSON.stringify(out||{})})
+   }
+   if(u.origin==='https://web.arevchat.com'){const file=u.pathname==='/'?'index.html':u.pathname.slice(1);return r.fulfill({path:path.join(root,file)}).catch(()=>r.abort())}
+   if(u.hostname.endsWith('supabase.co'))legacyCalls++;return r.abort()
+  });
+  await page.goto('https://web.arevchat.com/');await page.locator('#vivoGoogleButton button').tap({timeout:15000});
+  await page.waitForFunction(()=>window.AreVOriginalBindings?.active()&&!window.__arevOriginalPreview&&!window.__arevRestoringSession&&me==='alice'&&localStorage.arevVivoSessionHint==='1',{},{timeout:20000});
+  const chat='alice::bobby';
+  await page.evaluate(async k=>{const p=await window.AreVOriginalBindings.transport().lookup('bobby'),db=users();db.bobby={peer:true,hash:'peer:',publicName:'bobby',publicId:p.id,nick:'Bobby fixture',t:Date.now()};saveUsers(db);addMsg(k,{id:'fixture-message',text:'Keep this chat',from:'bobby',to:'alice',t:Date.now(),ok:true});await persistMsgs(k);go('chats')},chat);
+  await page.locator('[data-chat="alice::bobby"]').waitFor();await page.locator('[data-chat="alice::bobby"]').scrollIntoViewIfNeeded();
+  const rc=await page.locator('[data-chat="alice::bobby"]').boundingBox(),touch=await context.newCDPSession(page);
+  await touch.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:Math.round(rc.x+rc.width/2),y:Math.round(rc.y+rc.height/2)}]});await page.waitForTimeout(650);await touch.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+  await page.locator('#sheet.arev-chat-actions .arev-actions-menu').waitFor({timeout:5000}).catch(async e=>{console.log('MENU DEBUG',await page.evaluate(()=>({view,chat,me,sheet:$('#sheet')?.outerHTML.slice(0,5000),screen:$('#screen').innerText.slice(0,800),menu:chatMenu.toString().slice(0,400)})));throw e});
+  const check=async(lang,theme,appearance)=>page.evaluate(({lang:language,theme,appearance,chat})=>{
+   lang=language;document.documentElement.dir=language==='ar'?'rtl':'ltr';document.documentElement.dataset.theme=theme;document.documentElement.dataset.appearance=appearance;chatMenu(chat);
+   const box=$('#sheetBox'),menu=box.querySelector('.arev-actions-menu'),items=[...menu.children],b=box.getBoundingClientRect(),r=menu.getBoundingClientRect(),rows=items.map(e=>{const x=e.getBoundingClientRect(),icon=getComputedStyle(e.querySelector('.ico'));return{title:e.querySelector('b').textContent,description:e.querySelector('small').textContent,action:e.dataset.act||e.dataset.gf,type:e.tagName,top:x.top,bottom:x.bottom,left:x.left,right:x.right,height:x.height,iconColor:icon.color,iconBackground:icon.backgroundImage||icon.backgroundColor,iconBgColor:icon.backgroundColor,iconX:e.querySelector('.ico').getBoundingClientRect().x,textX:e.querySelector('.grow').getBoundingClientRect().x}});
+   return{rows,box:{top:b.top,bottom:b.bottom,client:box.clientHeight,scroll:box.scrollHeight},size:{w:innerWidth,h:innerHeight},dir:getComputedStyle(menu).direction}
+  },{lang,theme,appearance,chat});
+  const expected=['alias','chatPin','mute','chatArch','chatReport','chatBlock','chatDelMe','chatDelBoth'];
+  let checked=0;
+  for(const theme of ['dark','light'])for(const appearance of ['winter','graphite','ocean','violet','sand','ruby'])for(const language of ['ru','ar']){
+   const v=await check(language,theme,appearance);assert.deepEqual(v.rows.map(x=>x.action),expected);assert(v.rows.every(x=>x.type==='BUTTON'&&x.description.length>0&&x.height>=42&&x.top>=Math.max(0,v.box.top)-1&&x.bottom<=Math.min(v.box.bottom,v.size.h)+1&&x.left>=-1&&x.right<=v.size.w+1),JSON.stringify({theme,appearance,language,...v}));
+   assert.equal(new Set(v.rows.map(x=>x.iconColor+'|'+x.iconBackground+'|'+x.iconBgColor)).size,1,'Every icon uses one theme tile');
+   assert(v.rows.every(x=>language==='ar'?x.iconX>x.textX:x.iconX<x.textX));assert.equal(v.dir,language==='ar'?'rtl':'ltr');assert(v.box.scroll<=v.box.client+2,JSON.stringify(v));checked++;
+  }
+  for(const language of ['en','hy','el']){const v=await check(language,'dark','ruby');assert.equal(v.rows.length,8);assert(v.rows.every(x=>x.bottom<=Math.min(v.box.bottom,v.size.h)+1));checked++}
+  await check('ru','dark','ruby');
+  // The actual deletion handlers must ask separate confirmation. Cancel both.
+  await page.locator('[data-act=chatDelMe]').tap();await page.locator('[data-n="1"]').waitFor();assert.match(await page.locator('[data-n="1"]').locator('..').innerText(),/только у себя|другого человека|собеседника/);await page.locator('[data-n="1"]').tap();
+  await page.locator('[data-act=chatDelBoth]').tap();await page.locator('[data-n="1"]').waitFor();assert.match(await page.locator('[data-n="1"]').locator('..').innerText(),/у обоих|собеседника/);await page.locator('[data-n="1"]').tap();
+  assert.equal(await page.evaluate(()=>msgs('alice::bobby').some(m=>m.id==='fixture-message')),true);assert.equal(f.db.prepare('SELECT count(*) n FROM vivo6_messages').get().n,0);
+  // Preserve all rows at tiny viewport and larger system text via real scroll.
+  await page.setViewportSize({width:320,height:400});await page.evaluate(()=>document.documentElement.style.fontSize='24px');await page.evaluate(()=>chatMenu('alice::bobby'));
+  const dimensions=await page.locator('#sheetBox').evaluate(e=>({client:e.clientHeight,scroll:e.scrollHeight}));assert(dimensions.scroll>dimensions.client);
+  await page.locator('[data-act=chatDelBoth]').scrollIntoViewIfNeeded();const last=await page.locator('[data-act=chatDelBoth]').boundingBox();assert(last.y>=0&&last.y+last.height<=400+1);assert.equal(await page.locator('.arev-actions-menu .arev-action-row').count(),8);
+  assert.equal(legacyCalls,0);console.log('PASS '+checked+' theme/language/RTL checks; mobile long-press; 8 visible rows; cancellation preserves history; small viewport and enlarged text scroll');
+ }finally{await browser?.close();f.close()}
+})().catch(e=>{console.error(e);process.exitCode=1});

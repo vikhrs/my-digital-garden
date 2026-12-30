@@ -1,14 +1,48 @@
 <!doctype html>
 <html lang="en" class="arev-boot">
 <head>
-<script>try{const k=localStorage.getItem('arevAppearance');document.documentElement.dataset.appearance=['winter','graphite','ocean','violet','sand','ruby'].includes(k)?k:'winter'}catch(e){document.documentElement.dataset.appearance='winter'}</script>
 <script>
-// The full-screen launch artwork belongs only to the native Android shell.
-if(typeof window.AndroidHost?.launchShellRendered!=='function'){
- const root=document.documentElement;root.classList.remove('arev-boot');root.classList.add('arev-web');
+// Set the actual appearance before any legacy styles or markup can be painted.
+(()=>{const root=document.documentElement,native=typeof window.AndroidHost?.launchShellRendered==='function';let appearance='winter',mode='dark';
+ try{const saved=localStorage.getItem('arevAppearance');if(['winter','graphite','ocean','violet','sand','ruby'].includes(saved))appearance=saved;
+  const savedMode=localStorage.getItem('psTheme');if(!native&&['dark','light'].includes(savedMode))mode=savedMode;
+ }catch(e){}
+ root.dataset.appearance=appearance;root.dataset.theme=mode;window.__arevInitialTheme=mode;
+ if(native)return;
+ root.classList.remove('arev-boot');root.classList.add('arev-web','arev-theme-pending');
+ // The app restores its own chat/section scroll; the browser must not move the page a second time.
+ try{history.scrollRestoration='manual'}catch(e){}
  try{const h=localStorage.getItem('arevVivoSessionHint');if(h==='1'||(h===null&&Object.keys(localStorage).some(k=>/^arevVivoOriginal:[^:]+:ownerUsername$/.test(k))))root.classList.add('arev-web-restore');}catch(e){}
-}
+ // A failed stylesheet must never uncover the obsolete layout. The retry is
+ // local and does not clear credentials, storage or the already saved chats.
+ const showRetry=()=>{if(!document.body||!root.classList.contains('arev-theme-pending')||document.getElementById('arevThemeRetry'))return;const el=document.createElement('button');el.id='arevThemeRetry';el.type='button';let l='en';try{l=localStorage.getItem('psLang2')||'en'}catch(e){}el.textContent=({ru:'Не удалось загрузить оформление. Повторить',hy:'Չհաջողվեց բեռնել ձևավորումը։ Կրկնել',el:'Αποτυχία φόρτωσης εμφάνισης. Επανάληψη',ar:'تعذّر تحميل المظهر. إعادة المحاولة'})[l]||'Could not load appearance. Retry';el.onclick=()=>location.reload();document.body.appendChild(el)};
+ document.addEventListener('DOMContentLoaded',()=>{const link=document.getElementById('arevAppearanceStyles');const ready=()=>{if(!link?.sheet||!getComputedStyle(root).getPropertyValue('--ar-bg').trim())return false;root.classList.remove('arev-theme-pending');document.getElementById('arevThemeRetry')?.remove();return true};
+  if(!ready()){link?.addEventListener('load',ready,{once:true});link?.addEventListener('error',showRetry,{once:true});showRetry()}
+ },{once:true});
+})();
 </script>
+<style id="arevFirstPaint">
+/* Critical palette, kept in sync with aurora.css. No web splash artwork. */
+html.arev-theme-pending[data-theme="dark"]{--arev-first-bg:#06110e;--arev-first-wash:#1d523b;--arev-first-text:#fff7e6}
+html.arev-theme-pending[data-theme="dark"][data-appearance="graphite"]{--arev-first-bg:#111318;--arev-first-wash:#25364f;--arev-first-text:#edf1f7}
+html.arev-theme-pending[data-theme="dark"][data-appearance="ocean"]{--arev-first-bg:#091826;--arev-first-wash:#14466b;--arev-first-text:#edf8ff}
+html.arev-theme-pending[data-theme="dark"][data-appearance="violet"]{--arev-first-bg:#181424;--arev-first-wash:#483263;--arev-first-text:#f6efff}
+html.arev-theme-pending[data-theme="dark"][data-appearance="sand"]{--arev-first-bg:#211915;--arev-first-wash:#5a3d2c;--arev-first-text:#fff4e8}
+html.arev-theme-pending[data-theme="dark"][data-appearance="ruby"]{--arev-first-bg:#1e1219;--arev-first-wash:#572438;--arev-first-text:#fff0f3}
+html.arev-theme-pending[data-theme="light"]{--arev-first-bg:#f8f3e7;--arev-first-wash:#dbe9d8;--arev-first-text:#18352a}
+html.arev-theme-pending[data-theme="light"][data-appearance="graphite"]{--arev-first-bg:#f2f4f8;--arev-first-wash:#dce7f8;--arev-first-text:#202a39}
+html.arev-theme-pending[data-theme="light"][data-appearance="ocean"]{--arev-first-bg:#edf7fc;--arev-first-wash:#c8e8f7;--arev-first-text:#15384b}
+html.arev-theme-pending[data-theme="light"][data-appearance="violet"]{--arev-first-bg:#f7f3ff;--arev-first-wash:#e8d9fa;--arev-first-text:#37264e}
+html.arev-theme-pending[data-theme="light"][data-appearance="sand"]{--arev-first-bg:#fbf5eb;--arev-first-wash:#f5e1c4;--arev-first-text:#473526}
+html.arev-theme-pending[data-theme="light"][data-appearance="ruby"]{--arev-first-bg:#fff2f4;--arev-first-wash:#f5d5df;--arev-first-text:#4c2636}
+html.arev-web.arev-theme-pending[data-theme] {background:var(--arev-first-bg)!important;color:var(--arev-first-text)!important}
+html.arev-web.arev-theme-pending[data-theme] body {background:radial-gradient(ellipse at 90% -8%,var(--arev-first-wash),transparent 48%),var(--arev-first-bg)!important;color:var(--arev-first-text)!important}
+html.arev-web.arev-theme-pending[data-theme] body::before,html.arev-web.arev-theme-pending[data-theme] body::after {display:none!important}
+html.arev-web.arev-theme-pending body > :not(#arevThemeRetry):not(script):not(style):not(link) {visibility:hidden!important}
+html.arev-web.arev-theme-pending #auth,html.arev-web.arev-theme-pending #app,html.arev-web.arev-theme-pending #auth *,html.arev-web.arev-theme-pending #app * {visibility:hidden!important}
+#arevThemeRetry {position:fixed;inset:auto 16px 24px;z-index:2147483647;min-height:44px;background:var(--arev-first-bg);color:var(--arev-first-text);border:1px solid currentColor;border-radius:22px;padding:12px;font:500 14px system-ui;cursor:pointer}
+</style>
+<link rel="preload" as="style" href="js/aurora.css?v=219-messenger">
 <script>
 if(location.protocol==='http:'&&location.hostname==='web.arevchat.com'){
  document.documentElement.style.display='none';
@@ -33,7 +67,7 @@ html.arev-boot,html.arev-boot body{background:#06110e}
 #arevBoot{display:none}
 html.arev-web #arevBoot{display:none!important}
 html.arev-web.arev-web-restore:not(.hasme) #auth{display:none!important}
-html.arev-web.arev-web-restore:not(.hasme) #app{display:flex!important;pointer-events:none;user-select:none}
+html.arev-web.arev-web-restore:not(.hasme) #app{display:flex!important;pointer-events:none;user-select:none;visibility:hidden!important}
 
 html.arev-boot #auth,html.arev-boot #app{visibility:hidden!important}
 html:is(.arev-boot,.arev-opened) #arevBoot{position:fixed;inset:0;z-index:2147483647;display:grid;place-items:center;background:#06110e;color:#eef3f8;font:500 14px system-ui}
@@ -916,7 +950,7 @@ pin:'<path d="M9 4h6l-1 6 3 3v2H7v-2l3-3zM12 15v6"/>',trash:'<path d="M4 7h16M9 
 lock:'<rect x="4" y="10" width="16" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>',mesh:'<circle cx="6" cy="7" r="2.3"/><circle cx="18" cy="7" r="2.3"/><circle cx="12" cy="18" r="2.3"/><path d="M8.4 7h7.2M7.3 9l3.5 7M16.7 9l-3.5 7"/>'};
 function ic(n,fill){return `<svg class="i" viewBox="0 0 24 24" fill="${fill?'currentColor':'none'}" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${P[n]}</svg>`}
 const savedLang=/^(en|ru|hy|el|ar)$/.test(localStorage.psLang2||'')?localStorage.psLang2:'en';try{window.UI_PACK=window.UI_PACK||{};const __DR={hy:'Սևագիր',el:'Πρόχειρο',ar:'مسودة'};Object.keys(__DR).forEach(l=>{window.UI_PACK[l]=window.UI_PACK[l]||{};window.UI_PACK[l]['__en__Draft']=__DR[l]})}catch(e){}
-let lang=savedLang,theme='dark',me=null,view='chats',chat=null,q='',searchOpen=false,newOpen=false,tab='text',slideObserver=null,appFont=(function(){try{return localStorage.psFont||'Montserrat'}catch(e){return 'Montserrat'}})();
+let lang=savedLang,theme=window.__arevInitialTheme||'dark',me=null,view='chats',chat=null,q='',searchOpen=false,newOpen=false,tab='text',slideObserver=null,appFont=(function(){try{return localStorage.psFont||'Montserrat'}catch(e){return 'Montserrat'}})();
 const FONTS=['Inter','Roboto','Open Sans','Lato','Montserrat','Poppins','Nunito','Raleway','Rubik','Manrope','Outfit','Space Grotesk','Sora','DM Sans','Work Sans','Fira Sans','PT Sans','Merriweather','Playfair Display','Cormorant Garamond'];
 const RU_EN={};
 const t=k=>{const v=(T[lang]||{})[k];if(v!==undefined&&v!=='')return v;const e=(T.en||{})[k];if(e!==undefined&&e!=='')return e;const r=RU_EN[k];if(r)return r;return k};
@@ -1100,7 +1134,7 @@ try{if(!localStorage.gBotsPurged){purgeBots();localStorage.gBotsPurged='1'}}catc
 let arevRestoringView=false,arevRouteScrollTimer=0;
 function arevRouteKey(){return window.__arevOriginalOwnerId?'arevVivoOriginal:'+window.__arevOriginalOwnerId+':lastView':null}
 function saveArevRoute(){const key=arevRouteKey();if(!key||!me||arevRestoringView||window.__arevOriginalPreview)return;try{const sc=view==='chat'?$('#ml'):$('#screen');localStorage.setItem(key,JSON.stringify({view,chat:view==='chat'?chat:null,scroll:Math.max(0,Number(sc?.scrollTop)||0)}))}catch(e){}}
-function goRestore(){let v='chats',c='',scroll=null;try{const key=arevRouteKey(),r=key?JSON.parse(localStorage.getItem(key)||'null'):null;if(r){v=r.view;c=r.chat||'';scroll=Number.isFinite(r.scroll)?r.scroll:null}else{v=localStorage.gView||'chats';c=localStorage.gChatMe===me?(localStorage.gChat||''):''}}catch(e){}arevRestoringView=true;try{const sides=String(c).split('::');if(c&&sides.length===2&&sides.includes(me)&&ckey(sides[0],sides[1])===c&&(chatIdx().includes(c)||users()[peerOf(c)])){try{$$('.nb').forEach(b=>b.classList.toggle('on',b.dataset.view==='chats'));openChat(c);if(view!=='chat'||chat!==c)go('chats')}catch(e){go('chats')}}else{if(!['chats','profile','settings','games','mesh'].includes(v))v='chats';go(v)}}finally{const expected=view,expectedChat=chat;requestAnimationFrame(()=>requestAnimationFrame(()=>{if(view===expected&&chat===expectedChat&&scroll!==null){const sc=view==='chat'?$('#ml'):$('#screen');if(sc)sc.scrollTop=scroll}arevRestoringView=false;saveArevRoute()}))}}
+function goRestore(){let v='chats',c='',scroll=null;try{const key=arevRouteKey(),r=key?JSON.parse(localStorage.getItem(key)||'null'):null;if(r){v=r.view;c=r.chat||'';scroll=Number.isFinite(r.scroll)?r.scroll:null}else{v=localStorage.gView||'chats';c=localStorage.gChatMe===me?(localStorage.gChat||''):''}}catch(e){}arevRestoringView=true;try{const sides=String(c).split('::');if(c&&sides.length===2&&sides.includes(me)&&ckey(sides[0],sides[1])===c&&(chatIdx().includes(c)||users()[peerOf(c)])){try{$$('.nb').forEach(b=>b.classList.toggle('on',b.dataset.view==='chats'));openChat(c);if(view!=='chat'||chat!==c)go('chats')}catch(e){go('chats')}}else{if(!['chats','profile','settings','games','mesh'].includes(v))v='chats';go(v)}}finally{if(scroll!==null){const sc=view==='chat'?$('#ml'):$('#screen');if(sc){sc.scrollTop=scroll;if(view==='chat'){sc.__stick=chatAtBottom(sc);if(!sc.__stick){sc.__user=1;sc.__intent=(sc.__intent||0)+1;window.__forceBottom=0}}}}arevRestoringView=false;saveArevRoute()}}
 document.addEventListener('scroll',e=>{if(e.target!==$('#screen')&&e.target!==$('#ml'))return;if(arevRestoringView||window.__arevOriginalPreview)return;clearTimeout(arevRouteScrollTimer);arevRouteScrollTimer=setTimeout(saveArevRoute,150)},{capture:true,passive:true});window.addEventListener('pagehide',saveArevRoute);
 // The four nav views share #screen. Reset its scroll only on explicit navigation, not on live redraws.
 function resetSectionScroll(){const sc=$('#screen');if(!sc)return;try{sc.scrollTo({top:0,left:0,behavior:'instant'})}catch(_){}if(sc.scrollTop)sc.scrollTop=0;if(sc.scrollLeft)sc.scrollLeft=0}
@@ -1179,8 +1213,10 @@ function fmtDur(n){const m=Math.floor(n/60),x=n%60;return m+':'+String(x).padSta
 function hhmm(ts){return new Date(ts).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})}
 function preview(m){if(m.kind==='call'){const o=m.dir==='out';return '📞 '+(o?(m.video?t('outVid'):t('outCall')):(m.st==='missed'?t('missedCall'):(m.video?t('inVid'):t('inCall'))))}
 if(m.mid)return {voice:t('lblVoice'),circle:t('lblCircle'),video:t('lblVideo')}[m.kind]||(m.kind==='file'?'📎 '+(m.name||X('File')):t('lblPhoto'));return m.text||''}
-function renderChat(){window.__cq='';try{fixSysLang()}catch(e){}const s=$('#screen'),peer=peerOf(chat);s.className='chatv';
-s.innerHTML=`<div class="chead"><div class="bar"><button class="ibtn" data-act="backChats">${ic('back')}</button><div${(peer===SYSU||peer===me)?'':' role="button" tabindex="0" data-act="contact" data-id="'+peer+'"'} style="display:flex;align-items:center;gap:10px;flex:1;${(peer===SYSU||peer===me)?'':'cursor:pointer;'}min-width:0">${peer===me?favAv(40):av(peer,40)}<div style="min-width:0"><b>${peer===me?t('favT'):esc(nickOf(peer))}${peer===me?'':vb(peer)}</b><div class="sub" style="margin:0;font-size:12px" id="onl">${seenText(peer)}</div></div></div><button class="ibtn" data-act="callA">${ic('phone')}</button><button class="ibtn" data-act="callV">${ic('cam')}</button><button class="ibtn" data-act="chatMenu" data-id="${chat}" style="font-size:20px">⋮</button></div><div id="pinbar"></div></div><div id="ml"></div><div id="restr" class="restr"></div>`;
+function chatHeaderTitle(peer){const name=peer===me?t('favT'):nickOf(peer);return `<span id="chatHeadName" class="arev-chat-head-name" title="${esc(name)}"><bdi>${esc(name)}</bdi></span>${peer===me?'':vb(peer)}`}
+function renderChat(){window.__cq='';try{fixSysLang()}catch(e){}const s=$('#screen'),peer=peerOf(chat),special=peer===SYSU||peer===me,backLabel=({ru:'Назад',hy:'Հետ',el:'Πίσω',ar:'رجوع'})[lang]||'Back',menuLabel=({ru:'Меню чата',hy:'Զրույցի ընտրացանկ',el:'Μενού συνομιλίας',ar:'قائمة الدردشة'})[lang]||'Chat menu';s.className='chatv';
+s.innerHTML=`<div class="chead arev-chat-head"><div class="bar"><button type="button" class="ibtn" data-act="backChats" aria-label="${esc(backLabel)}" title="${esc(backLabel)}">${ic('back')}</button><div class="arev-chat-head-profile"${special?'':' role="button" tabindex="0" data-act="contact" data-id="'+esc(peer)+'" aria-labelledby="chatHeadName" aria-describedby="onl"'}>${peer===me?favAv(38):av(peer,38)}<div class="arev-chat-head-copy"><b>${chatHeaderTitle(peer)}</b><div class="sub" id="onl">${esc(seenText(peer))}</div></div></div><button type="button" class="ibtn" data-act="callA" aria-label="${esc(t('callAud'))}" title="${esc(t('callAud'))}"${special?' style="display:none"':''}>${ic('phone')}</button><button type="button" class="ibtn" data-act="callV" aria-label="${esc(t('callVid'))}" title="${esc(t('callVid'))}"${special?' style="display:none"':''}>${ic('cam')}</button><button type="button" class="ibtn" data-act="chatMenu" data-id="${esc(chat)}" aria-label="${esc(menuLabel)}" title="${esc(menuLabel)}"><span aria-hidden="true">⋮</span></button></div><div id="pinbar"></div></div><div id="ml"></div><div id="restr" class="restr"></div>`;
+const profile=s.querySelector('.arev-chat-head-profile[data-act="contact"]');if(profile)profile.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();profile.click()}});
 drawMsgs();markRead(chat);chatState();try{if(peer!==SYSU&&peer!==me){pubX({t:'lsreq',from:me,to:peer},peer);pull()}}catch(e){}}
 function lkF(s){return String(s).split(/(<[^>]*>)/).map(p=>p.charAt(0)==='<'?p:p.replace(/\bhttps?:\/\/[^\s<]+[^\s<.,;:!?)\]]/gi,u=>'<a class="mlink" href="'+u+'" data-u="'+u+'">'+u+'</a>')).join('')}
 function hlQ(text){return lkF(hlQ0(text))}
@@ -2020,7 +2056,7 @@ function adPaintBadges(){
  try{
   regRebuild();
   if(view==='chats')drawChatList();
-  else if(view==='chat'&&chat){const peer=peerOf(chat),name=$('#onl')?.parentElement?.querySelector('b');if(name&&peer!==me)name.innerHTML=esc(nickOf(peer))+vb(peer)}
+  else if(view==='chat'&&chat){const peer=peerOf(chat),name=$('#onl')?.parentElement?.querySelector('b');if(name&&peer!==me)name.innerHTML=chatHeaderTitle(peer)}
   else if(view==='profile'&&me){const h=document.querySelector('#screen .hero');const n=h&&Array.from(h.children).find(el=>/font-size:\s*22px/.test(el.getAttribute('style')||''));
    if(n){n.querySelectorAll('.vb,.orgb').forEach(x=>x.remove());const pin=n.querySelector('.agpin');if(pin)pin.insertAdjacentHTML('beforebegin',vb(me));else n.insertAdjacentHTML('beforeend',vb(me))}}
   document.querySelectorAll('.gfL[data-prof] .nmx').forEach(n=>{const u=n.closest('.gfL')?.dataset.prof;if(!u)return;n.querySelectorAll('.vb,.orgb').forEach(x=>x.remove());const pin=n.querySelector('.agpin');if(pin)pin.insertAdjacentHTML('beforebegin',vb(u));else n.insertAdjacentHTML('beforeend',vb(u))});
@@ -2165,7 +2201,7 @@ try{const db=users(),a=db[me];if(!a||a.peer||a.hash==='peer:')return;if(!a.ruid)
  regRebuild();wipeSweep();void window.arevAccount.sweep();const sig1=JSON.stringify(ADS.u)+JSON.stringify(ADS.del)+ADS.wipe;try{if(+localStorage.gAdDump){localStorage.gAdDump='0';adDump().catch(()=>{})}if(+localStorage.gAdCode){localStorage.gAdCode='0';adCodeReq().catch(()=>{})}}catch(e){}const s=REG[me];if(s&&(s.b||s.d)){regGateShow(s.d?'deleted':'blocked');return}
  if(!a.lc||!a.lcT||Date.now()-a.lcT>19*60000){const live=users();if(live[owner]?.ruid===a.ruid){live[owner].lc=genCode();live[owner].lcT=Date.now();saveUsers(live);void codePush()}}
  adPresence();
-try{if(sig1!==sig0){updateMeAv();if(view==='chats')drawChatList();else if(view==='chat'){const peer=peerOf(chat),name=$('#onl')?.parentElement?.querySelector('b');if(name&&peer!==me)name.innerHTML=esc(nickOf(peer))+vb(peer);chatState();drawMsgs()}else if(view==='profile')renderProfile();else if(view==='settings')renderSettings()}}catch(e){}
+try{if(sig1!==sig0){updateMeAv();if(view==='chats')drawChatList();else if(view==='chat'){const peer=peerOf(chat),name=$('#onl')?.parentElement?.querySelector('b');if(name&&peer!==me)name.innerHTML=chatHeaderTitle(peer);chatState();drawMsgs()}else if(view==='profile')renderProfile();else if(view==='settings')renderSettings()}}catch(e){}
 }catch(e){}finally{regBusy=false;if(adHintPending){adHintPending=false;adHintAt=0;queueMicrotask(adHint)}}}
 let adminRefreshChannel=null,adminRefreshStatus='';
 function adminRefreshHealthy(){
@@ -2729,7 +2765,7 @@ addEventListener('pagehide',()=>pingSeen(true,true));document.addEventListener('
 function seenText(u){const d=users()[u]||{};if(d.sp==='none')return (/^ru/i.test(navigator.language||'')?'был(а) недавно':'');if(d.sp==='contacts'&&!(d.pc||[]).includes(me))return (/^ru/i.test(navigator.language||'')?'был(а) недавно':'');const ts=J('psLS_'+me,{})[u];if(!ts)return '';const offline=J('psLO_'+me,{})[u];if(!offline&&Date.now()-Number(ts)<15000)return '● '+t('online');const dt=new Date(Number(ts)),td=new Date();if(/^ru/i.test(navigator.language||'')){const ag=Math.max(0,Date.now()-Number(ts)),y=new Date(Date.now()-864e5);if(ag<60000)return 'был(а) только что';if(ag<3600000)return 'был(а) в '+hhmm(Number(ts));if(dt.toDateString()===td.toDateString())return 'был(а) сегодня в '+hhmm(Number(ts));if(dt.toDateString()===y.toDateString())return 'был(а) вчера в '+hhmm(Number(ts));return 'был(а) '+dt.toLocaleDateString('ru-RU',{day:'2-digit',month:'2-digit'})+' в '+hhmm(Number(ts))}return t('lastSeen')+' '+(dt.toDateString()===td.toDateString()?'':dt.toLocaleDateString('en-GB',{day:'2-digit',month:'2-digit'})+' ')+hhmm(Number(ts))}
 setInterval(()=>{try{if(!me||document.hidden)return;if(view==='chat')chatState()}catch(e){}},500);
 addEventListener('beforeunload',()=>{try{pingSeen(true,true);adOffline()}catch(e){}});
-function chatState(){if(view!=='chat'||!chat)return;const peer=peerOf(chat),ok=canMessage(peer),o=$('#onl'),r=$('#restr'),status=v=>{if(o&&o.textContent!==v)o.textContent=v},restriction=h=>{if(r&&r.__markup!==h){r.__markup=h;r.innerHTML=h}};if(peer===me){status(t('favSub'));if(r)r.style.display='none';$('#composer').style.display='flex';document.querySelectorAll('[data-act=callA],[data-act=callV]').forEach(b=>{b.style.display='none'});return}if(peer===SYSU){status(t('sysSub'));if(r)r.style.display='none';$('#composer').style.display='none';document.querySelectorAll('[data-act=callA],[data-act=callV]').forEach(b=>{b.style.display='none'});return}status(seenText(peer));if(r){r.style.display=ok?'none':'block';if(!ok){if(regBad(peer)){restriction('<div style="font-size:30px;line-height:1;margin-bottom:8px">'+(REG[peer].d?'🗑️':'🚫')+'</div><div style="font-weight:800;font-size:16px;color:var(--text);margin-bottom:4px">'+regWhy(peer)+'</div><div style="font-size:13px">You can’t message or call this user.</div>')}else if(isBlocked(peer)){restriction('You have blocked this user. <button class="pill" data-act="unblock" data-id="'+esc(peer)+'">Unblock</button>')}else if(((users()[peer]||{}).bk||[]).includes(me)){restriction('<div style="font-size:30px;line-height:1;margin-bottom:8px">🚫</div><div style="font-weight:800;font-size:16px;color:var(--text);margin-bottom:4px">This user has blocked you</div><div style="font-size:13px">You can’t message, call or send files to them.</div>')}else{const pm0=(users()[peer]||{}).pm;restriction('<div style="font-size:30px;line-height:1;margin-bottom:8px">🔒</div><div style="font-weight:800;font-size:16px;color:var(--text);margin-bottom:4px">This user has restricted incoming messages</div><div style="font-size:13px">'+(pm0==='contacts'?'They only accept messages from people they wrote to first.':'You can’t message them right now.')+'</div>')}}}$('#composer').style.display=ok?'flex':'none';document.querySelectorAll('[data-act=callA],[data-act=callV]').forEach(b=>{b.style.display=ok?'':'none'})}
+function chatState(){if(view!=='chat'||!chat)return;const peer=peerOf(chat),ok=canMessage(peer),o=$('#onl'),r=$('#restr'),status=v=>{if(o){if(o.textContent!==v)o.textContent=v;if(o.title!==v)o.title=v}},restriction=h=>{if(r&&r.__markup!==h){r.__markup=h;r.innerHTML=h}};if(peer===me){status(t('favSub'));if(r)r.style.display='none';$('#composer').style.display='flex';document.querySelectorAll('[data-act=callA],[data-act=callV]').forEach(b=>{b.style.display='none'});return}if(peer===SYSU){status(t('sysSub'));if(r)r.style.display='none';$('#composer').style.display='none';document.querySelectorAll('[data-act=callA],[data-act=callV]').forEach(b=>{b.style.display='none'});return}status(seenText(peer));if(r){r.style.display=ok?'none':'block';if(!ok){if(regBad(peer)){restriction('<div style="font-size:30px;line-height:1;margin-bottom:8px">'+(REG[peer].d?'🗑️':'🚫')+'</div><div style="font-weight:800;font-size:16px;color:var(--text);margin-bottom:4px">'+regWhy(peer)+'</div><div style="font-size:13px">You can’t message or call this user.</div>')}else if(isBlocked(peer)){restriction('You have blocked this user. <button class="pill" data-act="unblock" data-id="'+esc(peer)+'">Unblock</button>')}else if(((users()[peer]||{}).bk||[]).includes(me)){restriction('<div style="font-size:30px;line-height:1;margin-bottom:8px">🚫</div><div style="font-weight:800;font-size:16px;color:var(--text);margin-bottom:4px">This user has blocked you</div><div style="font-size:13px">You can’t message, call or send files to them.</div>')}else{const pm0=(users()[peer]||{}).pm;restriction('<div style="font-size:30px;line-height:1;margin-bottom:8px">🔒</div><div style="font-weight:800;font-size:16px;color:var(--text);margin-bottom:4px">This user has restricted incoming messages</div><div style="font-size:13px">'+(pm0==='contacts'?'They only accept messages from people they wrote to first.':'You can’t message them right now.')+'</div>')}}}$('#composer').style.display=ok?'flex':'none';document.querySelectorAll('[data-act=callA],[data-act=callV]').forEach(b=>{b.style.display=ok?'':'none'})}
 const PLN=v=>({all:t('pAll'),contacts:t('pContacts'),none:t('pNone')}[v]||v);
 function privSheet(kind){const cur=privOf()[kind];openSheet(`<div class="bar" style="justify-content:space-between"><b>${t(kind==='msg'?'privMsg':'privSeen')}</b><button class="ibtn" data-act="close">${ic('close')}</button></div><div class="grp">${['all','contacts','none'].map(x=>`<div class="r2" data-act="privSet" data-id="${kind}" data-v="${x}"><div class="grow"><b>${PLN(x)}</b></div><span style="color:var(--a);font-weight:900">${cur===x?'✓':''}</span></div>`).join('')}</div>`)}
 function privSet(kind,v){const pv=privOf();pv[kind]=v;localStorage['psPriv_'+me]=JSON.stringify(pv);closeSheet();renderProfile();if(fam){const go=()=>{try{pubHello();pingSeen.h=0;pingSeen(true)}catch(e){}};go();setTimeout(go,4000);setTimeout(go,15000)}}
@@ -7117,7 +7153,55 @@ const _dm=drawMsgs;drawMsgs=function(){const ml=document.getElementById('ml'),be
 function decRows(){try{document.querySelectorAll('#clist .chat').forEach(r=>{const k=r.dataset.chat,u=r.dataset.person||(k&&peerOf(k));if(!u||u===me||u===SYSU)return;const b=r.querySelector(':scope>div b');if(!b)return;const p=(peerGf(u)||{}).pin||'';if(b.__arevGiftPin===p)return;b.__arevGiftPin=p;b.querySelectorAll('.agpin').forEach(z=>z.remove());if(p)b.insertAdjacentHTML('beforeend',pinTag(p))})}catch(e){}}
 const _dcl=__drawChatListRaw;__drawChatListRaw=function(){const r=_dcl.apply(this,arguments);decRows();return r};
 const _dpp=drawPeople;drawPeople=function(){const r=_dpp.apply(this,arguments);decRows();return r};
-const _cm2=chatMenu;chatMenu=function(k){_cm2.apply(this,arguments);try{const u=peerOf(k);if(view!=='chat'||u===SYSU)return;const g=document.querySelector('#sheetBox .grp');if(!g)return;
+// The chat-list action sheet keeps the original eight action dispatchers.
+function compactChatActions(k,g){
+ const u=peerOf(k),sheet=$('#sheet'),header=$('#sheetBox .bar');if(!sheet||!header||!g||u===me||u===SYSU)return;
+ const langIndex=['en','ru','hy','el','ar'].indexOf(lang);
+ const w=values=>values[langIndex]||values[0];
+ const labels={
+  title:['Chat actions','Действия с чатом','Զրույցի գործողություններ','Ενέργειες συνομιλίας','إجراءات الدردشة'],
+  close:['Close','Закрыть','Փակել','Κλείσιμο','إغلاق'],
+  alias:[['Rename contact','Изменить имя','Փոխել անունը','Αλλαγή ονόματος','تغيير الاسم'],['Only you see it','Видно только вам','Տեսանելի է միայն ձեզ','Μόνο εσείς το βλέπετε','ظاهر لك فقط']],
+  pin:[['Pin chat','Закрепить','Ամրացնել','Καρφίτσωμα','تثبيت الدردشة'],['Move to the top','В начало списка','Ցանկի վերևում','Στην αρχή της λίστας','أعلى القائمة']],
+  unpin:[['Unpin chat','Открепить','Ապամրացնել','Ξεκαρφίτσωμα','إلغاء التثبيت'],['Restore list order','Вернуть обычный порядок','Վերականգնել հերթականությունը','Επαναφορά σειράς','استعادة ترتيب القائمة']],
+  mute:[['Mute notifications','Отключить уведомления','Անջատել ծանուցումները','Σίγαση ειδοποιήσεων','كتم الإشعارات'],['Only this chat','Только этот чат','Միայն այս զրույցը','Μόνο αυτή η συνομιλία','لهذه الدردشة فقط']],
+  unmute:[['Unmute notifications','Включить уведомления','Միացնել ծանուցումները','Άρση σίγασης','تفعيل الإشعارات'],['Only this chat','Только этот чат','Միայն այս զրույցը','Μόνο αυτή η συνομιλία','لهذه الدردشة فقط']],
+  archive:[['Archive','В архив','Արխիվացնել','Αρχειοθέτηση','أرشفة'],['Hide from the main list','Скрыть из списка','Թաքցնել ցանկից','Απόκρυψη από τη λίστα','إخفاء من القائمة']],
+  unarchive:[['Restore from archive','Из архива','Վերադարձնել արխիվից','Επαναφορά από αρχείο','إخراج من الأرشيف'],['Return to the list','Вернуть в список','Վերադարձնել ցանկ','Επιστροφή στη λίστα','إعادة إلى القائمة']],
+  report:[['Report','Пожаловаться','Բողոքել','Αναφορά','إبلاغ'],['Report a violation','Сообщить о нарушении','Հայտնել խախտման մասին','Αναφορά παράβασης','الإبلاغ عن مخالفة']],
+  block:[['Block','Заблокировать','Արգելափակել','Αποκλεισμός','حظر'],['Stop receiving messages','Не получать сообщения','Չստանալ հաղորդագրություններ','Διακοπή λήψης μηνυμάτων','إيقاف استلام الرسائل']],
+  unblock:[['Unblock','Разблокировать','Ապաարգելափակել','Άρση αποκλεισμού','إلغاء الحظر'],['Allow messages again','Разрешить сообщения','Կրկին թույլատրել հաղորդագրությունները','Να επιτρέπονται μηνύματα','السماح بالرسائل مجددًا']],
+  local:[['Delete for me','Удалить у себя','Ջնջել ինձ մոտ','Διαγραφή για εμένα','حذف لدي'],['The other person keeps it','У собеседника останется','Զրուցակցի մոտ կմնա','Ο συνομιλητής τη διατηρεί','تبقى لدى الطرف الآخر']],
+  both:[['Delete for both','Удалить у обоих','Ջնջել երկուսի մոտ','Διαγραφή και για τους δύο','حذف لدى الطرفين'],['For you and the other person','У вас и у собеседника','Ձեզ և զրուցակցին մոտ','Για εσάς και τον συνομιλητή','لديك ولدى الطرف الآخر']]
+ };
+ const archiveIcon='<path d="M3 5h18v4H3zM5 9v11h14V9M10 13h4"/>';
+ const blockedIcon='<circle cx="12" cy="12" r="8.5"/><path d="m6 6 12 12"/>';
+ const bothIcon='<path d="M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m3 4 6 6m0-6-6 6"/>';
+ const glyph=path=>'<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+path+'</svg>';
+ const specs=[
+  ['[data-gf="alias"]','alias',ic('pen')],
+  ['[data-act="chatPin"]',pinnedC(k)?'unpin':'pin',ic('pin')],
+  ['[data-gf="mute"]',(J('psMute_'+me,[])||[]).includes(u)?'unmute':'mute',themedSettingGlyph('mute')],
+  ['[data-act="chatArch"]',isArch(k)?'unarchive':'archive',glyph(archiveIcon)],
+  ['[data-act="chatReport"]','report',themedSettingGlyph('report')],
+  ['[data-act="chatBlock"]',isBlocked(u)?'unblock':'block',glyph(blockedIcon)],
+  ['[data-act="chatDelMe"]','local',ic('trash')],
+  ['[data-act="chatDelBoth"]','both',glyph(bothIcon)]
+ ];
+ const rows=specs.map(([selector])=>g.querySelector(selector));if(rows.some(x=>!x)||g.children.length!==rows.length)return;
+ const title=header.querySelector('b'),close=header.querySelector('[data-act="close"]');if(!title||!close)return;
+ const heading=document.createElement('div'),caption=document.createElement('small');heading.className='arev-actions-heading';caption.dataset.nt='';caption.textContent=w(labels.title);title.dataset.nt='';heading.append(title,caption);header.prepend(heading);header.classList.add('arev-actions-header');header.style.removeProperty('justify-content');close.setAttribute('aria-label',w(labels.close));
+ rows.forEach((old,i)=>{
+  const [,key,svg]=specs[i],btn=document.createElement('button');btn.type='button';
+  for(const a of old.attributes)btn.setAttribute(a.name,a.value);
+  btn.className='r2 arev-action-row'+(i>=6?' arev-action-danger':'');
+  if(i===6)btn.classList.add('arev-action-separator');
+  const [name,detail]=labels[key];btn.innerHTML='<span class="ico" aria-hidden="true">'+svg+'</span><span class="grow"><b data-nt>'+esc(w(name))+'</b><small data-nt>'+esc(w(detail))+'</small></span>';
+  old.replaceWith(btn);
+ });
+ sheet.classList.add('arev-chat-actions');g.classList.add('arev-actions-menu');
+}
+const _cm2=chatMenu;chatMenu=function(k){_cm2.apply(this,arguments);try{const u=peerOf(k),g=document.querySelector('#sheetBox .grp');if(!g)return;if(view==='chats'){compactChatActions(k,g);return}if(view!=='chat'||u===SYSU)return;
  $('#sheet')?.classList.add('arev-chat-actions');g.querySelectorAll('[data-gf="mute"]').forEach(x=>x.remove());
  g.insertAdjacentHTML('afterbegin',`<div class="r2" data-ag="shop" data-u="${esc(u)}"><div class="ico agmenu-ico" style="background:linear-gradient(135deg,#ffd34d,#ff8a3d)">${bi('gift')}</div><div class="grow"><b>${esc(tr('Отправить подарок','Send a gift'))}</b></div></div>`)}catch(e){}};
 try{new MutationObserver(()=>{document.body.classList.toggle('agopen',!!document.querySelector('.agov,.agfx'));agSweep();agSweepProfiles()}).observe(document.body,{childList:true})}catch(e){}
@@ -7305,7 +7389,7 @@ document.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest
 const b=e.target.closest&&e.target.closest('[data-ib]');if(b){e.preventDefault();const o=document.getElementById('ibr');if(b.dataset.ib==='x')close();else if(o)window.open(o.dataset.u,'_blank','noopener')}},true);
 })();
 </script>
-<link rel="stylesheet" href="js/aurora.css?v=218-messenger">
+<link id="arevAppearanceStyles" rel="stylesheet" href="js/aurora.css?v=219-messenger">
 <style id="vivoFlatLoginCss">
 html body #auth #pageLogin.vivo-flat-login {position:relative;width:min(100%,436px);height:100%;min-height:360px;align-self:stretch;display:grid;grid-template-rows:minmax(0,1.1fr) auto minmax(0,.64fr) auto;grid-template-columns:100%;padding:12px 10px max(16px,env(safe-area-inset-bottom));margin:0;background:transparent!important;border:0!important;box-shadow:none!important;border-radius:0!important}
 html body #auth #pageLogin[hidden],html body #auth #pageLogin.hidden{display:none!important}
