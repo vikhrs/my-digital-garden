@@ -1561,3 +1561,22 @@ html[dir="rtl"] #arevChatVerify .arev-verify-header>.ibtn svg{transform:scaleX(-
 #arevChatVerify .arev-verify-note{font-size:12px;margin:13px 0 0}
 #arevChatVerify .arev-verify-warning{color:var(--ar-alert,var(--red,#ff7185))!important}
 #arevChatVerify .arev-verify-confirmed{color:var(--ar-accent,var(--a))!important}
+
+/* The menu opened from the conversation header uses the same visual language
+   as the chat-list sheet, but retains its own seven original actions. */
+html[data-theme][data-theme] body #sheet.arev-chat-actions .arev-inner-actions-header{
+  gap:10px;margin-bottom:10px;
+}
+html[data-theme][data-theme] body #sheet.arev-chat-actions .arev-inner-actions-header .arev-actions-avatar{
+  flex:0 0 38px;display:grid;place-items:center;
+}
+html[data-theme][data-theme] body #sheet.arev-chat-actions .arev-inner-actions-header .arev-actions-avatar .av{
+  box-shadow:none!important;border-radius:50%!important;
+}
+html[data-theme][data-theme] body #sheet.arev-chat-actions .arev-actions-menu.arev-inner-actions .arev-action-row{
+  min-height:50px;gap:12px;padding:5px 9px!important;
+}
+/* Keep seasonal particles behind this menu, not on its text and controls. */
+html[data-theme][data-theme] body #sheet.arev-chat-actions:has(.arev-inner-actions){
+ z-index:62!important;
+}

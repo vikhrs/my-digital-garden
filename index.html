@@ -42,7 +42,7 @@ html.arev-web.arev-theme-pending body > :not(#arevThemeRetry):not(script):not(st
 html.arev-web.arev-theme-pending #auth,html.arev-web.arev-theme-pending #app,html.arev-web.arev-theme-pending #auth *,html.arev-web.arev-theme-pending #app * {visibility:hidden!important}
 #arevThemeRetry {position:fixed;inset:auto 16px 24px;z-index:2147483647;min-height:44px;background:var(--arev-first-bg);color:var(--arev-first-text);border:1px solid currentColor;border-radius:22px;padding:12px;font:500 14px system-ui;cursor:pointer}
 </style>
-<link rel="preload" as="style" href="js/aurora.css?v=221-messenger">
+<link rel="preload" as="style" href="js/aurora.css?v=222-messenger">
 <script>
 if(location.protocol==='http:'&&location.hostname==='web.arevchat.com'){
  document.documentElement.style.display='none';
@@ -7201,13 +7201,15 @@ function decRows(){try{document.querySelectorAll('#clist .chat').forEach(r=>{con
 const _dcl=__drawChatListRaw;__drawChatListRaw=function(){const r=_dcl.apply(this,arguments);decRows();return r};
 const _dpp=drawPeople;drawPeople=function(){const r=_dpp.apply(this,arguments);decRows();return r};
 // The chat-list action sheet keeps the original eight action dispatchers.
-function compactChatActions(k,g){
+function compactChatActions(k,g,inside=false){
  const u=peerOf(k),sheet=$('#sheet'),header=$('#sheetBox .bar');if(!sheet||!header||!g||u===me||u===SYSU)return;
  const langIndex=['en','ru','hy','el','ar'].indexOf(lang);
  const w=values=>values[langIndex]||values[0];
  const labels={
   title:['Chat actions','Действия с чатом','Զրույցի գործողություններ','Ενέργειες συνομιλίας','إجراءات الدردشة'],
   close:['Close','Закрыть','Փակել','Κλείσιμο','إغلاق'],
+  gift:[['Send a gift','Отправить подарок','Նվեր ուղարկել','Αποστολή δώρου','إرسال هدية'],['Choose a gift','Выбрать подарок','Ընտրել նվերը','Επιλέξτε δώρο','اختيار هدية']],
+  search:[['Search','Поиск','Որոնում','Αναζήτηση','بحث'],['Messages in this chat','Сообщения в этом чате','Այս զրույցի հաղորդագրությունները','Μηνύματα στη συνομιλία','الرسائل في هذه الدردشة']],
   alias:[['Rename contact','Изменить имя','Փոխել անունը','Αλλαγή ονόματος','تغيير الاسم'],['Only you see it','Видно только вам','Տեսանելի է միայն ձեզ','Μόνο εσείς το βλέπετε','ظاهر لك فقط']],
   pin:[['Pin chat','Закрепить','Ամրացնել','Καρφίτσωμα','تثبيت الدردشة'],['Move to the top','В начало списка','Ցանկի վերևում','Στην αρχή της λίστας','أعلى القائمة']],
   unpin:[['Unpin chat','Открепить','Ապամրացնել','Ξεκαρφίτσωμα','إلغاء التثبيت'],['Restore list order','Вернуть обычный порядок','Վերականգնել հերթականությունը','Επαναφορά σειράς','استعادة ترتيب القائمة']],
@@ -7225,7 +7227,15 @@ function compactChatActions(k,g){
  const blockedIcon='<circle cx="12" cy="12" r="8.5"/><path d="m6 6 12 12"/>';
  const bothIcon='<path d="M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m3 4 6 6m0-6-6 6"/>';
  const glyph=path=>'<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+path+'</svg>';
- const specs=[
+ const specs=inside?[
+  ['[data-ag="shop"]','gift',glyph('<path d="M3 8h18v4H3zM5 12v9h14v-9M12 8v13M12 8C7 8 6 6 7 4c1-2 5 0 5 4zm0 0c5 0 6-2 5-4-1-2-5 0-5 4z"/>')],
+  ['[data-gf="alias"]','alias',ic('pen')],
+  ['[data-act="chatSearch"]','search',ic('search')],
+  ['[data-act="chatReport"]','report',themedSettingGlyph('report')],
+  ['[data-act="chatProtection"]','protection',ic('lock')],
+  ['[data-act="chatDelMe"]','local',ic('trash')],
+  ['[data-act="chatDelBoth"]','both',glyph(bothIcon)]
+ ]:[
   ['[data-gf="alias"]','alias',ic('pen')],
   ['[data-act="chatPin"]',pinnedC(k)?'unpin':'pin',ic('pin')],
   ['[data-gf="mute"]',(J('psMute_'+me,[])||[]).includes(u)?'unmute':'mute',themedSettingGlyph('mute')],
@@ -7241,15 +7251,22 @@ function compactChatActions(k,g){
  rows.forEach((old,i)=>{
   const [,key,svg]=specs[i],btn=document.createElement('button');btn.type='button';
   for(const a of old.attributes)btn.setAttribute(a.name,a.value);
-  btn.className='r2 arev-action-row'+(i>=6?' arev-action-danger':'');
-  const [name,detail]=labels[key];btn.innerHTML='<span class="ico" aria-hidden="true">'+svg+'</span><span class="grow"><b data-nt>'+esc(w(name))+'</b><small data-nt>'+esc(w(detail))+'</small></span>';
+  btn.className='r2 arev-action-row'+(['local','both'].includes(key)?' arev-action-danger':'');
+  // Keep the real encryption-verification/legacy protection label chosen
+  // by the original menu, including its locale and transport distinction.
+  const [name,detail]=key==='protection'?[old.querySelector('.grow b').textContent,old.querySelector('.grow small').textContent]:labels[key].map(w);
+  btn.innerHTML='<span class="ico" aria-hidden="true">'+svg+'</span><span class="grow"><b data-nt>'+esc(name)+'</b><small data-nt>'+esc(detail)+'</small></span>';
   old.replaceWith(btn);
  });
  sheet.classList.add('arev-chat-actions');g.classList.add('arev-actions-menu');
+ if(inside){
+  g.classList.add('arev-inner-actions');header.classList.add('arev-inner-actions-header');
+  const avatar=document.createElement('span');avatar.className='arev-actions-avatar';avatar.setAttribute('aria-hidden','true');avatar.innerHTML=av(u,38);header.prepend(avatar);
+ }
 }
 const _cm2=chatMenu;chatMenu=function(k){_cm2.apply(this,arguments);try{const u=peerOf(k),g=document.querySelector('#sheetBox .grp');if(!g)return;if(view==='chats'){compactChatActions(k,g);return}if(view!=='chat'||u===SYSU)return;
  $('#sheet')?.classList.add('arev-chat-actions');g.querySelectorAll('[data-gf="mute"]').forEach(x=>x.remove());
- g.insertAdjacentHTML('afterbegin',`<div class="r2" data-ag="shop" data-u="${esc(u)}"><div class="ico agmenu-ico" style="background:linear-gradient(135deg,#ffd34d,#ff8a3d)">${bi('gift')}</div><div class="grow"><b>${esc(tr('Отправить подарок','Send a gift'))}</b></div></div>`)}catch(e){}};
+ g.insertAdjacentHTML('afterbegin',`<div class="r2" data-ag="shop" data-u="${esc(u)}"><div class="ico agmenu-ico" style="background:linear-gradient(135deg,#ffd34d,#ff8a3d)">${bi('gift')}</div><div class="grow"><b>${esc(tr('Отправить подарок','Send a gift'))}</b></div></div>`);if(u!==me&&!users()[u]?.bot)compactChatActions(k,g,true)}catch(e){}};
 try{new MutationObserver(()=>{document.body.classList.toggle('agopen',!!document.querySelector('.agov,.agfx'));agSweep();agSweepProfiles()}).observe(document.body,{childList:true})}catch(e){}
 (()=>{let last=0;const go=()=>{try{if(me&&fam&&!document.hidden&&Date.now()-last>45000){last=Date.now();pubHello()}}catch(e){}};
  setTimeout(go,6000);setInterval(go,180000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)setTimeout(go,2000)})})();
@@ -7435,7 +7452,7 @@ document.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest
 const b=e.target.closest&&e.target.closest('[data-ib]');if(b){e.preventDefault();const o=document.getElementById('ibr');if(b.dataset.ib==='x')close();else if(o)window.open(o.dataset.u,'_blank','noopener')}},true);
 })();
 </script>
-<link id="arevAppearanceStyles" rel="stylesheet" href="js/aurora.css?v=221-messenger">
+<link id="arevAppearanceStyles" rel="stylesheet" href="js/aurora.css?v=222-messenger">
 <style id="vivoFlatLoginCss">
 html body #auth #pageLogin.vivo-flat-login {position:relative;width:min(100%,436px);height:100%;min-height:360px;align-self:stretch;display:grid;grid-template-rows:minmax(0,1.1fr) auto minmax(0,.64fr) auto;grid-template-columns:100%;padding:12px 10px max(16px,env(safe-area-inset-bottom));margin:0;background:transparent!important;border:0!important;box-shadow:none!important;border-radius:0!important}
 html body #auth #pageLogin[hidden],html body #auth #pageLogin.hidden{display:none!important}

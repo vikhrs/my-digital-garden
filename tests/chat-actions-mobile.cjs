@@ -36,7 +36,7 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
   await page.locator('#sheet.arev-chat-actions .arev-actions-menu').waitFor({timeout:5000}).catch(async e=>{console.log('MENU DEBUG',await page.evaluate(()=>({view,chat,me,sheet:$('#sheet')?.outerHTML.slice(0,5000),screen:$('#screen').innerText.slice(0,800),menu:chatMenu.toString().slice(0,400)})));throw e});
   const check=async(lang,theme,appearance)=>page.evaluate(({lang:language,theme,appearance,chat})=>{
    lang=language;document.documentElement.dir=language==='ar'?'rtl':'ltr';document.documentElement.dataset.theme=theme;document.documentElement.dataset.appearance=appearance;chatMenu(chat);
-   const box=$('#sheetBox'),menu=box.querySelector('.arev-actions-menu'),items=[...menu.children],b=box.getBoundingClientRect(),r=menu.getBoundingClientRect(),rows=items.map(e=>{const x=e.getBoundingClientRect(),icon=getComputedStyle(e.querySelector('.ico'));return{title:e.querySelector('b').textContent,description:e.querySelector('small').textContent,action:e.dataset.act||e.dataset.gf,type:e.tagName,top:x.top,bottom:x.bottom,left:x.left,right:x.right,height:x.height,borderTop:getComputedStyle(e).borderTopWidth,marginTop:getComputedStyle(e).marginTop,iconColor:icon.color,iconBackground:icon.backgroundImage||icon.backgroundColor,iconBgColor:icon.backgroundColor,iconX:e.querySelector('.ico').getBoundingClientRect().x,textX:e.querySelector('.grow').getBoundingClientRect().x}});
+   const box=$('#sheetBox'),menu=box.querySelector('.arev-actions-menu'),items=[...menu.children],b=box.getBoundingClientRect(),r=menu.getBoundingClientRect(),rows=items.map(e=>{const x=e.getBoundingClientRect(),icon=getComputedStyle(e.querySelector('.ico'));return{title:e.querySelector('b').textContent,description:e.querySelector('small').textContent,action:e.dataset.act||e.dataset.gf||e.dataset.ag,type:e.tagName,top:x.top,bottom:x.bottom,left:x.left,right:x.right,height:x.height,borderTop:getComputedStyle(e).borderTopWidth,marginTop:getComputedStyle(e).marginTop,iconColor:icon.color,iconBackground:icon.backgroundImage||icon.backgroundColor,iconBgColor:icon.backgroundColor,iconX:e.querySelector('.ico').getBoundingClientRect().x,textX:e.querySelector('.grow').getBoundingClientRect().x}});
    return{rows,box:{top:b.top,bottom:b.bottom,client:box.clientHeight,scroll:box.scrollHeight},size:{w:innerWidth,h:innerHeight},dir:getComputedStyle(menu).direction}
   },{lang,theme,appearance,chat});
   const expected=['alias','chatPin','mute','chatArch','chatReport','chatBlock','chatDelMe','chatDelBoth'];
@@ -56,6 +56,30 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
   await page.setViewportSize({width:320,height:400});await page.evaluate(()=>document.documentElement.style.fontSize='24px');await page.evaluate(()=>chatMenu('alice::bobby'));
   const dimensions=await page.locator('#sheetBox').evaluate(e=>({client:e.clientHeight,scroll:e.scrollHeight}));assert(dimensions.scroll>dimensions.client);
   await page.locator('[data-act=chatDelBoth]').scrollIntoViewIfNeeded();const last=await page.locator('[data-act=chatDelBoth]').boundingBox();assert(last.y>=0&&last.y+last.height<=400+1);assert.equal(await page.locator('.arev-actions-menu .arev-action-row').count(),8);
-  assert.equal(legacyCalls,0);console.log('PASS '+checked+' theme/language/RTL checks; mobile long-press; 8 visible rows; cancellation preserves history; small viewport and enlarged text scroll');
+  // Now enter the actual conversation, not just its list context menu.
+  await page.setViewportSize({width:390,height:675});await page.evaluate(()=>{document.documentElement.style.fontSize='';closeSheet();lang='ru';document.documentElement.dir='ltr';theme='dark';document.documentElement.dataset.appearance='ruby';applyAll();openChat(ckey(me,'bobby'))});
+  const openInner=async()=>{await page.locator('.arev-chat-head [data-act="chatMenu"]').tap();await page.locator('.arev-inner-actions').waitFor()};
+  await openInner();
+  const inside=['shop','alias','chatSearch','chatReport','chatProtection','chatDelMe','chatDelBoth'];
+  let innerChecks=0;
+  for(const mode of ['dark','light'])for(const appearance of ['winter','graphite','ocean','violet','sand','ruby'])for(const language of ['ru','ar']){
+   const v=await check(language,mode,appearance);assert.deepEqual(v.rows.map(x=>x.action),inside);assert(v.rows.every(x=>x.type==='BUTTON'&&x.description.length>0&&x.height>=42&&x.top>=Math.max(0,v.box.top)-1&&x.bottom<=Math.min(v.box.bottom,v.size.h)+1&&x.left>=-1&&x.right<=v.size.w+1),JSON.stringify({mode,appearance,language,...v}));
+   assert.equal(new Set(v.rows.map(x=>x.iconColor+'|'+x.iconBackground+'|'+x.iconBgColor)).size,1);assert(v.rows.every(x=>x.borderTop==='0px'&&x.marginTop==='0px'));assert(v.rows.every(x=>language==='ar'?x.iconX>x.textX:x.iconX<x.textX));assert(v.box.scroll<=v.box.client+2);innerChecks++;
+  }
+  for(const language of ['en','hy','el']){const v=await check(language,'dark','ruby');assert.deepEqual(v.rows.map(x=>x.action),inside);assert(v.rows.every(x=>x.bottom<=Math.min(v.box.bottom,v.size.h)+1));innerChecks++}
+  await check('ru','dark','ruby');
+  if(process.env.AREV_UI_SCREENSHOTS)await page.screenshot({path:process.env.AREV_UI_SCREENSHOTS+'/inner-menu-ruby.png'});
+  // Verify all seven original destinations without sending a gift, report, or deleting data.
+  await page.locator('.arev-inner-actions [data-ag=shop]').tap();await page.locator('.agov.ag-shop').waitFor();await page.locator('.agov.ag-shop [data-ag=close]').first().tap();await page.locator('.agov.ag-shop').waitFor({state:'detached'});
+  await openInner();await page.locator('.arev-inner-actions [data-gf=alias]').tap();await page.locator('#aliasIn').waitFor();await page.locator('#sheetBox [data-act=close]').tap();
+  await openInner();await page.locator('.arev-inner-actions [data-act=chatSearch]').tap();await page.locator('#cqIn').waitFor();await page.locator('#cqX').tap();
+  await openInner();await page.locator('.arev-inner-actions [data-act=chatReport]').tap();await page.locator('#crForm').waitFor();await page.locator('#sheetBox [data-act=close]').tap();
+  await openInner();await page.locator('.arev-inner-actions [data-act=chatProtection]').tap();await page.locator('#arevSafetyCode').waitFor();assert.match(await page.locator('#arevSafetyCode').getAttribute('aria-label'),/^\d{60}$/);await page.locator('#arevChatVerify [data-act=close]').tap();
+  await openInner();await page.locator('.arev-inner-actions [data-act=chatDelMe]').tap();await page.locator('[data-n="1"]').waitFor();await page.locator('[data-n="1"]').tap();
+  await page.locator('.arev-inner-actions').waitFor();await page.locator('.arev-inner-actions [data-act=chatDelBoth]').tap();await page.locator('[data-n="1"]').waitFor();await page.locator('[data-n="1"]').tap();
+  assert.equal(await page.evaluate(()=>msgs('alice::bobby').some(m=>m.id==='fixture-message')),true);
+  await page.setViewportSize({width:320,height:400});await page.evaluate(()=>{document.documentElement.style.fontSize='24px';chatMenu(ckey(me,'bobby'))});
+  const tiny=await page.locator('#sheetBox').evaluate(e=>({client:e.clientHeight,scroll:e.scrollHeight}));assert(tiny.scroll>tiny.client);await page.locator('.arev-inner-actions [data-act=chatDelBoth]').scrollIntoViewIfNeeded();assert.equal(await page.locator('.arev-inner-actions .arev-action-row').count(),7);
+  assert.equal(legacyCalls,0);console.log('PASS '+checked+' list and '+innerChecks+' inner-menu theme/language/RTL checks; all seven inner actions open their real destinations; delete cancelled; small viewport and larger type scroll');
  }finally{await browser?.close();f.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});
