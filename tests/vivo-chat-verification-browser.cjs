@@ -24,7 +24,7 @@ await a.locator('#arevOtherCode').fill(codeB.match(/.{5}/g).join(' '));await a.l
 await a.waitForFunction(()=>$('#arevVerifyStatus')?.classList.contains('arev-verify-confirmed'));
 assert.match(await b.locator('#arevVerifyStatus').innerText(),/не сверён/);
 await a.locator('#arevChatVerify [data-act="close"]').tap();
-await a.locator('.arev-chat-head [data-act="chatMenu"]').tap();await a.locator('[data-act="chatProtection"]').tap();await a.waitForFunction(()=>$('#arevVerifyStatus')?.classList.contains('arev-verify-confirmed'));
+await a.locator('.arev-inner-actions').waitFor();await a.locator('[data-act="chatProtection"]').tap();await a.waitForFunction(()=>$('#arevVerifyStatus')?.classList.contains('arev-verify-confirmed'));
 if(process.env.AREV_UI_SCREENSHOTS)await a.screenshot({path:process.env.AREV_UI_SCREENSHOTS+'/verification-confirmed.png'});
 await a.setViewportSize({width:320,height:680});await a.evaluate(()=>{lang='ar';document.documentElement.dir='rtl';document.documentElement.dataset.appearance='sand';theme='light';applyAll();chatVerificationOpen('bobby')});
 await a.waitForFunction(()=>$('#arevVerifyStatus')?.classList.contains('arev-verify-confirmed'));
