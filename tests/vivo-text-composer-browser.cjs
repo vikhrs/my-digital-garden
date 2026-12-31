@@ -44,6 +44,22 @@ await a.evaluate(()=>{const field=$('#cIn'),button=$('#sendB'),r=button.getBound
 await b.waitForFunction(()=>msgs(chat).some(m=>m.text==='iPad blurred touch identifier zero'),{},{timeout:10000});
 assert.equal(await b.evaluate(()=>msgs(chat).filter(m=>m.text==='iPad blurred touch identifier zero').length),1);
 assert(await a.evaluate(()=>document.documentElement.classList.contains('arev-kb-chat')));
+// iPad's WebKit can deliver only the initial contact and cancel the rest.
+// Exercise both event orders, touch-only and pointer-only, with no native
+// release; all cases should commit a single draft with focus retained.
+await a.evaluate(()=>{Object.defineProperty(navigator,'platform',{configurable:true,value:'MacIntel'});Object.defineProperty(navigator,'maxTouchPoints',{configurable:true,value:5})});
+for(const mode of ['pointer-only','touch-only','pointer-touch','touch-pointer']){
+ const message='iPad early activation '+mode;
+ await a.locator('#cIn').fill(message);await a.locator('#cIn').focus();
+ await a.evaluate(mode=>{const button=$('#sendB'),r=button.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2;const point={identifier:0,target:button,clientX:x,clientY:y,screenX:x,screenY:y};const pointer=type=>button.dispatchEvent(new PointerEvent(type,{bubbles:true,cancelable:true,pointerId:54,pointerType:'touch',isPrimary:true,button:0,clientX:x,clientY:y,screenX:x,screenY:y}));const touch=(type,active)=>{const ev=new Event(type,{bubbles:true,cancelable:true});Object.defineProperties(ev,{changedTouches:{value:[point]},touches:{value:active?[point]:[]}});button.dispatchEvent(ev)};if(mode==='pointer-only')pointer('pointerdown');if(mode==='touch-only')touch('touchstart',true);if(mode==='pointer-touch'){pointer('pointerdown');touch('touchstart',true)}if(mode==='touch-pointer'){touch('touchstart',true);pointer('pointerdown')}pointer('pointercancel');touch('touchcancel',false)},mode);
+ await b.waitForFunction(msg=>msgs(chat).some(m=>m.text===msg),message,{timeout:10000});
+ assert.equal(await b.evaluate(msg=>msgs(chat).filter(m=>m.text===msg).length,message),1);await a.waitForFunction(()=>$('#cIn').value==='');
+ assert.equal(await a.evaluate(()=>document.activeElement.id),'cIn');
+}
+await a.locator('#cIn').fill('Do not send by touching input');
+await a.locator('#cIn').tap();assert.equal(await a.locator('#cIn').inputValue(),'Do not send by touching input');assert.equal(await a.evaluate(()=>msgs(chat).filter(m=>m.text==='Do not send by touching input').length),0);
+await a.locator('#cIn').fill('');await a.evaluate(()=>{delete navigator.platform;delete navigator.maxTouchPoints});
+console.log('PASS iPad initial-contact-only sends, canceled release, both event orders, no accidental tap on input');
 await a.evaluate(()=>{window.removeEventListener('click',window.__lostClick,true);delete visualViewport.height;delete visualViewport.offsetTop;delete visualViewport.pageTop;visualViewport.dispatchEvent(new Event('resize'));$('#cIn').blur()});
 await a.waitForFunction(()=>!document.documentElement.classList.contains('arev-kb-chat'));
 await a.evaluate(()=>{$('#ml').scrollTop=$('#ml').scrollHeight*.32;});
