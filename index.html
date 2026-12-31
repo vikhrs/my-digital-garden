@@ -844,13 +844,13 @@ if(typeof window.AndroidHost?.launchShellRendered==='function'){
   </div>
   </section>
   <script defer src="js/vivo-device-vault.js?v=230-messenger"></script>
-  <script defer src="js/vivo-transport.js?v=232-messenger"></script>
-  <script defer src="js/vivo-original-chat.js?v=232-messenger"></script>
+  <script defer src="js/vivo-transport.js?v=234-messenger"></script>
+  <script defer src="js/vivo-original-chat.js?v=234-messenger"></script>
   <script defer src="js/vivo-original-settings.js?v=209-profile-rewards"></script>
   <script defer src="js/vivo-original-gifts.js?v=210-ticket-confirmation"></script>
   <script defer src="js/vivo-original-stories.js?v=original-vivo-1"></script>
   <script defer src="js/vivo-original-favorites.js?v=215-local-history"></script>
-  <script defer src="js/vivo-original-bindings.js?v=233-messenger"></script>
+  <script defer src="js/vivo-original-bindings.js?v=234-messenger"></script>
   <script defer src="js/vivo-original-backup.js?v=212-chat-data"></script>
   <script defer src="js/vivo-original-backup-ui.js?v=231-messenger"></script>
   <script defer src="js/vivo-original-push.js?v=original-vivo-1"></script>
@@ -919,7 +919,7 @@ html.arev-pip #call.arev-camera-off video#lv{visibility:hidden!important}
 #arevIncomingCall .arev-incoming-hint{margin:0;color:#b9c9e8;font-size:15px;line-height:1.35}
 #arevIncomingCall .arev-incoming-actions{display:flex;justify-content:space-around;align-items:flex-start;width:100%;max-width:440px;gap:16px;flex:none}
 #arevIncomingCall .arev-incoming-action{appearance:none;display:flex;flex:1 1 0;min-width:0;align-items:center;flex-direction:column;gap:10px;padding:2px 3px;border:0;border-radius:18px;background:transparent;color:#e7edfc;font-family:inherit;font-size:14px;font-weight:650;line-height:1.3;cursor:pointer;touch-action:manipulation;box-shadow:none!important}
-#arevIncomingCall .arev-incoming-action:focus-visible{outline:2px solid #dce7ff;outline-offset:3px}
+#arevIncomingCall .arev-incoming-action:focus{outline:none!important}#arevIncomingCall .arev-incoming-action:focus-visible .arev-incoming-disc{outline:2px solid #dce7ff;outline-offset:4px}
 #arevIncomingCall .arev-incoming-disc{display:grid;place-items:center;width:70px;height:70px;flex:none;border-radius:50%;color:#fff;background:linear-gradient(145deg,#ff6a74,#dc3651);box-shadow:0 6px 18px #0003,inset 0 1px 0 #ffffff35;transition:transform .12s}
 #arevIncomingCall [data-incoming="accept"] .arev-incoming-disc{background:linear-gradient(145deg,#28d48e,#0ca766)}
 #arevIncomingCall .arev-incoming-action:active .arev-incoming-disc{transform:scale(.94)}
@@ -3113,35 +3113,30 @@ else if(d.t==='ack'){const k=ckey(me,u),a=msgs(k),m=a.find(x=>x.id===d.id);if(m&
 
 /* ---- ringtones ---- */
 let ac=null,ringTimer=null;
-function audioCtx(){if(!ac){const C=window.AudioContext||window.webkitAudioContext;ac=new C()}if(ac.state!=='running'&&ac.state!=='closed')void ac.resume().catch(()=>{});return ac}
+function audioCtx(){if(!ac||ac.state==='closed'){const C=window.AudioContext||window.webkitAudioContext;ac=new C()}if(ac.state!=='running'&&ac.state!=='closed')void ac.resume().catch(()=>{});return ac}
 function ntfSnd(){try{const c=audioCtx();if(c.state==='suspended')c.resume();const t0=c.currentTime;[[880,0,.11],[1174.7,.13,.16]].forEach(([f,d,vl])=>{const o=c.createOscillator(),g=c.createGain();o.type='sine';o.frequency.value=f;g.gain.setValueAtTime(0,t0+d);g.gain.linearRampToValueAtTime(vl,t0+d+.015);g.gain.exponentialRampToValueAtTime(.0001,t0+d+.32);o.connect(g).connect(c.destination);o.start(t0+d);o.stop(t0+d+.34)})}catch(e){}}
-function beep(freq,dur,vol){try{const c=audioCtx(),o=c.createOscillator(),g=c.createGain(),n=c.currentTime;o.type='sine';o.frequency.value=freq;g.gain.setValueAtTime(0,n);g.gain.linearRampToValueAtTime(vol,n+.03);g.gain.setValueAtTime(vol,n+dur-.05);g.gain.linearRampToValueAtTime(0,n+dur);o.connect(g);g.connect(c.destination);o.start(n);o.stop(n+dur);return o}catch(e){}}
+function beep(freq,dur,vol){try{const c=audioCtx();if(c.state!=='running')return null;const o=c.createOscillator(),g=c.createGain(),n=c.currentTime;o.type='sine';o.frequency.value=freq;g.gain.setValueAtTime(0,n);g.gain.linearRampToValueAtTime(vol,n+.03);g.gain.setValueAtTime(vol,n+dur-.05);g.gain.linearRampToValueAtTime(0,n+dur);o.connect(g);g.connect(c.destination);o.start(n);o.stop(n+dur);return o}catch(e){}}
 let rbEl=null,rbUrl=null;
 function rbWav(){if(rbUrl)return rbUrl;const sr=16000,tn=4.0,gp=0.2,n=Math.round(sr*(tn+gp)),b=new ArrayBuffer(44+n*2),v=new DataView(b),w=(o,t)=>{for(let i=0;i<t.length;i++)v.setUint8(o+i,t.charCodeAt(i))};w(0,'RIFF');v.setUint32(4,36+n*2,true);w(8,'WAVE');w(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,sr,true);v.setUint32(28,sr*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);w(36,'data');v.setUint32(40,n*2,true);const mel=[[523.25,0],[659.25,.18],[783.99,.36],[1046.5,.54],[783.99,.9],[1046.5,1.08],[1318.5,1.26],[1046.5,1.62],[783.99,2.0],[659.25,2.18],[783.99,2.36],[1046.5,2.54]];
 for(let i=0;i<n;i++){const t=i/sr;let x=0;for(const [f,s0] of mel){const lt=t-s0;if(lt>=0&&lt<1.2){x+=(Math.sin(2*Math.PI*f*lt)+.3*Math.sin(2*Math.PI*f*2*lt)*Math.exp(-lt*8))*Math.exp(-lt*5)*Math.min(1,lt/.004)*.26}}x=Math.max(-1,Math.min(1,x));v.setInt16(44+i*2,Math.round(x*32767),true)}rbUrl=URL.createObjectURL(new Blob([b],{type:'audio/wav'}));return rbUrl}
 function rbStop(){if(rbEl){try{rbEl.pause()}catch(e){}rbEl=null}}
-function rbStart(){rbStop();const fb=()=>{if(rbEl===el&&!ringTimer){const p=()=>beep(425,1,.5);p();ringTimer=setInterval(p,3500)}};let el;try{el=rbEl=new Audio(rbWav());el.loop=true;el.volume=1;const pr=el.play();if(pr&&pr.catch)pr.catch(fb)}catch(e){el=rbEl;fb()}}
-let outRingOsc=null;
-function startWebRingback(){
- let el;
- const fallback=()=>{
-  if(rbEl!==el||ringTimer)return;
-  rbStop();
-  const pulse=()=>{outRingOsc=beep(425,1,.42)};
-  pulse();ringTimer=setInterval(pulse,4000);
- };
- try{
-  el=new Audio('assets/audio/arev-ringback.mp3');rbEl=el;el.loop=true;el.volume=.85;
-  el.addEventListener('error',fallback,{once:true});
-  Promise.resolve(el.play()).catch(fallback);
- }catch(e){el=rbEl;fallback()}
-}
-function ringStart(kind){ringStop();if(window.AndroidHost){AndroidHost.tone(kind);return;}if(kind==='out'){startWebRingback();return}
-rbStart();if(kind==='in'){try{if(navigator.vibrate)navigator.vibrate([400,200,400,900])}catch(e){}}}
-function ringStop(){if(window.AndroidHost)AndroidHost.tone('off');clearInterval(ringTimer);ringTimer=null;rbStop();try{outRingOsc?.stop()}catch(e){}outRingOsc=null;try{if(navigator.vibrate)navigator.vibrate(0)}catch(e){}}
-addEventListener('pointerdown',()=>{try{audioCtx()}catch(e){}},{once:true});
-
-
+let rbPlayer=null,rbPrimed=false,rbPrimePending=false,ringKind='',ringEpoch=0,ringAttempt=0,outRingOsc=null;
+function stopRingFallback(){clearInterval(ringTimer);ringTimer=null;try{outRingOsc?.stop()}catch(e){}outRingOsc=null}
+function ringPulse(kind){try{outRingOsc?.stop()}catch(e){}outRingOsc=beep(425,1,kind==='out'?.42:.5)}
+function startRingFallback(epoch,kind){if(ringEpoch!==epoch||ringKind!==kind)return;rbStop();if(ringTimer)return;ringPulse(kind);ringTimer=setInterval(()=>{if(ringEpoch===epoch&&ringKind===kind)ringPulse(kind)},kind==='out'?4000:3500)}
+function ringPlayer(src){const el=rbPlayer||(rbPlayer=new Audio(src));if(el.__arevSrc!==src){el.src=src;el.__arevSrc=src}return el}
+function playWebRing(epoch,kind){if(ringEpoch!==epoch||ringKind!==kind)return;const attempt=++ringAttempt;let el;const valid=()=>ringEpoch===epoch&&ringKind===kind&&ringAttempt===attempt;const fallback=()=>{if(valid())startRingFallback(epoch,kind)};try{el=ringPlayer(kind==='out'?'assets/audio/arev-ringback.mp3':rbWav());rbEl=el;el.loop=true;el.muted=false;el.volume=kind==='out'?.85:1;try{el.currentTime=0}catch(e){}el.onerror=fallback;Promise.resolve(el.play()).then(()=>{if(valid())stopRingFallback()}).catch(fallback)}catch(e){fallback()}}
+function ringStart(kind){ringStop();if(window.AndroidHost){AndroidHost.tone(kind);return}ringKind=kind;playWebRing(ringEpoch,kind);if(kind==='in'){try{if(navigator.vibrate)navigator.vibrate([400,200,400,900])}catch(e){}}}
+function ringStop(){if(window.AndroidHost)AndroidHost.tone('off');ringEpoch++;ringAttempt++;ringKind='';stopRingFallback();rbStop();try{if(navigator.vibrate)navigator.vibrate(0)}catch(e){}}
+const AREV_SILENT_RING='data:audio/wav;base64,UklGRnQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YVAAAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgA==';
+function recoverRingAudio(gesture=false){if(window.AndroidHost)return;try{const ctx=audioCtx();if(ctx.state!=='running'&&ctx.state!=='closed')void Promise.resolve(ctx.resume()).then(()=>{if(ringKind&&ringTimer)ringPulse(ringKind)}).catch(()=>{})}catch(e){}if(ringKind){if(ringTimer||!rbEl||rbEl.paused)playWebRing(ringEpoch,ringKind);return}if(!gesture||rbPrimed||rbPrimePending)return;rbPrimePending=true;const epoch=ringEpoch;try{const el=ringPlayer(AREV_SILENT_RING);el.onerror=null;el.loop=false;el.muted=false;el.volume=1;Promise.resolve(el.play()).then(()=>{rbPrimed=true;if(ringEpoch===epoch&&!ringKind)try{el.pause()}catch(e){}}).catch(()=>{}).finally(()=>{rbPrimePending=false})}catch(e){rbPrimePending=false}}
+addEventListener('pointerdown',()=>recoverRingAudio(true),{capture:true,passive:true});
+addEventListener('pointerup',()=>recoverRingAudio(true),{capture:true,passive:true});
+addEventListener('touchend',()=>recoverRingAudio(true),{capture:true,passive:true});
+addEventListener('keydown',()=>recoverRingAudio(true),true);
+addEventListener('focus',()=>{if(ringKind)recoverRingAudio()});
+addEventListener('pageshow',()=>{if(ringKind)recoverRingAudio()});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&ringKind)recoverRingAudio()});
 
 /* calls */
 function mirrorStream(raw){const v=document.createElement('video');v.muted=true;v.playsInline=true;v.srcObject=new MediaStream(raw.getVideoTracks());v.play().catch(()=>{});const cv=document.createElement('canvas'),cx=cv.getContext('2d');let alive=true;const draw=()=>{if(!alive)return;const w=v.videoWidth,h=v.videoHeight;if(w&&h){if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h}cx.setTransform(-1,0,0,1,w,0);cx.drawImage(v,0,0,w,h)}setTimeout(draw,33)};draw();const out=new MediaStream([...cv.captureStream(30).getVideoTracks(),...raw.getAudioTracks()]);const vt=out.getVideoTracks()[0];const st=vt.stop.bind(vt);vt.stop=()=>{alive=false;try{raw.getTracks().forEach(x=>x.stop())}catch(e){}st()};return out}
@@ -3270,7 +3265,7 @@ let cs=null;const earlyIce=Object.create(null),offerOpening=new Map(),signalEnds
 const ICEBASE=[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'},{urls:'stun:stun.cloudflare.com:3478'}];
 function iceCfg(){if(window.AreVOriginalBindings?.active())return {iceServers:Array.isArray(window.__arevOriginalIce)?window.__arevOriginalIce:ICEBASE,iceCandidatePoolSize:2};let x=[];try{x=JSON.parse(localStorage['psTurn_'+me]||'[]')}catch(e){}return {iceServers:ICEBASE.concat(x),iceCandidatePoolSize:2}}
 function sendSig(u,cid,k,d,x){
- const migrated=window.AreVOriginalBindings?.active();if(migrated){const evt=Object.assign({cid,k,d,ts:Date.now()},x||{});void migrated.signal(u,evt).catch(()=>{});return}
+ const migrated=window.AreVOriginalBindings?.active();if(migrated){const evt=Object.assign({cid,k,d,ts:Date.now()},x||{}),owner=me,terminal=['end','decline','busy','ringing'].includes(k);const transmit=async(attempt=0)=>{if(me!==owner||window.AreVOriginalBindings?.active()!==migrated)return;try{await migrated.signal(u,evt)}catch(e){if(terminal&&attempt<3&&!['peer_key_changed','peer_name_changed','device_revoked_or_invalid','account_suspended'].includes(e?.code))setTimeout(()=>void transmit(attempt+1),350*2**attempt)}};void transmit();return}
  const owner=me,relay=fam;if(!owner||!relay)return;
  const evt=Object.assign({t:'csig',from:owner,to:u,cid,k,d,ts:Date.now()},x||{});
  const send=()=>me===owner&&fam===relay?pub(evt):Promise.resolve();
@@ -3464,15 +3459,16 @@ function showIncomingCallScreen(c){
  const owner=me,ownerId=window.__arevOriginalOwnerId;
  const words={en:['Incoming audio call','Incoming video call'],ru:['Входящий аудиозвонок','Входящий видеозвонок'],hy:['Մուտքային աուդիոզանգ','Մուտքային տեսազանգ'],el:['Εισερχόμενη φωνητική κλήση','Εισερχόμενη βιντεοκλήση'],ar:['مكالمة صوتية واردة','مكالمة فيديو واردة']};
  const title=String(c.nick||nickOf(c.u)||c.u||'ArevChat'),el=document.createElement('dialog');
- el.id='arevIncomingCall';el.setAttribute('aria-labelledby','arevIncomingName');el.setAttribute('aria-describedby','arevIncomingType');el.setAttribute('data-nt','');el.setAttribute('lang',lang);el.setAttribute('dir','auto');
+ el.id='arevIncomingCall';el.tabIndex=-1;el.setAttribute('autofocus','');el.style.outline='none';el.setAttribute('aria-labelledby','arevIncomingName');el.setAttribute('aria-describedby','arevIncomingType');el.setAttribute('data-nt','');el.setAttribute('lang',lang);el.setAttribute('dir','auto');
  const action=(accept)=>'<button type="button" class="arev-incoming-action" data-incoming="'+(accept?'accept':'decline')+'"><span class="arev-incoming-disc" aria-hidden="true">'+ic(accept?(c.video?'cam':'phone'):'hang')+'</span><span>'+esc(t(accept?'nbAccept':'nbDecline'))+'</span></button>';
- el.innerHTML='<div class="arev-incoming-layout"><div class="arev-incoming-brand"><img src="assets/icons/arevchat-launch-round.png" alt="">ArevChat</div><div class="arev-incoming-middle"><div class="arev-incoming-avatar" aria-hidden="true">'+av(c.u,106)+'</div><h2 id="arevIncomingName" dir="auto">'+esc(title)+'</h2><p class="arev-incoming-hint" id="arevIncomingType">'+esc((words[lang]||words.en)[c.video?1:0])+'</p></div><div class="arev-incoming-actions" dir="'+(lang==='ar'?'rtl':'ltr')+'">'+action(false)+action(true)+'</div></div>';
+ el.innerHTML='<div class="arev-incoming-layout"><div class="arev-incoming-brand"><img src="assets/icons/arevchat-launch-round.png" alt="">ArevChat</div><div class="arev-incoming-middle"><div class="arev-incoming-avatar" aria-hidden="true">'+av(c.u,106)+'</div><h2 id="arevIncomingName" dir="auto">'+esc(title)+'</h2><p class="arev-incoming-hint" id="arevIncomingType">'+esc((words[lang]||words.en)[c.video?1:0])+'</p></div><div class="arev-incoming-actions" dir="ltr">'+action(true)+action(false)+'</div></div>';
  const valid=()=>pendingCall===c&&me===owner&&window.__arevOriginalOwnerId===ownerId;
  // Back/Escape and outside taps must not dismiss a ringing call silently.
  el.addEventListener('cancel',e=>e.preventDefault());
  el.querySelector('[data-incoming="accept"]').addEventListener('click',()=>{if(valid())void acceptCall()});
  el.querySelector('[data-incoming="decline"]').addEventListener('click',()=>{if(valid())declineCall()});
  document.body.append(el);try{el.showModal()}catch(e){el.setAttribute('open','');el.setAttribute('role','dialog');el.setAttribute('aria-modal','true')}
+ try{el.focus({preventScroll:true})}catch(e){}
  el.__expiry=setTimeout(()=>{if(valid())declineCall(true);else closeIncomingCallScreen()},Math.max(0,(c.expires||Date.now()+45000)-Date.now()));
  el.__scope=setInterval(()=>{if(!valid()){if(pendingCall===c){pendingCall=null;ringStop();if(window.AndroidCall)callRoute('off')}closeIncomingCallScreen()}},300);
 }

@@ -6,7 +6,7 @@ const a=pages.alice,b=pages.bobby;
 for(const [p,own,other] of [[a,'alice','bobby'],[b,'bobby','alice']])await p.evaluate(async({own,other})=>{const peer=await fixtureTransport.lookup(other);const db=users();db[other]={peer:true,hash:'peer:',publicId:peer.id,publicName:other,nick:other,t:Date.now()};saveUsers(db);openChat(ckey(own,other));window.__arevOriginalIce=[]},{own,other});
 const hints={en:['Incoming audio call','Incoming video call'],ru:['Входящий аудиозвонок','Входящий видеозвонок'],hy:['Մուտքային աուդիոզանգ','Մուտքային տեսազանգ'],el:['Εισερχόμενη φωνητική κλήση','Εισερχόμενη βιντεοκλήση'],ar:['مكالمة صوتية واردة','مكالمة فيديو واردة']};
 let count=0;
-for(const [width,height] of [[390,844],[320,400],[844,390]]){
+for(const [width,height] of [[390,844],[320,400],[844,390],[768,1024]]){
  await b.setViewportSize({width,height});
  for(const l of Object.keys(hints))for(const mode of ['dark','light'])for(const appearance of ['winter','graphite','ocean','violet','sand','ruby']){
   const out=await b.evaluate(({l,mode,appearance})=>{
@@ -14,10 +14,10 @@ for(const [width,height] of [[390,844],[320,400],[844,390]]){
    const c={u:'alice',cid:'layout-test',nick:'Very long profile name that should wrap without hiding the two call actions',video:l==='ar',expires:Date.now()+45000,cq:[]};
    pendingCall=c;showIncomingCallScreen(c);
    const d=document.querySelector('#arevIncomingCall'),rect=d.getBoundingClientRect(),buttons=[...d.querySelectorAll('button')],hit=document.elementFromPoint(rect.width/2,rect.height/3);
-   const data={modal:d.matches(':modal'),w:rect.width,h:rect.height,vw:innerWidth,vh:innerHeight,hint:d.querySelector('p').textContent,labels:buttons.map(x=>x.textContent),expected:[t('nbDecline'),t('nbAccept')],visible:buttons.every(x=>{const r=x.getBoundingClientRect();return r.width>=48&&r.height>=48&&r.top>=0&&r.bottom<=innerHeight+1&&r.left>=0&&r.right<=innerWidth+1}),backgroundBlocked:hit?.closest('#arevIncomingCall')===d,scroll:d.scrollHeight-d.clientHeight,overflow:d.scrollWidth-d.clientWidth};
+   const data={modal:d.matches(':modal'),w:rect.width,h:rect.height,vw:innerWidth,vh:innerHeight,hint:d.querySelector('p').textContent,labels:buttons.map(x=>x.textContent),expected:[t('nbAccept'),t('nbDecline')],placement:buttons[0].dataset.incoming==='accept'&&buttons[0].getBoundingClientRect().left<buttons[1].getBoundingClientRect().left,plain:buttons.every(x=>getComputedStyle(x).outlineStyle==='none'),visible:buttons.every(x=>{const r=x.getBoundingClientRect();return r.width>=48&&r.height>=48&&r.top>=0&&r.bottom<=innerHeight+1&&r.left>=0&&r.right<=innerWidth+1}),backgroundBlocked:hit?.closest('#arevIncomingCall')===d,scroll:d.scrollHeight-d.clientHeight,overflow:d.scrollWidth-d.clientWidth};
    closeIncomingCallScreen();pendingCall=null;return data;
   },{l,mode,appearance});
-  assert(out.modal&&out.visible&&out.backgroundBlocked&&out.w===out.vw&&Math.abs(out.h-out.vh)<=1&&out.overflow<=1&&out.scroll<=1,JSON.stringify({l,mode,appearance,width,height,out}));
+  assert(out.placement&&out.plain&&out.modal&&out.visible&&out.backgroundBlocked&&out.w===out.vw&&Math.abs(out.h-out.vh)<=1&&out.overflow<=1&&out.scroll<=1,JSON.stringify({l,mode,appearance,width,height,out}));
   assert.equal(out.hint,hints[l][l==='ar'?1:0]);
   assert.deepEqual(out.labels,out.expected);count++;
  }

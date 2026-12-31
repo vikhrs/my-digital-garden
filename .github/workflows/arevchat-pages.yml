@@ -38,6 +38,9 @@ jobs:
           node tests/vivo-incoming-retry.test.cjs
           node tests/vivo-contract-v6.cjs
           node tests/vivo-realtime-wait.test.cjs
+          node tests/vivo-fast-peer.test.cjs
+          node tests/vivo-fast-commit.test.cjs
+          node tests/vivo-ring-recovery.test.cjs
           node tests/vivo-direct-signaling.test.cjs
           node tests/vivo-local-history.test.cjs
           node tests/vivo-local-favorites.test.cjs
