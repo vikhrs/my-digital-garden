@@ -3,7 +3,7 @@
 
 const names={en:['Aurora','Sunset','Lagoon','Nebula'],ru:['Сияние','Закат','Лагуна','Туманность'],hy:['Բևեռափայլ','Մայրամուտ','Ծովալճակ','Միգամածություն'],el:['Σέλας','Ηλιοβασίλεμα','Λιμνοθάλασσα','Νεφέλωμα'],ar:['الشفق القطبي','الغروب','البحيرة الزرقاء','السديم']};
 const presets=['aurora','sunset','lagoon','nebula'];
-const open=async()=>{await page.locator('.nb[data-view=settings]').tap();await page.locator('.arev-appearance-entry').tap();assert.equal(await page.locator('.arev-style-card').count(),10)};
+const open=async()=>{await page.locator('.nb[data-view=settings]').tap();await page.locator('.arev-appearance-entry').tap();assert.equal(await page.locator('.arev-style-card').count(),6);assert.deepEqual(await page.locator('.arev-style-card').evaluateAll(cards=>cards.map(c=>c.dataset.arevStyle)),['winter','ruby','aurora','sunset','lagoon','nebula'])};
 let switches=0;
 for(const mode of ['dark','light'])for(const [locale,expected] of Object.entries(names)){
  await page.evaluate(({locale,mode})=>{closeSheet();setLang(locale);theme=mode;localStorage.psTheme=mode;applyAll();go('chats')},{locale,mode});
