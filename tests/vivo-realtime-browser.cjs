@@ -37,6 +37,6 @@ const srv=http.createServer(async(req,res)=>{try{
  await a.waitForFunction(()=>msgs(chat).some(m=>m.text==='Hidden chat must not read'&&m.rd),{},{timeout:3000});
  console.log('PASS active chat read receipt '+readLatency+'ms, foreground exit '+offLatency+'ms, re-entry and local reconnect');
 
- await a.evaluate(()=>startCall(false));await b.waitForFunction(()=>pendingCall?.u==='alice',{},{timeout:10000});await a.waitForFunction(()=>call?.ringing===true,{},{timeout:5000});await b.evaluate(()=>declineCall());await a.waitForFunction(()=>!call,{},{timeout:5000});assert(!stats.some(x=>x.endpoint==='/v6/messages/poll'));console.log('PASS actual browser encrypted message delivered in '+latency+'ms on loopback; call received, caller ringback only after receipt, decline propagated; no periodic inbox polling');
+ await a.evaluate(()=>startCall(false));await b.waitForFunction(()=>pendingCall?.u==='alice',{},{timeout:10000});await a.waitForFunction(()=>call?.ringing===true,{},{timeout:5000});await b.evaluate(()=>declineCall());await a.waitForFunction(()=>!call,{},{timeout:5000});assert(stats.some(x=>x.endpoint==='/v6/messages/poll'),'short inbox polling while call is active');console.log('PASS actual browser encrypted message delivered in '+latency+'ms on loopback; call received, caller ringback only after receipt, decline propagated; idle real-time waits, call short-poll fallback');
  }finally{await browser?.close();f.close();srv.closeAllConnections();srv.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

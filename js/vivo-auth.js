@@ -19,7 +19,7 @@ async function json(path,options={},timeout=25000){
   if(res.status===204){connectionInfo.lastOk=Date.now();return null}
   if(!/application\/json/i.test(res.headers.get('content-type')||''))throw Error('The API returned an unexpected response. Check Serveo.');
   const result=await res.json();connectionInfo.lastOk=Date.now();return result;
- }catch(e){if(e&&typeof e==='object')e.arevStage=path;connectionFailure(e);throw e;}
+ }catch(e){if(e&&typeof e==='object')e.arevStage=path;if(!external?.aborted)connectionFailure(e);throw e;}
  finally{clearTimeout(timer);external?.removeEventListener('abort',abort)}
 }
 const persistent=window.AreVPersistentSession.make(json);
