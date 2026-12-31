@@ -209,8 +209,8 @@ function mount(){
    const prepared=body===undefined&&preflight?.get(path);
    if(prepared&&prepared.device===deviceToken)return prepared.promise;
    const active=session;
-   if(persistent.due(active.token))await renewAccess(active);
-   const perform=()=>json(path,{signal:options.signal,method:body===undefined?'GET':'POST',headers:{Authorization:'Bearer '+active.token,...(deviceToken?{'X-Arev-Device':deviceToken}:{}),...(body===undefined?{}:{'Content-Type':'application/json'})},...(body===undefined?{}:{body:JSON.stringify(body)})},options.signal?25000:restorePending&&restoreView?7000:25000);
+   if(!options.keepalive&&persistent.due(active.token))await renewAccess(active);
+   const perform=()=>json(path,{signal:options.signal,keepalive:options.keepalive===true,method:body===undefined?'GET':'POST',headers:{Authorization:'Bearer '+active.token,...(deviceToken?{'X-Arev-Device':deviceToken}:{}),...(body===undefined?{}:{'Content-Type':'application/json'})},...(body===undefined?{}:{body:JSON.stringify(body)})},options.signal?25000:restorePending&&restoreView?7000:25000);
    try{return await perform()}catch(e){
     if(e.httpStatus!==401&&e.code!=='persistent_session_revoked')throw e;
     const before=active.token,after=await renewAccess(active,true);if(after===before)throw e;return perform();
@@ -296,9 +296,9 @@ function mount(){
   let authorized=false,checking=false,retryTimer=0,offlineNotified=false;
   const transport=T.open({profile:p,identity:local,request:async(path,body,deviceToken,options={})=>{
    if(!authorized||!valid())throw Error('Offline. Connect to ArevChat to synchronize.');
-   if(persistent.due(active.token))await renewAccess(active);
+   if(!options.keepalive&&persistent.due(active.token))await renewAccess(active);
    if(!valid()||!authorized)throw Error('Session changed');
-   const perform=()=>json(path,{signal:options.signal,method:body===undefined?'GET':'POST',headers:{Authorization:'Bearer '+active.token,...(deviceToken?{'X-Arev-Device':deviceToken}:{}),...(body===undefined?{}:{'Content-Type':'application/json'})},...(body===undefined?{}:{body:JSON.stringify(body)})});
+   const perform=()=>json(path,{signal:options.signal,keepalive:options.keepalive===true,method:body===undefined?'GET':'POST',headers:{Authorization:'Bearer '+active.token,...(deviceToken?{'X-Arev-Device':deviceToken}:{}),...(body===undefined?{}:{'Content-Type':'application/json'})},...(body===undefined?{}:{body:JSON.stringify(body)})});
    try{return await perform()}catch(e){if(e.httpStatus!==401&&e.code!=='persistent_session_revoked')throw e;const before=active.token,after=await renewAccess(active,true);if(!valid()||!authorized||after===before)throw e;return perform()}
   },store:{get:k=>V.get('vault','original-transport|'+k),put:(k,v)=>V.put('vault','original-transport|'+k,v)}});
   const valid=()=>generation===attempt&&session===active&&B.transport()===transport;
