@@ -24,6 +24,8 @@ const srv=http.createServer(async(req,res)=>{try{
  const sentAt=Date.now();await a.locator('#cIn').fill('Message after dropped call wait');await a.evaluate(()=>sendMsg());await b.waitForFunction(()=>document.querySelector('#ml')?.innerText.includes('Message after dropped call wait'),{},{timeout:3000});console.log('PASS message after call-wait failure',Date.now()-sentAt,'ms on loopback');
  for(const action of ['callA','callV']){const style=await a.locator('[data-act='+action+']').first().evaluate(el=>{el.focus();el.classList.add('arev-pressed');const s=getComputedStyle(el);const info={outline:s.outlineStyle,shadow:s.boxShadow,radius:s.borderRadius,background:s.backgroundColor};el.classList.remove('arev-pressed');return info});assert.equal(style.outline,'none');assert.equal(style.shadow,'none');assert.equal(style.radius,'50%');assert.equal(style.background,'rgba(0, 0, 0, 0)')}
  for(const video of [false,true]){
+  // Drop the first actual candidate envelope (as a proxy/device race might).
+  for(const p of [a,b])await p.evaluate(()=>{if(!window.fixtureOriginalSendSig)window.fixtureOriginalSendSig=sendSig;window.fixtureDroppedIce=0;sendSig=(u,id,k,d,x)=>{if(k==='ice'&&Array.isArray(d)&&d.some(c=>/4610[12]/.test(c.candidate))&&!window.fixtureDroppedIce){window.fixtureDroppedIce++;return}return window.fixtureOriginalSendSig(u,id,k,d,x)}});
   await a.evaluate(video=>startCall(video),video);
   await b.waitForFunction(()=>pendingCall?.u==='alice',{},{timeout:10000});
   assert(await a.evaluate(()=>!/^m=application /m.test(call.pc.localDescription.sdp)),'media-only SDP compatible with earlier client');
@@ -39,7 +41,10 @@ const srv=http.createServer(async(req,res)=>{try{
   assert(pair.every(x=>x.ice>=1&&x.added>=1&&x.rejected===0),JSON.stringify(pair));
   assert(stats.some(x=>x.user===identities[0][0]&&x.endpoint==='/v6/messages/poll'));assert(stats.some(x=>x.user===identities[1][0]&&x.endpoint==='/v6/messages/poll'));
   console.log('PASS '+(video?'video':'audio')+' early and late ICE signals through actual encrypted API, native addIceCandidate accepted',pair);
-  await a.evaluate(()=>endCall());await b.waitForFunction(()=>!call,{},{timeout:8000});
+  assert(await a.evaluate(()=>window.fixtureDroppedIce===1));assert(await b.evaluate(()=>window.fixtureDroppedIce===1));
+  if(video){await b.evaluate(()=>arevFailCall(call));await Promise.all([a,b].map(p=>p.waitForFunction(()=>!call&&$('#arevCallOutcome')?.dataset.kind==='connection',{},{timeout:8000})));console.log('PASS same failure outcome on caller and callee');}
+  else{await b.evaluate(()=>endCall());await a.waitForFunction(()=>!call,{},{timeout:8000});assert.equal(await a.evaluate(()=>!!$('#arevCallOutcome')),false);assert.equal(await b.evaluate(()=>!!$('#arevCallOutcome')),false);}
+
  }
  console.log('PASS call short-poll recovery and direct ICE signaling; test candidates verify native negotiation input only, not RTP media.');
  }finally{await browser?.close();f.close();srv.closeAllConnections();srv.close()}
