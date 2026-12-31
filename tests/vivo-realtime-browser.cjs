@@ -19,6 +19,24 @@ const srv=http.createServer(async(req,res)=>{try{
  for(const [p,own,other] of [[a,'alice','bobby'],[b,'bobby','alice']])await p.evaluate(async({own,other})=>{const peer=await fixtureTransport.lookup(other),db=users();db[other]={peer:true,hash:'peer:',publicId:peer.id,publicName:other,nick:other,t:Date.now()};saveUsers(db);openChat(ckey(own,other));window.__arevOriginalIce=[]},{own,other});
  await new Promise(r=>setTimeout(r,150));assert(stats.some(x=>x.endpoint==='/v6/messages/wait-chat'));assert(stats.some(x=>x.endpoint==='/v6/messages/wait-call'));assert(!stats.some(x=>x.endpoint==='/v6/messages/poll'));
  const started=Date.now();await a.locator('#cIn').fill('Realtime browser message');await a.evaluate(()=>sendMsg());await b.waitForFunction(()=>document.querySelector('#ml')?.innerText.includes('Realtime browser message'),{},{timeout:5000});const latency=Date.now()-started;assert(latency<1500);
+ await a.waitForFunction(()=>msgs(chat).some(m=>m.text==='Realtime browser message'&&m.rd===true),{},{timeout:3000});
+ const readLatency=Date.now()-started;assert(readLatency<2000);
+ await a.waitForFunction(()=>users().bobby?.vivoOnline===true&&$('#onl').textContent.startsWith('●'),{},{timeout:3000});
+ // UI must preserve a fresh explicit peer-online snapshot during local reconnect.
+ assert(await a.evaluate(()=>{window.__arevOriginalOffline=true;chatState();const ok=$('#onl').textContent.startsWith('●');window.__arevOriginalOffline=false;return ok}));
+ // Simulate browser lifecycle events, using the same foreground code paths as Android.
+ const off=Date.now();await b.evaluate(()=>{Object.defineProperty(document,'hidden',{configurable:true,get:()=>true});document.dispatchEvent(new Event('visibilitychange'))});
+ await a.waitForFunction(()=>users().bobby?.vivoOnline===false&&$('#onl').textContent&&!$('#onl').textContent.startsWith('●'),{},{timeout:3000});
+ const offLatency=Date.now()-off;
+ await a.locator('#cIn').fill('Hidden chat must not read');await a.evaluate(()=>sendMsg());
+ await a.waitForFunction(()=>msgs(chat).some(m=>m.text==='Hidden chat must not read'&&m.dl),{},{timeout:3000});
+ assert.equal(await a.evaluate(()=>!!msgs(chat).find(m=>m.text==='Hidden chat must not read')?.rd),false);
+
+ await b.evaluate(()=>{Object.defineProperty(document,'hidden',{configurable:true,get:()=>false});document.dispatchEvent(new Event('visibilitychange'))});
+ await a.waitForFunction(()=>users().bobby?.vivoOnline===true&&$('#onl').textContent.startsWith('●'),{},{timeout:3000});
+ await a.waitForFunction(()=>msgs(chat).some(m=>m.text==='Hidden chat must not read'&&m.rd),{},{timeout:3000});
+ console.log('PASS active chat read receipt '+readLatency+'ms, foreground exit '+offLatency+'ms, re-entry and local reconnect');
+
  await a.evaluate(()=>startCall(false));await b.waitForFunction(()=>pendingCall?.u==='alice',{},{timeout:10000});await a.waitForFunction(()=>call?.ringing===true,{},{timeout:5000});await b.evaluate(()=>declineCall());await a.waitForFunction(()=>!call,{},{timeout:5000});assert(!stats.some(x=>x.endpoint==='/v6/messages/poll'));console.log('PASS actual browser encrypted message delivered in '+latency+'ms on loopback; call received, caller ringback only after receipt, decline propagated; no periodic inbox polling');
  }finally{await browser?.close();f.close();srv.closeAllConnections();srv.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

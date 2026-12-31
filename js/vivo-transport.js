@@ -72,7 +72,7 @@
   async function poll(onMessage,onFailure,options={}){
    if(typeof onMessage!=='function')throw Error('A durable incoming message handler is required');
    const lane=options.lane||'all',path=lane==='call'?'/v6/messages/wait-call':lane==='chat'?'/v6/messages/wait-chat':'/v6/messages/poll';let failedIncoming=failedIncomingLanes.get(lane);if(!failedIncoming){failedIncoming=new Map();failedIncomingLanes.set(lane,failedIncoming)}
-   const r=await req(path,undefined,{signal:options.signal});if(!Array.isArray(r.messages))throw Error('Invalid message response');
+   const r=await req(path,undefined,{signal:options.signal});if(!Array.isArray(r.messages))throw Error('Invalid message response');if(typeof options.onMeta==='function')void Promise.resolve(options.onMeta(r)).catch(()=>{});
    const reporting=typeof onFailure==='function',seen=new Set(r.messages.map(m=>m?.id));for(const key of failedIncoming.keys())if(!seen.has(key))failedIncoming.delete(key);
    let count=0,pending=0,firstError,denial;const acks=[];
    const failed=(e,key,previous)=>{assertActive();if(['device_revoked_or_invalid','device_required','account_suspended','persistent_session_revoked'].includes(e?.code)||e?.httpStatus===401||e?.status===401||e?.message==='API: HTTP 401'){denial=e;return}pending++;if(!firstError)firstError=e;if(reporting&&typeof key==='string'){const attempts=(previous?.attempts||0)+1;failedIncoming.set(key,{attempts,retryAt:Date.now()+Math.min(30000,1000*2**Math.min(5,attempts-1))})}};

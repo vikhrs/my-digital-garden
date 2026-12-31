@@ -16,8 +16,8 @@ await a.waitForFunction(()=>seenText('bobby').startsWith('●'),{},{timeout:8000
 assert(await a.evaluate(()=>Number.isFinite(users().bobby.vivoSeen)));
 // During an account reconnect show the verified last-active timestamp at once,
 // never overwrite the contact's presence with our own "Connecting..." status.
-const cached=await a.evaluate(()=>{const prior=users().bobby.vivoSeen;window.__arevOriginalOffline=true;chatState();const value=$('#onl').textContent;window.__arevOriginalOffline=false;chatState();return {prior,value,online:seenText('bobby')}});
-assert(Number.isFinite(cached.prior)&&cached.value&&cached.value!=='Подключение…'&&!cached.value.startsWith('●')&&cached.online.startsWith('●'),JSON.stringify(cached));
+const cached=await a.evaluate(()=>{const prior=users().bobby.vivoSeen,explicit=users().bobby.vivoOnline;window.__arevOriginalOffline=true;chatState();const value=$('#onl').textContent;window.__arevOriginalOffline=false;chatState();return {prior,value,explicit,online:seenText('bobby')}});
+assert(Number.isFinite(cached.prior)&&cached.value&&cached.value!=='Подключение…'&&(cached.explicit===true?cached.value.startsWith('●'):!cached.value.startsWith('●'))&&cached.online.startsWith('●'),JSON.stringify(cached));
 
 // Reproduce the reported mobile path: open a long chat in the middle,
 // then focus the composer and shrink only the visual viewport as on Safari.

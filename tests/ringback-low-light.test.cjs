@@ -30,7 +30,7 @@ async function run(path) {
  r("ringStart('out');ringStop()");giveDelayedReject(Error());
  await new Promise(resolve=>setImmediate(resolve));
  assert.equal(timers.size,0);assert.equal(log.some(x=>x==='beep'),false);
- assert.match(html,/if\(!window.AndroidHost\)try\{audioCtx\(\)\}catch\(e\)\{\}\s*try\{await getMedia\(video\)/);
+ assert.match(html,path==='index.html'?/if\(!window.AndroidHost\)try\{audioCtx\(\)\}catch\(e\)\{\}const rtcReady=ensureRtcConfig\(\);\s*try\{await getMedia\(video\)/:/if\(!window.AndroidHost\)try\{audioCtx\(\)\}catch\(e\)\{\}\s*try\{await getMedia\(video\)/);
 
  let level=40, highlights=0;const applied=[];
  const fakeVideo={readyState:2,videoWidth:1280,videoHeight:720};
