@@ -851,7 +851,7 @@ if(typeof window.AndroidHost?.launchShellRendered==='function'){
   <script defer src="js/vivo-original-backup-ui.js?v=217-messenger"></script>
   <script defer src="js/vivo-original-push.js?v=original-vivo-1"></script>
   <script defer src="js/vivo-persistent-session.js?v=207-persistent-session"></script>
-  <script defer src="js/vivo-auth.js?v=226-messenger"></script>
+  <script defer src="js/vivo-auth.js?v=227-messenger"></script>
 </div>
 <div class="card hidden" id="pageReg" inert style="display:none!important">
   <div class="logo">ArevChat</div><div class="sub" data-t="register"></div>
@@ -1626,7 +1626,7 @@ window.addEventListener('storage',()=>{if(view==='chat')drawMsgs();else if(view=
 function row(ic_,col,title,sub,act,v){return `<div class="r2" data-act="${act}" ${v?`data-v="${v}"`:''}><div class="ico" style="background:${col}">${ic(ic_)}</div><div class="grow"><b>${title}</b>${sub?`<small>${sub}</small>`:''}</div></div>`}
 function renderProfile(){const u=users()[me]||{},mine=posts().filter(x=>x.user===me).length;
 $('#screen').innerHTML=`<div class="hero">${av(me,104)}<div style="font-size:22px;font-weight:800">${esc(nickOf(me))}${vb(me)}</div><div class="sub" style="margin:2px 0">@${esc(me)}</div>${u.bio?`<div>${esc(u.bio)}</div>`:''}</div>
-<div class="grp">${row('camera','#00e5ff',t('addStory'),'','storyAdd')}${row('pen','#34c759',t('editP'),'','editProfile')}</div>
+<div class="grp">${row('pen','#34c759',t('editP'),'','editProfile')}<div class="r2" data-gf="privnew"><div class="ico" style="background:#2f9bff">${ic('radar')}</div><div class="grow"><b>${esc(t('privT'))}</b></div></div>${row('micoff','#8e8e93',X('Blocked'),'','blockedList')}</div>
 <div class="sub" style="margin:16px 6px 6px">${t('privT')}</div><div class="grp">${row('chat','#34c759',t('privMsg'),PLN(privOf().msg),'privMsg')}${row('radar','#2f9bff',t('privSeen'),PLN(privOf().seen),'privSeen')}</div>`}
 function renderSettings(){const L={en:'English',hy:'Հայերեն',el:'Ελληνικά',ar:'العربية'};
 $('#screen').innerHTML=`<div class="grp"><div class="r2" style="cursor:default">${av(me,56)}<div class="grow"><b style="font-size:17px">${esc(nickOf(me))}${vb(me)}</b><small>@${esc(me)}</small></div></div></div>
@@ -3790,7 +3790,7 @@ else if(u===me){items.push(pn)}
 else{items.push(pn,row('down','#8e8e93',isArch(k)?AT('Вернуть из архива','Restore from archive'):AT('В архив','To archive'),AT('Скрыть чат из основного списка','Hide chat from the main list'),'chatArch',k),rp,row('lock','#ff3b30',isBlocked(u)?'Unblock':'Block','Messages will not be delivered','chatBlock',u),...deleteOptions())}
 if(view==='chat'&&!bot&&u!==me)items.push(...deleteOptions());
 openSheet(`<div class="bar" style="justify-content:space-between"><b>${u===me?t('favT'):esc(nickOf(u))}${u===me?'':vb(u)}</b><button class="ibtn" data-act="close">${ic('close')}</button></div><div class="grp">${items.join('')}</div>`)}
-function blockedSheet(){const l=blkList();openSheet(`${settingsBackHeader(X('Blocked'),'privacy')}<div class="grp">${l.length?l.map(u=>`<div class="r2">${av(u,40)}<div class="grow"><b>${esc(nickOf(u))}${vb(u)}</b><small>@${esc(u)}</small></div><button class="pill" data-act="unblock" data-id="${esc(u)}">Unblock</button></div>`).join(''):'<div class="sub" style="text-align:center">Nobody here</div>'}</div>`)}
+function blockedSheet(){const l=blkList();openSheet(`${settingsBackHeader(X('Blocked'),view==='profile'?'close':'privacy')}<div class="grp">${l.length?l.map(u=>`<div class="r2">${av(u,40)}<div class="grow"><b>${esc(nickOf(u))}${vb(u)}</b><small>@${esc(u)}</small></div><button class="pill" data-act="unblock" data-id="${esc(u)}">Unblock</button></div>`).join(''):'<div class="sub" style="text-align:center">Nobody here</div>'}</div>`)}
 (()=>{
  const listTarget='.chat[data-chat],.archrow[data-act="archOpen"]',headerTarget='.chead [data-act="contact"]';
  const target=el=>view==='chats'?el.closest?.(listTarget):view==='chat'?el.closest?.(headerTarget):null;
@@ -4360,7 +4360,7 @@ function designSheet(){const off=localStorage.psDecorOff==='1';
 openSheet(`<div class="bar" style="justify-content:space-between"><b>Design settings</b><button class="ibtn" data-act="close">${ic('close')}</button></div><div class="sub">Combine the decorations any way you like, resize each one or turn them all off at once.</div><div class="grp">${swRow('🎛','#8e8e93','All decorations','Master switch','all',!off)}</div>${fxSheetHTML()}`)}
 document.addEventListener('input',e=>{const i=e.target;if(i&&i.dataset&&i.dataset.sz){const k=i.dataset.sz;localStorage['psSz_'+k]=i.value;decSzLoad();const l=$('#szv_'+k);if(l)l.textContent=Math.round(i.value*100)+'%';if(k==='palm'){const p=$('#decPalm');if(p)p.style.setProperty('--ps',decZ.palm)}if(k==='garl'){const g=$('#decGarl');if(g)g.innerHTML=garlandSVG()}}});
 function settingsBackHeader(title,parent='close'){const back=({ru:'Назад',hy:'Հետ',el:'Πίσω',ar:'رجوع'})[lang]||'Back';return `<div class="bar arev-settings-back" style="justify-content:flex-start;gap:12px;direction:ltr"><button type="button" class="ibtn" data-act="${parent}" aria-label="${esc(back)}">${ic('back')}</button><b dir="auto" data-nt>${title}</b></div>`}
-function privacySheet(){openSheet(`${settingsBackHeader(X('Privacy'))}<div class="grp">${row('user','#34c759',X('Accounts'),accList().length+' '+X('on this device'),'accounts')}${row('phone','#00e5ff',X('Devices'),X('View and sign out'),'devices')}${row('micoff','#8e8e93',X('Blocked'),blkList().length+' '+X('people'),'blockedList')}</div>`)}
+function privacySheet(){openSheet(`${settingsBackHeader(X('Security'))}<div class="grp">${row('user','#34c759',X('Accounts'),accList().length+' '+X('on this device'),'accounts')}${row('phone','#00e5ff',X('Devices'),X('View and sign out'),'devices')}</div>`)}
 /* chat attach + camera */
 let camOvS=null,camOvFacing='environment',camOvMode='photo',camOvRec=null,camOvChunks=[],camOvT0=0,camOvTick=null;
 function attachSheetOld(){if(!chat)return;const d=mediaTarget();openSheet(`<div class="bar" style="justify-content:space-between"><b>Attach</b><button class="ibtn" data-act="close">${ic('close')}</button></div><div class="agrid"><div class="atile" data-act="attCam"><span>📷</span><small>Camera</small></div><label class="atile"><span>🖼</span><small>Photo</small><input type="file" id="attP" accept="image/*" multiple style="display:none"></label><label class="atile"><span>🎬</span><small>Video</small><input type="file" id="attV" accept="video/*" multiple style="display:none"></label></div><div class="sub">Camera: take photos or videos right here and switch cameras with the 🔄 button.</div>`);for(const i of document.querySelectorAll('#sheetBox #attP,#sheetBox #attV'))mediaPicks.set(i,d);const c=$('#sheetBox [data-act=attCam]');if(c)mediaMenus.set(c,d)}
@@ -5466,8 +5466,7 @@ const rwS=(c,i,tt,sub,a)=>`<div class="r2" data-gf="${a}"><div class="ico" style
 const _rs=renderSettings;renderSettings=function(){_rs();try{const sc=document.querySelector('#screen');
 const lg=sc.querySelector('[data-act="lgOpen"]'),ds=sc.querySelector('[data-act="design"]'),lgn=sc.querySelector('[data-act="langOpen"]'),sr=sc.querySelector('[data-act="privacy"]');
 if(sr){const b=sr.querySelector('b');if(b)b.textContent=L('Security');
-const pr=document.createElement('div');pr.className='r2';pr.dataset.gf='privnew';pr.innerHTML=`<div class="ico" style="background:#2f9bff">${ic('radar')}</div><div class="grow"><b>${t('privT')}</b></div>`;
-sr.after(pr);if(lgn)pr.after(lgn)}
+if(lgn)sr.after(lgn)}
 if(lg){lg.style.display='none';if(ds)lg.before(ds);const cr=document.createElement('div');cr.className='r2';cr.dataset.gf='csopen';cr.innerHTML=`<div class="ico" style="background:#34c759">${ic('chat')}</div><div class="grow"><b>${esc(t('csT'))}</b></div>`;lg.after(cr);
 if(!window.AndroidHost&&!window.Capacitor?.isNativePlatform?.()){
  const state=notifState(),allowed=state==='granted';
@@ -5482,8 +5481,8 @@ const frag=document.createElement('div');frag.innerHTML=`<div class="sub" style=
 if(lastG)lastG.before(...frag.childNodes);else sc.append(...frag.childNodes);
 sc.querySelectorAll('.r2').forEach(r=>{if(r.dataset.act==='langOpen'||r.style.cursor==='default')return;r.querySelectorAll('small').forEach(x=>x.remove())});
 const f=document.createElement('div');f.className='appVer';f.textContent=APP_VER?'ArevChat v'+APP_VER:'ArevChat';sc.appendChild(f)}catch(e){}};
-function privSheetNew(){openSheet(`<div class="bar" style="justify-content:space-between"><b>${t('privT')}</b><button class="ibtn" data-act="close">${ic('close')}</button></div><div class="grp">${row('chat','#34c759',t('privMsg'),PLN(privOf().msg),'privMsg')}${row('radar','#2f9bff',t('privSeen'),PLN(privOf().seen),'privSeen')}</div>`)}
-privSet=async function(kind,v){const prefs=window.AreVOriginalBindings?.settings();if(prefs){try{await prefs.privacy(kind,v)}catch(e){toast(e.message);return}}const pv=privOf();pv[kind]=v;localStorage['psPriv_'+me]=JSON.stringify(pv);privSheetNew();if(view==='profile')renderProfile();if(fam){const go=()=>{try{pubHello();pingSeen.h=0;pingSeen(true)}catch(e){}};go();setTimeout(go,4000);setTimeout(go,15000)}};
+function privSheetNew(){openSheet(`${settingsBackHeader(esc(t('privT')))}<div class="grp">${row('chat','#34c759',t('privMsg'),PLN(privOf().msg),'privMsg')}${row('radar','#2f9bff',t('privSeen'),PLN(privOf().seen),'privSeen')}</div>`)}
+privSet=async function(kind,v){const prefs=window.AreVOriginalBindings?.settings();if(prefs){try{await prefs.privacy(kind,v)}catch(e){toast(e.message);return}}const pv=privOf();pv[kind]=v;localStorage['psPriv_'+me]=JSON.stringify(pv);closeSheet();privSheetNew();if(view==='profile')renderProfile();if(fam){const go=()=>{try{pubHello();pingSeen.h=0;pingSeen(true)}catch(e){}};go();setTimeout(go,4000);setTimeout(go,15000)}};
 const _ps=privacySheet;privacySheet=function(){_ps();try{const b=document.querySelector('#sheetBox .bar b');if(b)b.textContent=L('Security');const gs=document.querySelectorAll('#sheetBox .grp');if(gs.length)gs[0].insertAdjacentHTML('beforeend',row('phone','#00b8d4',t('turnT'),localStorage['psTurn_'+me]?t('on'):t('turnSub'),'turnSet'))}catch(e){}};
 // With no explicit cover, show the live appearance on both the preview and own profile.
 const heroBg=v=>'background:'+(pbgCss(v)||'var(--ar-default-profile-cover)');
