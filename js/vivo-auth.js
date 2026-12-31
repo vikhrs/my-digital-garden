@@ -98,6 +98,8 @@ function mount(){
  const webRoot=document.documentElement,webApp=byId('app');
  const returnOwner=()=>{try{return sessionStorage.getItem('gOpenPriv')==='1'?sessionStorage.getItem('arevAddReturnOwner'):null}catch(e){return null}};
  const returning=!!returnOwner();let returnSheetHeld=false;
+ const authLanguage=()=>window.AreVLocale?.language()||'en',trAuth=v=>window.AreVLocale?.lookup(v,authLanguage())??v;
+ function resetLanguageIfEmpty(){if(addOwner()||session||Object.keys(vivoSavedAccounts()).length)return;lang='en';try{localStorage.removeItem('psLang2')}catch(e){}applyAll();window.uiTrWalk?.(document.body)}
  const clearReturn=()=>{try{sessionStorage.removeItem('gOpenPriv');sessionStorage.removeItem('arevAddReturnOwner')}catch(e){}webRoot.classList.remove('arev-add-return')};
  if(returning&&webRoot.classList.contains('arev-web'))webRoot.classList.add('arev-add-return');
  const holdWeb=()=>{if(!webRoot.classList.contains('arev-web'))return;webRoot.classList.add('arev-web-restore');if(webApp)webApp.inert=true;};
@@ -120,7 +122,7 @@ function mount(){
   back.onclick=async()=>{if(busy||receiving||opening||back.disabled)return;back.disabled=true;receiving=true;syncConsent();const owner=addOwner();try{const saved=await window.AreVVault.restoreSession(owner);if(!saved||saved.user!==owner||saved.profile?.id!==owner)throw Error('Saved account could not be verified');await window.AreVVault.put('vault','last-user',owner);sessionHint(true);clearAddFlow();if(stepOpen())closeStep();rememberStep('login');sessionStorage.setItem('arevAddReturnOwner',owner);sessionStorage.setItem('gOpenPriv','1');receiving=false;await restoreSaved(saved,true)}catch(e){receiving=false;back.disabled=false;syncConsent();show(e.message)}};
   document.body.append(back)
  }
- const leaveAuth=async(p,keep=false)=>{if(!keep)await persistent.revoke(p.id).catch(()=>{});signOut({forget:!keep});if(!keep){await window.AreVVault.forgetSession(p.id);dropVivoAccount(p.username)}panel.hidden=true;form.hidden=true;input.value='';status.textContent='';register.hidden=false;if(keep){buttonSettlers.get(btn)?.();buttonSettlers.get(regBtn)?.()}syncConsent();if(keep){clearTimeout(toast.t);byId('toast').style.display='none';showAddBack()}else clearAddFlow();webRoot.classList.remove('arev-add-enter')};
+ const leaveAuth=async(p,keep=false)=>{if(!keep)await persistent.revoke(p.id).catch(()=>{});signOut({forget:!keep});if(!keep){await window.AreVVault.forgetSession(p.id);dropVivoAccount(p.username);resetLanguageIfEmpty()}panel.hidden=true;form.hidden=true;input.value='';status.textContent='';register.hidden=false;if(keep){buttonSettlers.get(btn)?.();buttonSettlers.get(regBtn)?.()}syncConsent();if(keep){clearTimeout(toast.t);byId('toast').style.display='none';showAddBack()}else clearAddFlow();webRoot.classList.remove('arev-add-enter')};
  let switchingSaved=false;
  window.AreVSwitchSavedAccount=async(u,id)=>{if(switchingSaved||!session||!window.AreVOriginalBindings?.active()||id===session.user.id)return;switchingSaved=true;const owner=session.user.id;try{const saved=await window.AreVVault.restoreSession(id);if(!saved||saved.user!==id||saved.profile?.id!==id||saved.profile?.username!==u)throw Error('Saved account could not be verified. Sign in with Google again.');if(session?.user.id!==owner||!window.AreVOriginalBindings.active())return;closeSheet();await window.AreVOriginalBindings.leave(true);await window.AreVVault.put('vault','last-user',id);clearAddFlow();rememberStep('login');sessionHint(true);location.reload()}catch(e){toast(e.message)}finally{switchingSaved=false}};
  window.AreVForgetSavedAccount=async(u,id)=>{if(!session||id===session.user.id)return;const saved=await window.AreVVault.restoreSession(id);if(saved&&saved.profile?.id===id&&saved.profile?.username===u){await persistent.revoke(id).catch(()=>{});await window.AreVVault.forgetSession(id)}};
@@ -149,7 +151,9 @@ function mount(){
  window.addEventListener('resize',()=>{clearTimeout(googleResizeTimer);googleResizeTimer=setTimeout(()=>{if(!googleReady||busy||receiving||opening||session)return;for(const [host,kind] of [[btn,'login'],[regBtn,'register']])if(Math.abs((renderedWidths.get(host)||0)-buttonWidth())>8)renderGoogle(host,kind)},180)},{passive:true});
  const stepOpen=()=>page.classList.contains('vivo-step-open');
  const modeNow=()=>stepOpen()?'register':'login';
- const show=s=>{(stepOpen()?notice:status).textContent=s;};
+ const show=s=>{const key=/^(?:Failed to fetch|Network request failed|API: HTTP 50[234])$/i.test(String(s))?'Server is temporarily offline. Try again shortly.':s;(stepOpen()?notice:status).textContent=trAuth(key);};
+ function localizeAuth(){const l=authLanguage();page.querySelectorAll('[data-auth-copy]').forEach(el=>{el.textContent=trAuth(el.dataset.authCopy)});page.querySelectorAll('[data-auth-placeholder]').forEach(el=>{el.placeholder=trAuth(el.dataset.authPlaceholder)});close.setAttribute('aria-label',trAuth('Back'));byId('addBack')?.setAttribute('aria-label',trAuth('Back'));window.arevSignupConsent?.setLanguage(l)}
+ localizeAuth();
  function clearOpening(){clearTimeout(openingTimer);opening='';openingAway=false;openingGeneration++;}
  function beginOpening(kind){
   if(opening||kind!==modeNow()||busy||receiving||session||(kind==='register'&&!consent()))return;
@@ -179,15 +183,15 @@ function mount(){
    host.inert=!shown||(kind==='register'&&!allowed)||busy||receiving||opening===kind;
   }
   if(!session&&!busy&&!receiving){
-   if(active==='register')notice.textContent=loadError||(!allowed?'Accept the terms and confirm your age.':!registerReady&&renderTimedOut&&!everReady.register?'Google sign-in is unavailable. Try again shortly.':'');
-   else if(loadError||(!loginReady&&renderTimedOut&&!everReady.login))status.textContent=loadError||'Google sign-in is unavailable. Try again shortly.';
-   else if(status.textContent==='Google sign-in is unavailable. Try again shortly.')status.textContent='';
+   if(active==='register')notice.textContent=trAuth(loadError||(!allowed?'Accept the terms and confirm your age.':!registerReady&&renderTimedOut&&!everReady.register?'Google sign-in is unavailable. Try again shortly.':''));
+   else if(loadError||(!loginReady&&renderTimedOut&&!everReady.login))status.textContent=trAuth(loadError||'Google sign-in is unavailable. Try again shortly.');
+   else if(status.textContent===trAuth('Google sign-in is unavailable. Try again shortly.'))status.textContent='';
   }
  }
  byId('rConsent')?.addEventListener('change',syncConsent);
  const oldRegister=document.querySelector('#pageReg [data-act="register"]');
  if(oldRegister)new MutationObserver(syncConsent).observe(oldRegister,{attributes:true,attributeFilter:['disabled']});
- function openRegistration(restore=false){if(stepOpen()||opening||busy||receiving||session)return;clearOpening();rememberStep('register');window.arevSignupConsent?.reset();legal.hidden=false;status.textContent='';dialog.inert=false;dialog.setAttribute('aria-hidden','false');dialog.scrollTop=0;page.classList.add('vivo-step-open');syncConsent();if(!restore)close.focus({preventScroll:true});}
+ function openRegistration(restore=false){if(stepOpen()||opening||busy||receiving||session)return;clearOpening();rememberStep('register');localizeAuth();window.arevSignupConsent?.reset();legal.hidden=false;status.textContent='';dialog.inert=false;dialog.setAttribute('aria-hidden','false');dialog.scrollTop=0;page.classList.add('vivo-step-open');syncConsent();if(!restore)close.focus({preventScroll:true});}
  register.addEventListener('click',()=>openRegistration(false));
  close.addEventListener('click',()=>{if(!opening&&!busy&&!receiving)closeStep();});
  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&stepOpen()&&!opening&&!busy&&!receiving)closeStep();});
@@ -211,17 +215,19 @@ function mount(){
     const before=active.token,after=await renewAccess(active,true);if(after===before)throw e;return perform();
    }
   };
-  let transport;try{transport=await window.AreVOriginalTransport.connect(p,request,window.AreVVault)}catch(e){if(e.code!=='device_pairing_required')throw e;preflight?.clear();if(returnSheetHeld)closeSheet();window.AreVOriginalBindings?.clearPreview();restorePending=false;window.__arevRestoringSession=false;webRoot.classList.remove('arev-add-return');revealWeb();releaseStartup(true);await window.AreVOriginalBackupUI.linkDevice(p,request);if(current!==generation)return;transport=await window.AreVOriginalTransport.connect(p,request,window.AreVVault)}
+  let finishPairing=null;try{
+  let transport;try{transport=await window.AreVOriginalTransport.connect(p,request,window.AreVVault)}catch(e){if(e.code!=='device_pairing_required')throw e;preflight?.clear();if(returnSheetHeld)closeSheet();window.AreVOriginalBindings?.clearPreview();restorePending=false;window.__arevRestoringSession=false;webRoot.classList.remove('arev-add-return');revealWeb();releaseStartup(true);finishPairing=await window.AreVOriginalBackupUI.linkDevice(p,request);if(current!==generation)return;transport=await window.AreVOriginalTransport.connect(p,request,window.AreVVault)}
   if(current!==generation)return;
   await window.AreVVault.rememberSession(p.id,session.token,{id:p.id,username:p.username,name:p.name||session.user.name,email:session.user.email});
   if(current!==generation){await window.AreVVault.forgetSession(p.id);return}
-  if(!restoreView)await enablePersistence(p,false);
+  if(!restoreView&&!finishPairing)await enablePersistence(p,false);
   if(current!==generation)return;
   await window.AreVOriginalBindings.enter({profile:{...p,name:p.name||session.user.name},transport,restoreView,store:{get:k=>window.AreVVault.get('vault','original-binding|'+p.id+'|'+k),put:(k,v)=>window.AreVVault.put('vault','original-binding|'+p.id+'|'+k,v)},onSignOut:keep=>leaveAuth(p,keep)});
-  if(current!==generation)return;rememberVivoAccount(p.username,p.id);finishAddFlow();sessionHint(true);restorePending=false;window.__arevRestoringSession=false;revealWeb();releaseStartup(true);if(restoreView)void enablePersistence(p,true);
+  if(current!==generation)return;rememberVivoAccount(p.username,p.id);finishAddFlow();sessionHint(true);restorePending=false;window.__arevRestoringSession=false;revealWeb();releaseStartup(true);if(restoreView||finishPairing)void enablePersistence(p,restoreView);
+  }finally{finishPairing?.()}
  }
  form.addEventListener('submit',async e=>{e.preventDefault();if(!session||receiving)return;const user=session.user.id;receiving=true;const submit=form.querySelector('button[type=submit]');if(submit)submit.disabled=true;try{const p=await profileRequest('POST',input.value.trim().toLowerCase());if(session?.user.id===user)await renderProfile(p);}catch(e){if(session?.user.id===user){panel.hidden=false;form.hidden=false;show(e.message==='API: HTTP 409'?'That username is unavailable or has already been set.':e.message);}}finally{receiving=false;if(submit)submit.disabled=false;syncConsent()}});
- out.addEventListener('click',()=>{signOut();panel.hidden=true;form.hidden=true;input.value='';status.textContent='';register.hidden=false;syncConsent();});
+ out.addEventListener('click',()=>{signOut();panel.hidden=true;form.hidden=true;input.value='';status.textContent='';register.hidden=false;resetLanguageIfEmpty();syncConsent();});
  async function receive(result){
   if(busy||receiving||session)return;
   const mode=modeNow();clearOpening();
@@ -267,12 +273,14 @@ function mount(){
   const observer=new MutationObserver(records=>{if(records.some(r=>r.type==='childList'||r.target!==host)){watch();if(!single()&&loaded[kind])settle()}});
   const cleanup={disconnect(){stopped=true;clearTimeout(timer);observer.disconnect();sizing?.disconnect()}};
   googleObservers.set(host,cleanup);buttonSettlers.set(host,settle);observer.observe(host,{childList:true,subtree:true,attributes:true,attributeFilter:['style','width','height','hidden']});
-  window.google.accounts.id.renderButton(host,{theme:'outline',size:'large',text:kind==='register'?'signup_with':'signin_with',shape:'pill',locale:'en',width,state:kind,click_listener:()=>beginOpening(kind)});watch();
+  window.google.accounts.id.renderButton(host,{theme:'outline',size:'large',text:kind==='register'?'signup_with':'signin_with',shape:'pill',locale:authLanguage(),width,state:kind,click_listener:()=>beginOpening(kind)});watch();
  }
  if(restoreStep()&&!document.documentElement.classList.contains('hasme')){restorePending=false;openRegistration(true);}
  else if(document.documentElement.classList.contains('hasme'))rememberStep('login');
- const script=byId('vivoGoogleSdk');
- function initializeGoogle(){if(googleReady)return;try{window.google.accounts.id.initialize({client_id:CLIENT_ID,callback:receive,ux_mode:'popup',auto_select:false});renderGoogle(btn,'login');renderGoogle(regBtn,'register');googleReady=true;syncConsent();}catch(e){loadError='Unable to initialize Google sign-in.';syncConsent();}}
+ const script=byId('vivoGoogleSdk');let googleLocale=authLanguage();
+ window.AreVAuthLanguageChanged=()=>{localizeAuth();const next=authLanguage();if(googleReady&&next!==googleLocale&&!busy&&!receiving&&!opening){googleLocale=next;renderGoogle(btn,'login');renderGoogle(regBtn,'register');syncConsent()}};
+
+ function initializeGoogle(){if(googleReady)return;try{googleLocale=authLanguage();window.google.accounts.id.initialize({client_id:CLIENT_ID,callback:receive,ux_mode:'popup',auto_select:false});renderGoogle(btn,'login');renderGoogle(regBtn,'register');googleReady=true;syncConsent();}catch(e){loadError='Unable to initialize Google sign-in.';syncConsent();}}
  if(window.google?.accounts?.id)initializeGoogle();else if(script){script.addEventListener('load',initializeGoogle,{once:true});script.addEventListener('error',()=>{loadError='Unable to load Google sign-in.';syncConsent();},{once:true});}
  setTimeout(()=>{renderTimedOut=true;syncConsent();},6500);
  void persistent.flushRevocations().catch(()=>{});

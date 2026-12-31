@@ -54,9 +54,14 @@ footer{font-size:12px;color:#91a794;text-align:center;letter-spacing:.3px}
 <script>
 (function(){
  var preferred='';try{preferred=localStorage.getItem('psLang2')||''}catch(e){}
- var ru=/^ru(?:[-_]|$)/i.test(preferred||navigator.language||'');
- document.documentElement.lang=ru?'ru':'en';
- var copy=ru?{offline:'Нет соединения',online:'Связь прервана',title:'Не удалось подключиться',description:'Проверь подключение к интернету. ArevChat откроется автоматически, когда связь восстановится.',retry:'Повторить',checking:'Подключаемся…',failed:'Пока не удалось подключиться.'}:{offline:'No connection',online:'Connection interrupted',title:'Could not connect',description:'Check your internet connection. ArevChat will open automatically when the connection is restored.',retry:'Try again',checking:'Connecting…',failed:'Still unable to connect.'};
+ var copies={
+ en:{offline:'No connection',online:'Connection interrupted',title:'Could not connect',description:'Check your internet connection. ArevChat will open automatically when the connection is restored.',retry:'Try again',checking:'Connecting…',failed:'Still unable to connect.'},
+ ru:{offline:'Нет соединения',online:'Связь прервана',title:'Не удалось подключиться',description:'Проверь подключение к интернету. ArevChat откроется автоматически, когда связь восстановится.',retry:'Повторить',checking:'Подключаемся…',failed:'Пока не удалось подключиться.'},
+ hy:{offline:'Կապ չկա',online:'Կապն ընդհատվել է',title:'Չհաջողվեց միանալ',description:'Ստուգեք ինտերնետ կապը։ ArevChat-ը կբացվի ավտոմատ, երբ կապը վերականգնվի։',retry:'Կրկին փորձել',checking:'Միանում ենք…',failed:'Դեռ չի հաջողվում միանալ։'},
+ el:{offline:'Δεν υπάρχει σύνδεση',online:'Η σύνδεση διακόπηκε',title:'Αδυναμία σύνδεσης',description:'Ελέγξτε τη σύνδεση στο διαδίκτυο. Το ArevChat θα ανοίξει αυτόματα όταν αποκατασταθεί η σύνδεση.',retry:'Δοκιμή ξανά',checking:'Σύνδεση…',failed:'Δεν είναι ακόμη δυνατή η σύνδεση.'},
+ ar:{offline:'لا يوجد اتصال',online:'انقطع الاتصال',title:'تعذر الاتصال',description:'تحقق من اتصال الإنترنت. سيفتح ArevChat تلقائيًا عند استعادة الاتصال.',retry:'حاول مجددًا',checking:'جارٍ الاتصال…',failed:'لا يزال الاتصال غير ممكن.'}
+ };
+ var locale=Object.hasOwn(copies,preferred)?preferred:'en';document.documentElement.lang=locale;document.documentElement.dir=locale==='ar'?'rtl':'ltr';var copy=copies[locale];
  var status=document.getElementById('status'),button=document.getElementById('retry'),label=document.getElementById('retryText'),note=document.getElementById('note');
  document.getElementById('title').textContent=copy.title;
  document.getElementById('description').textContent=copy.description;
@@ -91,18 +96,18 @@ const offlineResponse=()=>new Response(offlinePage,{status:503,headers:{'Content
 // Cache the immutable public application shell only. Never cache API, auth,
 // chat/media responses, user-specific navigations or cross-origin resources.
 const SHELL_PREFIX='arev-shell:'+app.pathname+':';
-const SHELL_CACHE=SHELL_PREFIX+'227-messenger';
+const SHELL_CACHE=SHELL_PREFIX+'228-messenger';
 const SHELL_URL=new URL('index.html',app).href;
 const SHELL_FILES=[
- "js/locale-complete.js?v=217",
+ "js/locale-complete.js?v=228",
  "manifest.webmanifest?v=2",
  "assets/icons/arevchat-launch-round.png",
  "js/altcha-3.9.0.js?v=144-web1",
  "js/vivo-original-report.js?v=original-vivo-1",
  "js/report.js?v=original-vivo-1",
- "js/signup-consent.js?v=176",
+ "js/signup-consent.js?v=228",
  "js/vivo-persistent-session.js?v=207-persistent-session",
- "js/vivo-auth.js?v=227-messenger",
+ "js/vivo-auth.js?v=228-messenger",
  "js/about.css?v=150",
  "js/directory.css?v=218-messenger",
  "js/about.js?v=150",
@@ -130,7 +135,7 @@ const SHELL_FILES=[
  "js/vivo-original-stories.js?v=original-vivo-1",
  "js/vivo-original-favorites.js?v=215-local-history",
  "js/vivo-original-backup.js?v=212-chat-data",
- "js/vivo-original-backup-ui.js?v=217-messenger",
+ "js/vivo-original-backup-ui.js?v=228-messenger",
  "js/vivo-original-push.js?v=original-vivo-1",
  "js/aurora.css?v=224-messenger",
  "assets/icons/arevchat-pwa-192.png",
@@ -200,13 +205,25 @@ self.addEventListener('fetch',event=>{
  // Exact URL allowlist (including versions), and never media or arbitrary requests.
  if(SHELL_ASSETS.has(url.href))event.respondWith(loadAsset(event,url.href));
 });
+// Only the selected locale is persisted locally for notifications while the page is closed.
+const LOCALE_CACHE='arev-ui-locale-v1',LOCALE_KEY=new URL('__arev_ui_locale__',app).href;
+const pushWords={
+ en:['Incoming call. Open ArevChat.','New message. Open ArevChat.'],
+ ru:['Входящий звонок. Откройте ArevChat.','Новое сообщение. Откройте ArevChat.'],
+ hy:['Մուտքային զանգ։ Բացեք ArevChat-ը։','Նոր հաղորդագրություն։ Բացեք ArevChat-ը։'],
+ el:['Εισερχόμενη κλήση. Ανοίξτε το ArevChat.','Νέο μήνυμα. Ανοίξτε το ArevChat.'],
+ ar:['مكالمة واردة. افتح ArevChat.','رسالة جديدة. افتح ArevChat.']
+};
+self.addEventListener('message',event=>{
+ const d=event.data;if(d?.type!=='arev-ui-locale'||!Object.hasOwn(pushWords,d.locale))return;
+ try{if(new URL(event.source.url).origin!==app.origin)return}catch(_){return}
+ event.waitUntil(caches.open(LOCALE_CACHE).then(c=>c.put(LOCALE_KEY,new Response(d.locale))).catch(()=>{}));
+});
+async function pushLanguage(){try{const r=await (await caches.open(LOCALE_CACHE)).match(LOCALE_KEY),l=await r?.text();return Object.hasOwn(pushWords,l)?l:'en'}catch(_){return 'en'}}
 self.addEventListener('push',event=>{
- let p={};
- try{p=event.data?.json()||{}}catch(_){}
+ let p={};try{p=event.data?.json()||{}}catch(_){}
  const isCall=p.kind==='call';
- const title='ArevChat';
- const body=isCall?'Входящий звонок. Откройте ArevChat.':'Новое сообщение. Откройте ArevChat.';
- event.waitUntil(self.registration.showNotification(title,{body,icon,badge:icon,tag:isCall?'arev-call':'arev-message',renotify:isCall}));
+ event.waitUntil((async()=>{const l=await pushLanguage(),body=pushWords[l][isCall?0:1];await self.registration.showNotification('ArevChat',{body,icon,badge:icon,tag:isCall?'arev-call':'arev-message',renotify:isCall})})());
 });
 self.addEventListener('notificationclick',event=>{
  event.notification.close();

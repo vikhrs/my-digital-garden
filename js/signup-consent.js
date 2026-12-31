@@ -10,22 +10,23 @@
  el:['Αποδέχομαι τους |Όρους Χρήσης| και την |Πολιτική Αποδεκτής Χρήσης| και επιβεβαιώνω ότι έχω διαβάσει την |Πολιτική Απορρήτου|.','Επιβεβαιώνω ότι είμαι τουλάχιστον 13 ετών και πληρώ την ελάχιστη ηλικία που προβλέπει η νομοθεσία της χώρας μου.'],
  ar:['أوافق على |شروط الاستخدام| و|سياسة الاستخدام المقبول| وأؤكد أنني قرأت |سياسة الخصوصية|.','أؤكد أن عمري 13 سنة على الأقل وأنني أستوفي الحد الأدنى للسن المحدد في قانون بلدي.']
  };
- const [notice,age]=words[root.dataset.language||(typeof lang==='string'?lang:'en')]||words.en;
+
  function row(id){
   const label=document.createElement('label'),box=document.createElement('input'),body=document.createElement('span');
   box.type='checkbox';box.id=id;box.autocomplete='off';box.required=true;box.checked=false;label.append(box,body);root.append(label);return [box,body];
  }
  const [legal,l]=row('rLegal'),[years,y]=row('rAge');
- notice.split('|').forEach((part,i)=>{
-  if(i%2===0){l.append(document.createTextNode(part));return}
-  const a=document.createElement('a');a.textContent=part;a.href=urls[(i-1)/2];a.rel='noopener noreferrer';
-  if(!window.AndroidHost)a.target='_blank';
-  l.append(a);
- });
- y.textContent=age;
+ function setLanguage(requested){
+  const locale=Object.hasOwn(words,requested)?requested:'en';if(root.dataset.language===locale&&l.hasChildNodes())return;
+  root.dataset.language=locale;const [notice,age]=words[locale];l.replaceChildren();notice.split('|').forEach((part,i)=>{
+   if(i%2===0){l.append(document.createTextNode(part));return}
+   const a=document.createElement('a');a.textContent=part;a.href=urls[(i-1)/2];a.rel='noopener noreferrer';
+   if(!window.AndroidHost)a.target='_blank';l.append(a);
+  });y.textContent=age;reset();
+ }
  const read=()=>legal.checked&&years.checked?{legal:true,age:true,version:'arevchat-legal-v1'}:null;
  const sync=()=>{btn.disabled=!read()};
  const reset=()=>{legal.checked=years.checked=false;sync()};
  root.addEventListener('change',sync);window.addEventListener('pageshow',e=>{if(e.persisted&&!window.AndroidHost)sync()});
- window.arevSignupConsent=Object.freeze({read,reset});reset();
+ window.arevSignupConsent=Object.freeze({read,reset,setLanguage});setLanguage(typeof lang==='string'?lang:'en');reset();
 })();
