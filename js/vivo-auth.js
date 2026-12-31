@@ -22,6 +22,29 @@ async function json(path,options={},timeout=25000){
  }catch(e){if(e&&typeof e==='object')e.arevStage=path;if(!external?.aborted)connectionFailure(e);throw e;}
  finally{clearTimeout(timer);external?.removeEventListener('abort',abort)}
 }
+// Verify the device first, before launching other requests. A slow or
+// connection-limited proxy must not create four simultaneous retry loops.
+// Every original account, profile, key and device check remains mandatory.
+async function verifySavedRoutes(headers,deviceHeaders,valid){
+ const steps=connectionInfo.verifySteps={};
+ const paths=['/auth/me','/profile/me','/v6/device/account','/v6/device/list'];
+ const request=async(i,timeout)=>{
+  if(!valid())throw Error('Session changed');
+  const path=paths[i],started=Date.now();steps[path]='проверяется';
+  try{const value=await json(path,{headers:i===3?deviceHeaders:headers},timeout);if(!valid())throw Error('Session changed');steps[path]='ok '+(Date.now()-started)+' ms';return value}
+  catch(e){steps[path]=(isDenialCandidate(e)?'denied':e?.name==='AbortError'?'timeout':e?.httpStatus?'HTTP '+e.httpStatus:'network_error');throw e}
+ };
+ const results=new Array(4);let serial=false;
+ const deviceStarted=Date.now();
+ try{results[3]=await request(3,10000)}catch(e){if(isDenialCandidate(e)||!valid())throw e;serial=true;results[3]=await request(3,15000)}
+ if(Date.now()-deviceStarted>2000)serial=true;
+ if(serial){for(let i=0;i<3;i++)results[i]=await request(i,15000);return results}
+ const initial=await Promise.allSettled([0,1,2].map(i=>request(i,10000)));
+ if(!valid())throw Error('Session changed');
+ const denied=initial.find(r=>r.status==='rejected'&&isDenialCandidate(r.reason));if(denied)throw denied.reason;
+ for(let i=0;i<3;i++){if(initial[i].status==='fulfilled')results[i]=initial[i].value;else results[i]=await request(i,15000)}
+ return results;
+}
 const persistent=window.AreVPersistentSession.make(json);
 async function renewAccess(current,force=false){
  const version=generation,old=current.token;
@@ -325,12 +348,8 @@ function mount(){
    try{
     await renewAccess(active);if(!valid()||!window.__arevOriginalOffline)return;
     const headers={Authorization:'Bearer '+active.token},dh={...headers,'X-Arev-Device':local.device.token};
-    const check=async(path,h)=>{try{return await json(path,{headers:h},12000)}catch(e){if(isDenialCandidate(e)||!valid())throw e;await new Promise(r=>setTimeout(r,350));if(!valid())throw Error('Session changed');return json(path,{headers:h},15000)}};
-    const results=await Promise.allSettled([check('/auth/me',headers),check('/profile/me',headers),check('/v6/device/account',headers),check('/v6/device/list',dh)]);
+    const [who,profile,account]=await verifySavedRoutes(headers,dh,()=>valid()&&window.__arevOriginalOffline);
     if(!valid()||!window.__arevOriginalOffline)return;
-    const fail=results.find(r=>r.status==='rejected'&&isDenialCandidate(r.reason))||results.find(r=>r.status==='rejected');
-    if(fail)throw fail.reason;
-    const [who,profile,account]=results.map(r=>r.value);
     if(who?.id!==p.id||profile?.id!==p.id)throw Error('Saved account could not be verified.');
     if(!account?.initialized)throw Error('Account key unavailable.');
     if(profile.username!==p.username||!V.same(local.publicKey,account.publicKey)){

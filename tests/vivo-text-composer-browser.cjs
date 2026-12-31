@@ -38,6 +38,11 @@ await b.waitForFunction(()=>msgs(chat).some(m=>m.text==='Keyboard open without c
 assert.equal(await b.evaluate(()=>msgs(chat).filter(m=>m.text==='Keyboard open without click').length),1);
 assert.equal(await a.evaluate(()=>document.activeElement.id),'cIn');
 assert(await a.evaluate(()=>chatAtBottom($('#ml'))));
+await a.locator('#cIn').fill('iPad blurred touch identifier zero');
+await a.evaluate(()=>{const field=$('#cIn'),button=$('#sendB'),r=button.getBoundingClientRect();field.blur();visualViewport.dispatchEvent(new Event('resize'));const x=r.left+r.width/2,y=r.top+r.height/2;const start={identifier:0,target:button,clientX:x,clientY:y,screenX:120,screenY:450};const end={...start,clientY:y-70};const pointer=(type)=>button.dispatchEvent(new PointerEvent(type,{bubbles:true,cancelable:true,pointerId:44,pointerType:'touch',isPrimary:true,button:0,clientX:x,clientY:y,screenX:120,screenY:450}));const touch=(type,t,active)=>{const ev=new Event(type,{bubbles:true,cancelable:true});Object.defineProperties(ev,{changedTouches:{value:[t]},touches:{value:active?[t]:[]}});button.dispatchEvent(ev)};touch('touchstart',start,true);pointer('pointerdown');pointer('pointercancel');touch('touchend',end,false)});
+await b.waitForFunction(()=>msgs(chat).some(m=>m.text==='iPad blurred touch identifier zero'),{},{timeout:10000});
+assert.equal(await b.evaluate(()=>msgs(chat).filter(m=>m.text==='iPad blurred touch identifier zero').length),1);
+assert(await a.evaluate(()=>document.documentElement.classList.contains('arev-kb-chat')));
 await a.evaluate(()=>{window.removeEventListener('click',window.__lostClick,true);delete visualViewport.height;delete visualViewport.offsetTop;visualViewport.dispatchEvent(new Event('resize'));$('#cIn').blur()});
 await a.waitForFunction(()=>!document.documentElement.classList.contains('arev-kb-chat'));
 await a.evaluate(()=>{$('#ml').scrollTop=$('#ml').scrollHeight*.32;});
