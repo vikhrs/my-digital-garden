@@ -47,7 +47,7 @@ html.arev-web.arev-theme-pending body > :not(#arevThemeRetry):not(script):not(st
 html.arev-web.arev-theme-pending #auth,html.arev-web.arev-theme-pending #app,html.arev-web.arev-theme-pending #auth *,html.arev-web.arev-theme-pending #app * {visibility:hidden!important}
 #arevThemeRetry {position:fixed;inset:auto 16px 24px;z-index:2147483647;min-height:44px;background:var(--arev-first-bg);color:var(--arev-first-text);border:1px solid currentColor;border-radius:22px;padding:12px;font:500 14px system-ui;cursor:pointer}
 </style>
-<link rel="preload" as="style" href="js/aurora.css?v=254-messenger">
+<link rel="preload" as="style" href="js/aurora.css?v=255-messenger">
 <script>
 if(location.protocol==='http:'&&location.hostname==='web.arevchat.com'){
  document.documentElement.style.display='none';
@@ -847,19 +847,19 @@ if(typeof window.AndroidHost?.launchShellRendered==='function'){
   </div>
   </section>
   <script defer src="js/vivo-device-vault.js?v=230-messenger"></script>
-  <script defer src="js/vivo-transport.js?v=254-messenger"></script>
-  <script defer src="js/vivo-original-chat.js?v=254-messenger"></script>
+  <script defer src="js/vivo-transport.js?v=255-messenger"></script>
+  <script defer src="js/vivo-original-chat.js?v=255-messenger"></script>
   <script defer src="js/vivo-original-settings.js?v=209-profile-rewards"></script>
   <script defer src="js/vivo-original-gifts.js?v=210-ticket-confirmation"></script>
   <script defer src="js/vivo-original-stories.js?v=original-vivo-1"></script>
   <script defer src="js/vivo-original-favorites.js?v=215-local-history"></script>
   <script defer src="js/vivo-tab-sync.js?v=241-messenger"></script>
-  <script defer src="js/vivo-original-bindings.js?v=254-messenger"></script>
+  <script defer src="js/vivo-original-bindings.js?v=255-messenger"></script>
   <script defer src="js/vivo-original-backup.js?v=212-chat-data"></script>
   <script defer src="js/vivo-original-backup-ui.js?v=231-messenger"></script>
   <script defer src="js/vivo-original-push.js?v=original-vivo-1"></script>
   <script defer src="js/vivo-persistent-session.js?v=207-persistent-session"></script>
-  <script defer src="js/vivo-auth.js?v=254-messenger"></script>
+  <script defer src="js/vivo-auth.js?v=255-messenger"></script>
 </div>
 <div class="card hidden" id="pageReg" inert style="display:none!important">
   <div class="logo">ArevChat</div><div class="sub" data-t="register"></div>
@@ -1080,9 +1080,9 @@ async function editSave(id){{const q0=findMsg(id).m;if(q0&&(q0.fav||q0.sys)){toa
  let opening=null,lastHeight=0,lastFocus=false,raf=0,settle=0,watch=0,blocked=false;
  const root=document.documentElement,vv=window.visualViewport;
  const active=()=>view==='chat'&&!!chat&&document.activeElement?.id==='cIn';
- const fit=()=>{const focused=active(),h=vv?.height||innerHeight,top=vv?.offsetTop||0;const z=parseFloat(getComputedStyle(root).zoom)||1;
+ const fit=()=>{const focused=active(),h=vv?.height||innerHeight,top=vv?.offsetTop||0,pageTop=Number.isFinite(vv?.pageTop)?vv.pageTop:top+(window.scrollY||0);const z=parseFloat(getComputedStyle(root).zoom)||1;
   if((focused||(view==='chat'&&!!chat&&root.classList.contains('arev-kb-chat')))&&vv&&Math.abs((vv.scale||1)-1)<.03&&(innerHeight-h>45||top>4)){
-   root.style.setProperty('--arev-kb-height',Math.max(100,h/z)+'px');root.style.setProperty('--arev-kb-top',Math.max(0,top/z)+'px');root.classList.add('arev-kb-chat');
+   root.style.setProperty('--arev-kb-height',Math.max(100,h/z)+'px');root.style.setProperty('--arev-kb-top',Math.max(0,pageTop/z)+'px');root.classList.add('arev-kb-chat');
   }else{root.classList.remove('arev-kb-chat');root.style.removeProperty('--arev-kb-height');root.style.removeProperty('--arev-kb-top')}
   if(focused&&lastFocus&&lastHeight-h>45&&!blocked&&!opening)arm();
   lastHeight=h;lastFocus=focused;
@@ -1107,7 +1107,7 @@ async function editSave(id){{const q0=findMsg(id).m;if(q0&&(q0.fav||q0.sys)){toa
  document.addEventListener('touchstart',e=>{if(e.target.id==='cIn')arm();else if(e.target.closest?.('#ml'))cancel()},{passive:true,capture:true});
  document.addEventListener('touchmove',e=>{if(e.target.closest?.('#ml'))cancel()},{passive:true,capture:true});
  document.addEventListener('wheel',e=>{if(e.target.closest?.('#ml'))cancel()},{passive:true,capture:true});
- addEventListener('resize',resize);vv?.addEventListener('resize',resize);vv?.addEventListener('scroll',resize);
+ addEventListener('resize',resize);vv?.addEventListener('resize',resize);vv?.addEventListener('scroll',resize);addEventListener('scroll',()=>{if(root.classList.contains('arev-kb-chat'))resize()},{passive:true});
  document.addEventListener('visibilitychange',schedule);
 })();
 function chatSearchOpen(){if(view!=='chat'||$('#cSearch'))return;const h=document.querySelector('.chead');if(!h)return;const b=document.createElement('div');b.id='cSearch';b.style.cssText='display:flex;gap:8px;align-items:center;padding:6px 12px;flex:none';b.innerHTML='<input id="cqIn" placeholder="Search in chat" autocomplete="off" autocapitalize="none" style="flex:1;margin:0"><button class="ibtn" id="cqX">✕</button>';h.parentNode.insertBefore(b,h.nextSibling);const i=$('#cqIn');i.oninput=()=>{window.__cq=i.value.trim();drawMsgs()};$('#cqX').onclick=chatSearchClose;setTimeout(()=>i.focus(),60)}
@@ -7707,7 +7707,7 @@ document.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest
 const b=e.target.closest&&e.target.closest('[data-ib]');if(b){e.preventDefault();const o=document.getElementById('ibr');if(b.dataset.ib==='x')close();else if(o)window.open(o.dataset.u,'_blank','noopener')}},true);
 })();
 </script>
-<link id="arevAppearanceStyles" rel="stylesheet" href="js/aurora.css?v=254-messenger">
+<link id="arevAppearanceStyles" rel="stylesheet" href="js/aurora.css?v=255-messenger">
 <style id="vivoFlatLoginCss">
 html body #auth #pageLogin.vivo-flat-login {position:relative;width:min(100%,436px);height:100%;min-height:360px;align-self:stretch;display:grid;grid-template-rows:minmax(0,1.1fr) auto minmax(0,.64fr) auto;grid-template-columns:100%;padding:12px 10px max(16px,env(safe-area-inset-bottom));margin:0;background:transparent!important;border:0!important;box-shadow:none!important;border-radius:0!important}
 html body #auth #pageLogin[hidden],html body #auth #pageLogin.hidden{display:none!important}
@@ -7770,12 +7770,16 @@ html body #auth:has(>#pageLogin.vivo-flat-login:not(.hidden):not([hidden])){padd
 (()=>{if(new URLSearchParams(location.search).get('diag')!=='1')return;
  const trigger=document.createElement('button');trigger.id='arevDiagTrigger';trigger.type='button';trigger.textContent='Связь';trigger.setAttribute('aria-label','Проверка связи');trigger.style.cssText='position:fixed;z-index:2147483644;inset:10px 10px auto auto;padding:8px 13px;border-radius:20px;background:var(--card);color:var(--text);border:1px solid var(--line);font:inherit;box-shadow:0 2px 12px #0005';
  const open=()=>{if(document.getElementById('arevDiag'))return;trigger.hidden=true;const d=document.createElement('dialog');d.id='arevDiag';d.style.cssText='position:fixed;inset:0;margin:auto;width:min(400px,calc(100% - 24px));max-height:85dvh;overflow:auto;border-radius:20px;border:1px solid var(--line);background:var(--card);color:var(--text);padding:22px;font:inherit';d.innerHTML='<h2 style="margin:0 0 14px">Проверка связи</h2><p class="sub">Сверните окно, отправьте сообщение или позвоните, затем нажмите «Связь» для просмотра результата.</p><div id="arevDiagBody" style="line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere"></div><button type="button" class="btn" id="arevDiagRetry">Повторить подключение</button><button type="button" class="btn ghost" id="arevDiagClose">Свернуть и проверить сообщение</button>';
- document.body.append(d);let rtcStatsText='',rtcStatsBusy=false;const stats=async()=>{const pc=call?.pc;if(!pc||rtcStatsBusy){if(!pc)rtcStatsText='';return}rtcStatsBusy=true;try{const rows=[...(await pc.getStats()).values()];if(call?.pc!==pc)return;const types=kind=>['host','srflx','prflx','relay'].map(t=>t+':'+rows.filter(r=>r.type===kind&&r.candidateType===t).length).join(' ');const good=rows.filter(r=>r.type==='candidate-pair'&&r.state==='succeeded').length,packets=rows.filter(r=>r.type==='inbound-rtp').reduce((n,r)=>n+(Number(r.packetsReceived)||0),0);rtcStatsText='Локальные: '+types('local-candidate')+'; удалённые: '+types('remote-candidate')+'; рабочие пары: '+good+'; медиапакеты: '+packets}catch(e){}finally{rtcStatsBusy=false}};const age=t=>t?Math.max(0,Math.round((Date.now()-t)/1000))+' с назад':'ещё нет';const paint=()=>{const info=window.AreVConnectionInfo||{},phase=window.AreVOriginalBindings?.active()?(window.__arevOriginalOffline?'Локально: подключение':'Устройство проверено'):'Сессия не активна';const prior=window.AreVReadDiagnostic?.()||{};d.querySelector('#arevDiagBody').textContent=['Версия 254','Аккаунт: '+(typeof me==='string'&&me?'@'+me:'нет')+' · '+phase,'Сеть браузера: '+(navigator.onLine?'доступна':'нет сети'),'Последний ответ API: '+age(info.lastOk),'Проверка: '+(info.phase||'загрузка'),'Ошибка API: '+(info.error||'нет')+(info.path?' · '+info.path:''),...(info.verifySteps?['Проверка входа: '+Object.entries(info.verifySteps).map(([k,v])=>k.replace('/v6/','')+' '+v).join(' · ')]:[]),'Отправка: '+(info.send||prior.send||'ещё нет')+' ('+age(info.sendAt||prior.sendAt)+')','Звонок: '+(info.call||prior.call||'ещё нет')+' ('+age(info.callAt||prior.callAt)+')','Сервер событий: '+(info.eventStatus===true?'подключён':info.eventStatus===false?'требуется обновление':'проверяется'),'WebRTC: '+(call?.pc?call.pc.connectionState+' / '+call.pc.iceConnectionState+' · ICE '+(call.iceOutSeen?.size||0)+' собрано / '+(call.iceAcked?.size||0)+' принято сервером / '+(call.iceSeen?.size||0)+' принято устройством / '+(call.iceRejected||0)+' ошибок':'нет активного звонка'),...(rtcStatsText?[rtcStatsText]:[]),'Ретранслятор звонка (TURN): '+(Array.isArray(window.__arevOriginalIce)?(window.__arevOriginalIce.some(x=>[x.urls].flat().some(u=>/^turns?:/.test(u)))?'настроен':'не настроен'):'не проверен'),'Канал приёма: '+(info.receiver==='leader'?'общий канал активен':info.receiver==='shared'?'вкладка синхронизируется':'ещё нет')+(info.receiveMode?' · '+info.receiveMode:''),'Приём сообщений: '+age(Math.max(info.recv_chat||0,info.recv_all||0)),'Приём звонков: '+age(Math.max(info.recv_call||0,info.recv_all||0))].join('\n')};
+ document.body.append(d);let rtcStatsText='',rtcStatsBusy=false;const stats=async()=>{const pc=call?.pc;if(!pc||rtcStatsBusy){if(!pc)rtcStatsText='';return}rtcStatsBusy=true;try{const rows=[...(await pc.getStats()).values()];if(call?.pc!==pc)return;const types=kind=>['host','srflx','prflx','relay'].map(t=>t+':'+rows.filter(r=>r.type===kind&&r.candidateType===t).length).join(' ');const good=rows.filter(r=>r.type==='candidate-pair'&&r.state==='succeeded').length,packets=rows.filter(r=>r.type==='inbound-rtp').reduce((n,r)=>n+(Number(r.packetsReceived)||0),0);rtcStatsText='Локальные: '+types('local-candidate')+'; удалённые: '+types('remote-candidate')+'; рабочие пары: '+good+'; медиапакеты: '+packets}catch(e){}finally{rtcStatsBusy=false}};const age=t=>t?Math.max(0,Math.round((Date.now()-t)/1000))+' с назад':'ещё нет';const paint=()=>{const info=window.AreVConnectionInfo||{},phase=window.AreVOriginalBindings?.active()?(window.__arevOriginalOffline?'Локально: подключение':'Устройство проверено'):'Сессия не активна';const prior=window.AreVReadDiagnostic?.()||{};d.querySelector('#arevDiagBody').textContent=['Версия 255','Аккаунт: '+(typeof me==='string'&&me?'@'+me:'нет')+' · '+phase,'Сеть браузера: '+(navigator.onLine?'доступна':'нет сети'),'Последний ответ API: '+age(info.lastOk),'Проверка: '+(info.phase||'загрузка'),'Ошибка API: '+(info.error||'нет')+(info.path?' · '+info.path:''),...(info.verifySteps?['Проверка входа: '+Object.entries(info.verifySteps).map(([k,v])=>k.replace('/v6/','')+' '+v).join(' · ')]:[]),'Отправка: '+(info.send||prior.send||'ещё нет')+' ('+age(info.sendAt||prior.sendAt)+')','Звонок: '+(info.call||prior.call||'ещё нет')+' ('+age(info.callAt||prior.callAt)+')','Сервер событий: '+(info.eventStatus===true?'подключён':info.eventStatus===false?'требуется обновление':'проверяется'),'WebRTC: '+(call?.pc?call.pc.connectionState+' / '+call.pc.iceConnectionState+' · ICE '+(call.iceOutSeen?.size||0)+' собрано / '+(call.iceAcked?.size||0)+' принято сервером / '+(call.iceSeen?.size||0)+' принято устройством / '+(call.iceRejected||0)+' ошибок':'нет активного звонка'),...(rtcStatsText?[rtcStatsText]:[]),'Ретранслятор звонка (TURN): '+(Array.isArray(window.__arevOriginalIce)?(window.__arevOriginalIce.some(x=>[x.urls].flat().some(u=>/^turns?:/.test(u)))?'настроен':'не настроен'):'не проверен'),'Канал приёма: '+(info.receiver==='leader'?'общий канал активен':info.receiver==='shared'?'вкладка синхронизируется':'ещё нет')+(info.receiveMode?' · '+info.receiveMode:''),'Приём сообщений: '+age(Math.max(info.recv_chat||0,info.recv_all||0)),'Приём звонков: '+age(Math.max(info.recv_call||0,info.recv_all||0))].join('\n')};
  let timer=setInterval(()=>{paint();void stats()},750);paint();void stats();d.querySelector('#arevDiagRetry').onclick=async()=>{try{if(window.AreVRetryConnection)await window.AreVRetryConnection();else await window.AreVOriginalBindings?.transport()?.request('/v6/capabilities');window.AreVWakeDelivery?.()}catch(e){}paint()};d.querySelector('#arevDiagClose').onclick=()=>d.close();d.addEventListener('close',()=>{clearInterval(timer);d.remove();trigger.hidden=false},{once:true});try{d.showModal()}catch(e){d.setAttribute('open','')}};trigger.onclick=open;document.body.append(trigger);setTimeout(open,2600)
 })();
 </script>
 <style id="arevChatKeyboard">
-html.arev-kb-chat body #app{position:fixed!important;inset:var(--arev-kb-top,0px) 0 auto!important;height:var(--arev-kb-height)!important;max-height:var(--arev-kb-height)!important;min-height:0!important;display:flex!important;overflow:hidden!important}
+/* A fixed full-page compositor layer can paint at one position while hit tests
+   stay at another on iPad WebKit during software keyboard movement. */
+html.arev-kb-chat body #app{position:relative!important;inset:auto!important;flex:0 0 auto!important;align-self:stretch!important;margin-top:var(--arev-kb-top,0px)!important;height:var(--arev-kb-height)!important;max-height:var(--arev-kb-height)!important;min-height:0!important;display:flex!important;overflow:hidden!important}
+html.arev-kb-chat[data-theme][data-theme] body #app #composer{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;transform:none!important;filter:none!important;will-change:auto!important;background:var(--ar-card,var(--card))!important}
+@supports (-webkit-touch-callout:none){html[data-theme][data-theme] body #app #composer textarea#cIn{font-size:16px!important}}
 html.arev-kb-chat body #app #screen.chatv{flex:1 1 0!important;min-height:0!important;overflow:hidden!important}
 html.arev-kb-chat body #app #composer{flex:none!important;position:relative!important;z-index:6}
 html.arev-kb-chat body #app #screen.chatv #ml{overflow-anchor:none;min-height:0!important}
