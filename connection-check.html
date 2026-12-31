@@ -1,0 +1,39 @@
+<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>ArevChat · Проверка сети</title><style>html{color-scheme:dark;background:#101f25;color:#edf8f3;font:16px system-ui}body{max-width:620px;margin:0 auto;padding:24px}h1{font-size:26px}p{color:#b8cec8;line-height:1.5}section{border:1px solid #41625e;background:#1d3037;border-radius:16px;padding:16px;margin:12px 0}b{display:block;margin-bottom:8px}output{display:block;overflow-wrap:anywhere;color:#cbe8dd}button{background:#26dca2;color:#092820;border:0;border-radius:12px;padding:14px 24px;font:700 16px system-ui;width:100%}button:disabled{opacity:.55}</style></head><body><h1>Проверка сети ArevChat</h1><p>Четыре обычных запроса. Аккаунт, переписки и ключи не читаются. HTTP 401/403 в тестах доступа — ожидаемый результат. Ничего не отправляется, кроме самих проверочных запросов.</p><div id="results" aria-live="polite"></div><button id="retry" type="button">Повторить</button><p id="summary"></p><script>
+'use strict';
+const api='https://qxzmkvtprwnfhsjdblycgaeui.arevchat.com';
+const results=document.getElementById('results'),retry=document.getElementById('retry'),summary=document.getElementById('summary');
+const probes=[
+ {label:'1. Полный файл веб-сайта',path:'/js/vivo-auth.js',web:true,expected:[200],minBytes:30000},
+ {label:'2. API без авторизации',path:'/health',expected:[200]},
+ {label:'3. Маршрут устройства без заголовков',path:'/v6/device/list',expected:[401,403]},
+ {label:'4. Маршрут устройства с CORS',path:'/v6/device/list',headers:{Authorization:'Bearer diagnostic-invalid','X-Arev-Device':'diagnostic-invalid'},expected:[401,403]}
+];
+let running=false;
+async function check(probe,out){
+ const controller=new AbortController(),started=performance.now(),timer=setTimeout(()=>controller.abort(),12000);
+ try{
+  const url=new URL(probe.path,probe.web?location.origin:api);
+  if(probe.web)url.searchParams.set('netcheck',String(Date.now()));
+  const response=await fetch(url,{method:'GET',headers:probe.headers||{},mode:'cors',credentials:'omit',cache:'no-store',redirect:'error',signal:controller.signal});
+  const data=await response.arrayBuffer();
+  const ok=probe.expected.includes(response.status)&&(!probe.minBytes||data.byteLength>=probe.minBytes);
+  out.textContent=(ok?'✓ ':'✕ ')+'HTTP '+response.status+' · '+data.byteLength+' байт · '+Math.round(performance.now()-started)+' мс';
+  return ok;
+ }catch(error){
+  out.textContent='✕ '+(error.name==='AbortError'?'Таймаут':'Ошибка сети/CORS')+' · '+Math.round(performance.now()-started)+' мс';
+  return false;
+ }finally{clearTimeout(timer)}
+}
+async function run(){
+ if(running)return;running=true;retry.disabled=true;results.replaceChildren();summary.textContent='Проверяем…';
+ const values=[];
+ for(const probe of probes){
+  const section=document.createElement('section'),title=document.createElement('b'),out=document.createElement('output');
+  title.textContent=probe.label;out.textContent='Ожидание…';section.append(title,out);results.append(section);
+  values.push(await check(probe,out));
+ }
+ summary.textContent=values.every(Boolean)?'Все диагностические запросы прошли. Это не проверка входа в аккаунт.':'Есть ошибка. Сделай снимок результатов.';
+ running=false;retry.disabled=false;
+}
+retry.addEventListener('click',run);void run();
+</script></body></html>
