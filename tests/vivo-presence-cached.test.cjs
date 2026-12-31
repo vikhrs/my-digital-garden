@@ -1,0 +1,17 @@
+'use strict';
+const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
+const html=fs.readFileSync('index.html','utf8'),slice=(a,b)=>html.slice(html.indexOf(a),html.indexOf(b,html.indexOf(a)));
+const now=Date.now(),db={bobby:{vivoSeen:now-60000,vivoSeenChecked:now-31000,vivoOnline:true}};
+const ctx=vm.createContext({window:{AreVOriginalBindings:{active:()=>true}},users:()=>db,t:k=>k,lang:'ru',Date,hhmm:()=> '12:34'});
+vm.runInContext(slice('function seenText','setInterval(()=>{try{if(!me||document.hidden)'),ctx);
+assert.equal(vm.runInContext("seenText('bobby')",ctx),'Последняя активность: 12:34');
+db.bobby.vivoSeenChecked=now;assert.equal(vm.runInContext("seenText('bobby')",ctx),'● online');
+db.bobby.vivoOnline=false;assert.equal(vm.runInContext("seenText('bobby')",ctx),'lastSeen 12:34');
+db.bobby.vivoSeen=null;assert.equal(vm.runInContext("seenText('bobby')",ctx),'');
+vm.runInContext(slice('const ICEBASE=','let callSetupPending'),ctx);
+ctx.window.__arevOriginalIce=[{urls:'stun:stun.l.google.com:19302'}];
+assert.equal(vm.runInContext('iceCfg().iceServers.length',ctx),3);
+assert.equal(vm.runInContext('new Set(iceCfg().iceServers.map(x=>x.urls)).size',ctx),3);
+assert.equal(vm.runInContext('iceCfg().iceCandidatePoolSize',ctx),2);
+vm.runInContext(slice('async function zipS','function gatherSdpIce'),ctx);
+(async()=>{const v=await vm.runInContext("zipS('v=0\\r\\n')",ctx);assert.equal(v,'rv=0\r\n');assert.equal(await vm.runInContext("unzipS('rv=0\\r\\n')",ctx),'v=0\r\n');console.log('PASS cached presence, privacy, multiple STUN fallback, uncompressed cross-browser SDP')})().catch(e=>{console.error(e);process.exitCode=1});

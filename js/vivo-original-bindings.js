@@ -3,7 +3,7 @@
 (function(root){
  let current=null,source=null,prefs=null,startSync=null,stopDelivery=null,interval=0,epoch=0,publicBadges=new Map();
  function rememberBadges(username,p){if(!source)return;publicBadges.set(username,{verification:['genuine','partner','face','official'].includes(p.verification)?p.verification:null,organizations:Array.isArray(p.organizations)?p.organizations:[]})}
- function disconnect(){root.AreVCallDeliveryWake=null;root.__arevOriginalIce=null;root.__arevOriginalIceAt=0;root.__arevOriginalIceSource=null;root.AreVWakeDelivery=null;root.AreVClaimInbox=null;root.AreVNotifyLocalHistory=null;root.AreVOriginalFavorites?.disconnect();root.AreVOriginalStories?.disconnect();root.AreVOriginalGifts?.disconnect();stopDelivery?.();epoch++;stopDelivery=null;publicBadges.clear();clearInterval(interval);interval=0;startSync=null;current?.close();current=null;source=null;prefs?.close();prefs=null}
+ function disconnect(){root.AreVCallDeliveryWake=null;root.AreVRefreshPresence=null;root.__arevOriginalIce=null;root.__arevOriginalIceAt=0;root.__arevOriginalIceSource=null;root.AreVWakeDelivery=null;root.AreVClaimInbox=null;root.AreVNotifyLocalHistory=null;root.AreVOriginalFavorites?.disconnect();root.AreVOriginalStories?.disconnect();root.AreVOriginalGifts?.disconnect();stopDelivery?.();epoch++;stopDelivery=null;publicBadges.clear();clearInterval(interval);interval=0;startSync=null;current?.close();current=null;source=null;prefs?.close();prefs=null}
  // Migrate only the verified UUID's own history. Persist new encrypted slots before switching the index.
  async function migrateName(from,to,id,ownRename=false){if(from===to)return;const db=users(),owner=me,ownId=db[owner]?.ruid;if(!ownId||!db[from]||db[from].publicId!==id||ownRename!==(from===owner))throw Error('Name identity changed');if(db[to]&&db[to].publicId!==id)throw Error('Username conflicts with local identity');const nextOwner=ownRename?to:owner,kmap=k=>ckey(...k.split('::').map(x=>x===from?to:x)),rewrite=m=>{const x={...m};for(const k of ['from','to'])if(x[k]===from)x[k]=to;if(x.rp?.n===from)x.rp={...x.rp,n:to};if(x.rx&&Object.hasOwn(x.rx,from)){x.rx={...x.rx,[to]:x.rx[from]};delete x.rx[from]}return x};const keys=chatIdx().filter(k=>k.split('::').includes(from)&&k.split('::').includes(owner)),next=new Map();
   for(const k of keys){clearTimeout(MSGQ[k]);delete MSGQ[k];if(MSGWR[messageSlot(owner,k)])await MSGWR[messageSlot(owner,k)].catch(()=>{});const nk=kmap(k),a=msgs(k).map(rewrite),rows=next.get(nk)||(!ownRename&&nk!==k?structuredClone(msgs(nk)):[]);for(const m of a)if(!rows.some(n=>n.id===m.id))rows.push(m);next.set(nk,rows)}
@@ -18,7 +18,7 @@
   const assertActive=()=>{if(version!==epoch||owner!==me||users()[me]?.ruid!==profile.id)throw Error('Account changed')};
   const peerCache=new Map();let noticeAt=0,tabSync=null,roleController=null;
   function presenceFields(p,old={}){if(!Object.hasOwn(p,'lastSeen'))return {};const observed=Number(p.observedAt||p.presenceAt)||0;if(observed&&old.vivoPresenceAt>=observed)return {};return {vivoSeen:Number.isFinite(p.lastSeen)&&p.lastSeen>0?p.lastSeen:null,vivoSeenChecked:Date.now(),vivoOnline:typeof p.online==='boolean'?p.online:null,vivoPresenceAt:observed}}
-  function applyPresence(p){if(!p?.id||!Object.hasOwn(p,'lastSeen'))return;const db=users(),name=Object.keys(db).find(n=>n!==owner&&db[n]?.publicId===p.id);if(!name)return;Object.assign(db[name],presenceFields(p,db[name]));saveUsers(db);if(view==='chat'&&chat&&peerOf(chat)===name)chatState()}
+  function applyPresence(p){if(!p?.id||!Object.hasOwn(p,'lastSeen'))return;const db=users(),name=Object.keys(db).find(n=>n!==owner&&db[n]?.publicId===p.id);if(!name)return;Object.assign(db[name],presenceFields(p,db[name]));saveUsers(db);if(view==='chat'&&chat&&peerOf(chat)===name)chatState();else if(view==='chats')arevPaintListPresence()}
   const host={
    incomingFailure:pending=>{assertActive();if(!pending){noticeAt=0;return}if(!document.hidden&&Date.now()-noticeAt>=60000){noticeAt=Date.now();toast(({ru:'Некоторые сообщения пока не удалось получить. Повторяем попытки.',hy:'Որոշ հաղորդագրություններ դեռ չեն ստացվել։ Կրկին փորձում ենք։',el:'Ορισμένα μηνύματα δεν έχουν ληφθεί ακόμη. Γίνεται νέα προσπάθεια.',ar:'تعذّر استلام بعض الرسائل حتى الآن. تجري إعادة المحاولة.'})[lang]||'Some messages could not be received yet. Retrying.')}},
    read:async k=>{assertActive();return structuredClone(msgs(k))},
@@ -76,14 +76,16 @@
   }
   function startInbox(){if(root.AreVTabSync){tabSync=root.AreVTabSync.create({account:profile.id,active,busy:()=>!!(call||pendingCall||callSetupPending),onRole:onInboxRole,onHistory});root.AreVClaimInbox=()=>tabSync.claim();root.AreVNotifyLocalHistory=k=>tabSync.notify(k);tabSync.start()}else onInboxRole(true,false)}
   stopDelivery=()=>{sendForeground(false,true,true);deliveryController.abort();roleController?.abort();tabSync?.close();tabSync=null;wakeSleep?.()};
-  let presenceFlight=null,presenceAt=0;const presenceChecked=new Map();
-  const refreshPresence=()=>{if(!active()||root.__arevOriginalOffline||document.hidden||presenceFlight)return;if(foregroundSupported&&view==='chat'&&chat&&(!tabSync||tabSync.isLeader())){sendForeground(true);return}
+  let presenceAt=0;const presenceChecked=new Map(),presenceFlights=new Set();
+  const refreshPresence=()=>{if(!active()||root.__arevOriginalOffline||document.hidden)return;if(foregroundSupported&&view==='chat'&&chat&&(!tabSync||tabSync.isLeader())){sendForeground(true);return}
    const now=Date.now();let candidates=[];
    if(view==='chat'&&chat)candidates=[peerOf(chat)];
    else if(view==='chats'&&now-presenceAt>=2000){const box=$('#screen')?.getBoundingClientRect();if(!box)return;candidates=[...document.querySelectorAll('#clist .chat[data-chat]')].filter(el=>{const r=el.getBoundingClientRect();return r.bottom>=box.top&&r.top<=box.bottom}).slice(0,16).map(el=>peerOf(el.dataset.chat))}
-   const db=users(),min=view==='chat'?3000:30000,next=candidates.filter(n=>n!==owner&&n!==SYSU&&db[n]?.publicId&&now-(presenceChecked.get(db[n].publicId)||0)>=min).sort((x,y)=>(presenceChecked.get(db[x].publicId)||0)-(presenceChecked.get(db[y].publicId)||0))[0],pid=next&&db[next].publicId;if(!pid)return;
-   presenceAt=now;presenceChecked.set(pid,now);presenceFlight=transport.byId(pid).then(p=>host.remember(p)).then(()=>{if(!active())return;if(view==='chat'&&chat)chatState();else if(view==='chats'&&$('#clist'))drawChatList()}).catch(()=>{}).finally(()=>presenceFlight=null)
+   const db=users(),eligible=candidates.filter(n=>n!==owner&&n!==SYSU&&db[n]?.publicId&&!presenceFlights.has(db[n].publicId)&&now-(presenceChecked.get(db[n].publicId)||0)>=(view==='chat'?3000:db[n].vivoOnline===true?15000:30000)).sort((x,y)=>(presenceChecked.get(db[x].publicId)||0)-(presenceChecked.get(db[y].publicId)||0));
+   // Refresh the visible contacts without blocking rendering or call signalling.
+   for(const next of eligible.slice(0,Math.max(0,2-presenceFlights.size))){const pid=db[next].publicId;presenceAt=now;presenceChecked.set(pid,now);presenceFlights.add(pid);void transport.byId(pid).then(p=>host.remember(p)).then(()=>{if(!active())return;if(view==='chat'&&chat)chatState();else if(view==='chats')arevPaintListPresence()}).catch(()=>{}).finally(()=>presenceFlights.delete(pid))}
   };
+  root.AreVRefreshPresence=()=>refreshPresence();
   const wake=()=>{if(!active())return;sendForeground(!document.hidden,true,document.hidden);lastPoll=0;if(view==='chat'&&chat)onHistory(chat);void pump();refreshPresence();if(!waitingMode)wakeSleep?.()};
   // Limit competing requests and never put queued messages behind slow
   // status/old call-history requests. One failed chat cannot starve another.

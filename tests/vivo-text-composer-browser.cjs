@@ -19,6 +19,10 @@ assert(await a.evaluate(()=>Number.isFinite(users().bobby.vivoSeen)));
 const cached=await a.evaluate(()=>{const prior=users().bobby.vivoSeen,explicit=users().bobby.vivoOnline;window.__arevOriginalOffline=true;chatState();const value=$('#onl').textContent;window.__arevOriginalOffline=false;chatState();return {prior,value,explicit,online:seenText('bobby')}});
 assert(Number.isFinite(cached.prior)&&cached.value&&cached.value!=='Подключение…'&&(cached.explicit===true?cached.value.startsWith('●'):!cached.value.startsWith('●'))&&cached.online.startsWith('●'),JSON.stringify(cached));
 
+// Old-but-verified status stays visible immediately and is never called online.
+const presencePaint=await a.evaluate(()=>{const db=users(),prior={...db.bobby};db.bobby.vivoOnline=true;db.bobby.vivoSeenChecked=Date.now()-35000;saveUsers(db);const k=chat;go('chats');const dot=!!document.querySelector('#clist .chat[data-chat="alice::bobby"] .odot');openChat(k);const text=$('#onl').textContent,header=!!document.querySelector('.arev-chat-head-profile .odot');const next=users();next.bobby=prior;saveUsers(next);chatState();return {dot,text,header}});
+assert(presencePaint.dot&&presencePaint.header&&presencePaint.text&&!presencePaint.text.startsWith('●'),JSON.stringify(presencePaint));
+
 // Reproduce the reported mobile path: open a long chat in the middle,
 // then focus the composer and shrink only the visual viewport as on Safari.
 await a.evaluate(()=>{const time=Math.max(Date.now(),arevChatCutoff(chat)+1);const rows=Array.from({length:65},(_,i)=>({id:'fixture-history-'+i,from:'bobby',to:me,text:'Existing message '+i,t:time+i,ok:true,s:true}));saveMsgs(chat,[...msgs(chat),...rows]);drawMsgs();$('#cIn').blur();$('#ml').scrollTop=$('#ml').scrollHeight*.42});
