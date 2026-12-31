@@ -17,6 +17,14 @@ try{
  calls.length=0;const back=await b.recipient('a');await b.deliver(back,'decline-call-fast','Decline',{kind:'signal'});await a.poll(m=>assert.equal(m.text,'Decline'));
  assert.deepEqual(calls,[['b','/v6/messages/send'],['a','/v6/messages/poll'],['a','/v6/messages/ack']]);
  assert.equal((await c.poll(()=>{throw Error('wrong recipient')})),0);
+ // Server rejects the cached old name; client refreshes only the same verified UUID.
+ const carol=await a.byId('c');assert.equal(f.call('POST','/v6/profile/rename','c',{username:'carolnew'},clients.c.token).status,200);
+ await assert.rejects(a.deliver(carol,'rename-text','Queued across rename'),e=>e.code==='peer_name_changed'&&e.freshPeer?.id==='c'&&e.freshPeer.username==='carolnew');
+ assert.equal(f.db.prepare("SELECT count(*) n FROM vivo6_messages WHERE sender='a' AND recipient='c'").get().n,0);
+ const renamed=await a.recipient('c');assert.equal(renamed.username,'carolnew');await a.deliver(renamed,'rename-text','Queued across rename');await c.poll(m=>assert.equal(m.text,'Queued across rename'));
+ // Presence is supplied only by the protected server profile, including privacy null.
+ assert(Number.isFinite((await a.byId('c')).lastSeen));const prefs=await c.request('/v6/settings');await c.request('/v6/settings',{...prefs,lastSeen:false,lastSeenMode:'none'});assert.equal((await a.byId('c')).lastSeen,null);
+
  // Stale cached key must be rejected by server before adding ciphertext.
  const fresh=await crypto.subtle.generateKey({name:'ECDH',namedCurve:'P-256'},true,['deriveBits']),freshPub=await crypto.subtle.exportKey('jwk',fresh.publicKey);
  f.db.prepare('UPDATE vivo6_accounts SET public_key=? WHERE user_id=?').run(JSON.stringify(freshPub),'b');
