@@ -14,7 +14,7 @@
   db[to]={...db[from],publicName:to};delete db[from];saveUsers(db);const index=chatIdx().map(k=>keys.includes(k)?kmap(k):k);saveIdx([...new Set(index)]);for(const k of keys)delete MEM[k];for(const [k,rows] of next)MEM[k]=rows;if(ownRename){me=to;localStorage[vivoAccountStorageKey('ownerUsername')]=to}else if(chat&&keys.includes(chat))chat=kmap(chat);if(window.__M)window.__M=null
  }
  function attach({profile,transport,store,deferSync=false}){
-  if(!profile?.id||profile.username!==me||!store?.get||!store?.put||!transport||users()[me]?.ruid!==profile.id)throw Error('Verified original account context required');disconnect();const version=epoch,owner=me;
+  if(!profile?.id||profile.username!==me||!store?.get||!store?.put||!transport||users()[me]?.ruid!==profile.id)throw Error('Verified original account context required');disconnect();const version=epoch,owner=me;if(root.AreVConnectionInfo){for(const k of ['send','sendAt','call','callAt','recv_chat','recv_call','recv_all'])delete root.AreVConnectionInfo[k];Object.assign(root.AreVConnectionInfo,root.AreVReadDiagnostic?.()||{})}
   const assertActive=()=>{if(version!==epoch||owner!==me||users()[me]?.ruid!==profile.id)throw Error('Account changed')};
   const peerCache=new Map();let noticeAt=0;const host={
    incomingFailure:pending=>{assertActive();if(!pending){noticeAt=0;return}if(!document.hidden&&Date.now()-noticeAt>=60000){noticeAt=Date.now();toast(({ru:'Некоторые сообщения пока не удалось получить. Повторяем попытки.',hy:'Որոշ հաղորդագրություններ դեռ չեն ստացվել։ Կրկին փորձում ենք։',el:'Ορισμένα μηνύματα δεν έχουν ληφθεί ακόμη. Γίνεται νέα προσπάθεια.',ar:'تعذّر استلام بعض الرسائل حتى الآن. تجري إعادة المحاولة.'})[lang]||'Some messages could not be received yet. Retrying.')}},
@@ -55,7 +55,7 @@
   const refreshPresence=()=>{if(!active()||root.__arevOriginalOffline||document.hidden||presenceFlight)return;
    const now=Date.now();let candidates=[];
    if(view==='chat'&&chat)candidates=[peerOf(chat)];
-   else if(view==='chats'&&now-presenceAt>=4500){const box=$('#screen')?.getBoundingClientRect();if(!box)return;candidates=[...document.querySelectorAll('#clist .chat[data-chat]')].filter(el=>{const r=el.getBoundingClientRect();return r.bottom>=box.top&&r.top<=box.bottom}).slice(0,16).map(el=>peerOf(el.dataset.chat))}
+   else if(view==='chats'&&now-presenceAt>=2000){const box=$('#screen')?.getBoundingClientRect();if(!box)return;candidates=[...document.querySelectorAll('#clist .chat[data-chat]')].filter(el=>{const r=el.getBoundingClientRect();return r.bottom>=box.top&&r.top<=box.bottom}).slice(0,16).map(el=>peerOf(el.dataset.chat))}
    const db=users(),min=view==='chat'?15000:30000,next=candidates.filter(n=>n!==owner&&n!==SYSU&&db[n]?.publicId&&now-(presenceChecked.get(db[n].publicId)||0)>=min).sort((x,y)=>(presenceChecked.get(db[x].publicId)||0)-(presenceChecked.get(db[y].publicId)||0))[0],pid=next&&db[next].publicId;if(!pid)return;
    presenceAt=now;presenceChecked.set(pid,now);presenceFlight=transport.byId(pid).then(p=>host.remember(p)).then(()=>{if(!active())return;if(view==='chat'&&chat)chatState();else if(view==='chats'&&$('#clist'))drawChatList()}).catch(()=>{}).finally(()=>presenceFlight=null)
   };
@@ -63,7 +63,7 @@
   // Limit competing requests and never put queued messages behind slow
   // status/old call-history requests. One failed chat cannot starve another.
   const textJobs=new Set(),retryAfter=new Map();let recordBusy=false,statusBusy=false,recordAfter=0;
-  const reportSend=(e)=>{if(!root.AreVConnectionInfo)return;root.AreVConnectionInfo.send=e?(e.code&&/^[a-z0-9_]{1,60}$/.test(e.code)?e.code:e.httpStatus?'HTTP '+e.httpStatus:'network_error'):'ok';root.AreVConnectionInfo.sendAt=Date.now()};
+  const reportSend=(e)=>root.AreVNoteDiagnostic?.('send',e?(e.code||e.httpStatus||'network_error'):'ok');
   const pump=async()=>{const cadence=document.hidden?6000:view==='chat'?1500:2500;if(pending||!active()||root.__arevOriginalOffline||Date.now()-lastPoll<Math.max(cadence,pollBackoff))return;pending=true;lastPoll=Date.now();
    try{refreshPresence();void root.arevFlushInterruptedCall?.();void syncJournal().catch(()=>{});void syncBadges().catch(()=>{});if(favorites&&Date.now()-favoritesChecked>2500){favoritesChecked=Date.now();void favorites.sync().catch(()=>{})}if(gifts&&Date.now()-giftChecked>5000){giftChecked=Date.now();void gifts.syncEvents().catch(()=>{})}if(stories&&Date.now()-storyChecked>15000){storyChecked=Date.now();void stories.refresh().catch(()=>{})}
     pollBackoff=0;const bridge=current,now=Date.now(),keys=chatIdx().filter(k=>k.split('::').includes(owner));if(keys.includes(chat))keys.splice(keys.indexOf(chat),1),keys.unshift(chat);

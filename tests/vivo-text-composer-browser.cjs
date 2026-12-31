@@ -14,6 +14,11 @@ await a.evaluate(()=>{const db=users();db[me].generationSince=Date.now()+10000;s
 // Both verified accounts are connected: presence must come from server lastSeen.
 await a.waitForFunction(()=>seenText('bobby').startsWith('●'),{},{timeout:8000});
 assert(await a.evaluate(()=>Number.isFinite(users().bobby.vivoSeen)));
+// During an account reconnect show the verified last-active timestamp at once,
+// never overwrite the contact's presence with our own "Connecting..." status.
+const cached=await a.evaluate(()=>{const prior=users().bobby.vivoSeen;window.__arevOriginalOffline=true;chatState();const value=$('#onl').textContent;window.__arevOriginalOffline=false;chatState();return {prior,value,online:seenText('bobby')}});
+assert(Number.isFinite(cached.prior)&&cached.value&&cached.value!=='Подключение…'&&!cached.value.startsWith('●')&&cached.online.startsWith('●'),JSON.stringify(cached));
+
 // Reproduce the reported mobile path: open a long chat in the middle,
 // then focus the composer and shrink only the visual viewport as on Safari.
 await a.evaluate(()=>{const time=Math.max(Date.now(),arevChatCutoff(chat)+1);const rows=Array.from({length:65},(_,i)=>({id:'fixture-history-'+i,from:'bobby',to:me,text:'Existing message '+i,t:time+i,ok:true,s:true}));saveMsgs(chat,[...msgs(chat),...rows]);drawMsgs();$('#cIn').blur();$('#ml').scrollTop=$('#ml').scrollHeight*.42});

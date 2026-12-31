@@ -4,6 +4,10 @@ const API='https://qxzmkvtprwnfhsjdblycgaeui.arevchat.com';
 const CLIENT_ID='3202816749-8dkl9baqef3cflpnjrcb3dmjevokpvo5.apps.googleusercontent.com';
 let session=null, busy=false, generation=0, healthPromise=null, healthAt=0;
 const connectionInfo=window.AreVConnectionInfo={phase:'starting',error:'',path:'',lastOk:0,lastErrorAt:0};
+const diagnosticKey=()=>window.__arevOriginalOwnerId?'arev-connection-diagnostic:'+window.__arevOriginalOwnerId:null;
+window.AreVReadDiagnostic=()=>{try{const key=diagnosticKey(),d=key&&JSON.parse(sessionStorage.getItem(key)||'{}');if(!d)return {};return {send:Date.now()-(d.sendAt||0)<600000?d.send:undefined,sendAt:Date.now()-(d.sendAt||0)<600000?d.sendAt:undefined,call:Date.now()-(d.callAt||0)<600000?d.call:undefined,callAt:Date.now()-(d.callAt||0)<600000?d.callAt:undefined}}catch(e){return {}}};
+window.AreVNoteDiagnostic=(kind,raw)=>{if(!['send','call'].includes(kind))return;const value=typeof raw==='number'?'HTTP '+raw:/^[a-z0-9_]{1,60}$/.test(String(raw))?String(raw):'network_error',stamp=Date.now();connectionInfo[kind]=value;connectionInfo[kind+'At']=stamp;try{const key=diagnosticKey();if(key)sessionStorage.setItem(key,JSON.stringify({...window.AreVReadDiagnostic(),[kind]:value,[kind+'At']:stamp}))}catch(e){}};
+
 const connectionFailure=e=>{connectionInfo.error=typeof e?.code==='string'&&/^[a-z0-9_]{1,60}$/.test(e.code)?e.code:e?.httpStatus?'HTTP '+e.httpStatus:e?.name==='AbortError'?'timeout':'network_error';connectionInfo.path=typeof e?.arevStage==='string'&&/^\/[a-z0-9/-]{1,80}$/.test(e.arevStage)?e.arevStage:'';connectionInfo.lastErrorAt=Date.now()};
 
 async function json(path,options={},timeout=25000){
