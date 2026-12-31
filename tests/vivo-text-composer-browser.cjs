@@ -48,6 +48,15 @@ assert(await a.evaluate(()=>document.documentElement.classList.contains('arev-kb
 // Exercise both event orders, touch-only and pointer-only, with no native
 // release; all cases should commit a single draft with focus retained.
 await a.evaluate(()=>{Object.defineProperty(navigator,'platform',{configurable:true,value:'MacIntel'});Object.defineProperty(navigator,'maxTouchPoints',{configurable:true,value:5})});
+// Simulate the iOS in-app browser's accessory controls at the bottom of
+// its *reported* visible viewport. The send button must be above that zone.
+await a.evaluate(()=>{const overlay=document.createElement('div');overlay.id='fixtureNativeAccessory';overlay.style.cssText='position:absolute;left:0;right:0;height:48px;bottom:0;z-index:2147483640;pointer-events:auto;background:rgba(255,0,0,.2)';$('#app').append(overlay);visualViewport.dispatchEvent(new Event('resize'))});
+await a.waitForFunction(()=>document.documentElement.classList.contains('arev-ios-editing'));
+await a.locator('#cIn').fill('Real tablet tap above accessory');
+const safe=await a.evaluate(()=>{const b=$('#sendB').getBoundingClientRect(),c=$('#composer').getBoundingClientRect(),o=$('#fixtureNativeAccessory').getBoundingClientRect();return {safe:c.bottom<=o.top+1,hit:document.elementFromPoint(b.left+b.width/2,b.top+b.height/2)?.closest('#sendB')===$('#sendB'),bottom:c.bottom,overlay:o.top,app:$('#app').getBoundingClientRect().toJSON(),padding:getComputedStyle($('#app')).paddingBottom,screen:$('#screen').getBoundingClientRect().toJSON(),composer:c.toJSON(),pos:getComputedStyle($('#composer')).position,root:document.documentElement.className}});
+assert(safe.safe&&safe.hit,JSON.stringify(safe));await a.locator('#sendB').tap();await b.waitForFunction(()=>msgs(chat).some(m=>m.text==='Real tablet tap above accessory'),{},{timeout:10000});assert.equal(await b.evaluate(()=>msgs(chat).filter(m=>m.text==='Real tablet tap above accessory').length),1);
+await a.evaluate(()=>$('#fixtureNativeAccessory').remove());console.log('PASS iOS native accessory overlay clearance and real tablet tap');
+
 for(const mode of ['pointer-only','touch-only','pointer-touch','touch-pointer']){
  const message='iPad early activation '+mode;
  await a.locator('#cIn').fill(message);await a.locator('#cIn').focus();
@@ -58,7 +67,7 @@ for(const mode of ['pointer-only','touch-only','pointer-touch','touch-pointer'])
 }
 await a.locator('#cIn').fill('Do not send by touching input');
 await a.locator('#cIn').tap();assert.equal(await a.locator('#cIn').inputValue(),'Do not send by touching input');assert.equal(await a.evaluate(()=>msgs(chat).filter(m=>m.text==='Do not send by touching input').length),0);
-await a.locator('#cIn').fill('');await a.evaluate(()=>{delete navigator.platform;delete navigator.maxTouchPoints});
+await a.locator('#cIn').fill('');await a.evaluate(()=>{delete navigator.platform;delete navigator.maxTouchPoints;visualViewport.dispatchEvent(new Event('resize'))});
 console.log('PASS iPad initial-contact-only sends, canceled release, both event orders, no accidental tap on input');
 await a.evaluate(()=>{window.removeEventListener('click',window.__lostClick,true);delete visualViewport.height;delete visualViewport.offsetTop;delete visualViewport.pageTop;visualViewport.dispatchEvent(new Event('resize'));$('#cIn').blur()});
 await a.waitForFunction(()=>!document.documentElement.classList.contains('arev-kb-chat'));
