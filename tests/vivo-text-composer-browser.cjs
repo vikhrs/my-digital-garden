@@ -11,4 +11,27 @@ await a.evaluate(()=>{persistMsgs=window.originalPersistMsgs});await a.locator('
 dropTextReceipt=true;await a.locator('#cIn').fill('Lost response retry');await a.locator('#sendB').tap();await b.waitForFunction(()=>msgs(chat).some(m=>m.text==='Lost response retry'),{},{timeout:10000});await a.waitForFunction(()=>msgs(chat).some(m=>m.text==='Lost response retry'&&m.ok),{},{timeout:10000});assert.equal(await b.evaluate(()=>msgs(chat).filter(m=>m.text==='Lost response retry').length),1);
 // Newly registered account with modest server/local clock skew must not silently reject an explicit new message.
 await a.evaluate(()=>{const db=users();db[me].generationSince=Date.now()+10000;saveUsers(db)});await a.locator('#cIn').fill('Fresh account clock skew');await a.locator('#sendB').tap();await b.waitForFunction(()=>msgs(chat).some(m=>m.text==='Fresh account clock skew'),{},{timeout:10000});
+// Reproduce the reported mobile path: open a long chat in the middle,
+// then focus the composer and shrink only the visual viewport as on Safari.
+await a.evaluate(()=>{const time=Math.max(Date.now(),arevChatCutoff(chat)+1);const rows=Array.from({length:65},(_,i)=>({id:'fixture-history-'+i,from:'bobby',to:me,text:'Existing message '+i,t:time+i,ok:true,s:true}));saveMsgs(chat,[...msgs(chat),...rows]);drawMsgs();$('#cIn').blur();$('#ml').scrollTop=$('#ml').scrollHeight*.42});
+await a.locator('#cIn').tap();await a.waitForFunction(()=>chatAtBottom($('#ml')),{},{timeout:3000});
+await a.evaluate(()=>{const vp=window.visualViewport;window.fixtureKB={h:innerHeight-320,top:0};Object.defineProperty(vp,'height',{configurable:true,get:()=>window.fixtureKB.h});Object.defineProperty(vp,'offsetTop',{configurable:true,get:()=>window.fixtureKB.top});vp.dispatchEvent(new Event('resize'))});
+await a.waitForFunction(()=>document.documentElement.classList.contains('arev-kb-chat')&&chatAtBottom($('#ml')),{},{timeout:4000});
+const geometry=await a.evaluate(()=>({visible:visualViewport.height,composer:$('#composer').getBoundingClientRect().bottom,scroll:$('#ml').scrollHeight-$('#ml').scrollTop-$('#ml').clientHeight}));
+assert(geometry.composer<=geometry.visible+4&&geometry.scroll<=4,JSON.stringify(geometry));
+await a.locator('#cIn').fill('Keyboard open without click');
+await a.evaluate(()=>{window.__lostClick=e=>{if(e.target.closest?.('#sendB')){e.preventDefault();e.stopImmediatePropagation()}};window.addEventListener('click',window.__lostClick,true)});
+await a.locator('#sendB').tap();
+await b.waitForFunction(()=>msgs(chat).some(m=>m.text==='Keyboard open without click'),{},{timeout:10000});
+assert.equal(await b.evaluate(()=>msgs(chat).filter(m=>m.text==='Keyboard open without click').length),1);
+assert.equal(await a.evaluate(()=>document.activeElement.id),'cIn');
+assert(await a.evaluate(()=>chatAtBottom($('#ml'))));
+await a.evaluate(()=>{window.removeEventListener('click',window.__lostClick,true);delete visualViewport.height;delete visualViewport.offsetTop;visualViewport.dispatchEvent(new Event('resize'));$('#cIn').blur()});
+await a.waitForFunction(()=>!document.documentElement.classList.contains('arev-kb-chat'));
+await a.evaluate(()=>{$('#ml').scrollTop=$('#ml').scrollHeight*.32;});
+await a.locator('#cIn').tap();await a.setViewportSize({width:390,height:490});
+await a.waitForFunction(()=>chatAtBottom($('#ml')),{},{timeout:3000});
+await a.locator('#cIn').fill('Resized content while typing');await a.locator('#sendB').tap();await b.waitForFunction(()=>msgs(chat).some(m=>m.text==='Resized content while typing'),{},{timeout:10000});
+assert.equal(await a.evaluate(()=>document.activeElement.id),'cIn');
+console.log('PASS visual-only/full layout keyboard resize, scroll to newest message, send without click, focused composer and exact-once delivery');
 console.log('PASS mobile tap composer, quick sends, Enter preference, failure preserves draft, lost receipt deduplicates, fresh account clock skew');}finally{await browser?.close();await new Promise(r=>srv.close(r));f.close()}})().catch(e=>{console.error(e);process.exitCode=1});
