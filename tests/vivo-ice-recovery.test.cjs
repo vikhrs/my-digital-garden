@@ -12,6 +12,6 @@ vm.runInContext("callIceFailure(call,'rtc_failed')",ctx);assert.equal(ended,1);a
 ctx.call={resumePeer:true,up:true,startedAt:1000};assert(vm.runInContext('canResumeCall(call)',ctx));vm.runInContext("callIceFailure(call,'rtc_failed')",ctx);assert.equal(resumed,1);assert.equal(ended,1);
 ctx.call={resumePeer:true,resuming:true,startedAt:1000};assert(vm.runInContext('canResumeCall(call)',ctx));vm.runInContext("callIceFailure(call,'rtc_failed')",ctx);assert.equal(resumed,1);
 assert(html.includes('iceCandidatePoolSize:2'));
-assert(/k:'offer',d:await callInitialSdp\(c,pc,off\)/.test(html));
-assert(/const ans=await pc\.createAnswer\(\);await pc\.setLocalDescription\(ans\);const d=await callInitialSdp\(c,pc,ans\)/.test(html));
+assert(/k:'offer',d:await zipS\(pc\.localDescription\?\.sdp\|\|off\.sdp\)/.test(html));
+assert(/const ans=await pc\.createAnswer\(\);await pc\.setLocalDescription\(ans\);const d=await zipS\(pc\.localDescription\?\.sdp\|\|ans\.sdp\)/.test(html));
 console.log('PASS morning offer/answer and candidate pooling; only established calls may recover, initial failure is not a fake reconnect');

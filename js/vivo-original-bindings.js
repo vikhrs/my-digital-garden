@@ -57,32 +57,26 @@
   const foregroundTab=crypto.randomUUID().replace(/-/g,'');
   const meta=r=>{if(!active())return;applyPresence(r?.presence);rememberReceipts(r?.statuses)};
   const sendForeground=(visible,force=false,keepalive=false)=>{if(!foregroundSupported||!active()||root.__arevOriginalOffline)return;const watch=visible&&(!tabSync||tabSync.isLeader())&&view==='chat'&&chat?users()[peerOf(chat)]?.publicId||null:null;const canWatch=!tabSync||tabSync.isLeader();if(!force&&foregroundFlight)return;if(!force&&visible===foregroundVisible&&watch===foregroundWatch&&Date.now()-foregroundAt<10000)return;const seq=++foregroundSeq,body={ids:[],presence:{tab:foregroundTab,seq,visible},...(canWatch?{watch:watch===profile.id?null:watch}:{})};foregroundAt=Date.now();foregroundVisible=visible;foregroundWatch=watch;const flight=transport.request('/v6/messages/status',body,{keepalive}).then(meta).catch(()=>{if(seq===foregroundSeq)foregroundAt=Date.now()-7000}).finally(()=>{if(foregroundFlight===flight)foregroundFlight=null});foregroundFlight=flight;return flight};
-  // Long waits are efficient at idle, but some mobile tunnel sessions drop
-  // the call wait during negotiation. Use one bounded short inbox request while
-  // a call is ringing/connecting/active, independently of idle long waits.
-  let interruptWait=null;
+  // Keep the dedicated call and chat wait lanes during negotiation, as
+  // in version 241. Only an actual failed request activates short polling.
   const callTraffic=()=>!!(call||pendingCall||callSetupPending);
-  const receiveLoop=async(signal,handoff=false)=>{let retryAt=handoff?Date.now()+20000:0,backoff=0,wasCall=false;const bridge=current,live=()=>active()&&!signal.aborted;
-    while(live()){const inCall=callTraffic();if(wasCall&&!inCall){retryAt=0;backoff=0}wasCall=inCall;
-      if(!callTraffic()&&Date.now()>=retryAt){let supported=false;try{const capabilities=await transport.request('/v6/capabilities',undefined,{signal});transport.setCapabilities?.(capabilities);foregroundSupported=capabilities?.foregroundPresence===true;receiptEvents=capabilities?.receiptEvents===true;if(root.AreVConnectionInfo)root.AreVConnectionInfo.eventStatus=foregroundSupported&&receiptEvents;sendForeground(!document.hidden,true);supported=capabilities?.realtimeWait===true}catch(e){if(live())await handleDenial(e)}
+  const receiveLoop=async(signal,handoff=false)=>{let retryAt=handoff?Date.now()+20000:0,backoff=0;const bridge=current,live=()=>active()&&!signal.aborted;
+    while(live()){
+      if(Date.now()>=retryAt){let supported=false;try{const capabilities=await transport.request('/v6/capabilities',undefined,{signal});transport.setCapabilities?.(capabilities);foregroundSupported=capabilities?.foregroundPresence===true;receiptEvents=capabilities?.receiptEvents===true;if(root.AreVConnectionInfo)root.AreVConnectionInfo.eventStatus=foregroundSupported&&receiptEvents;sendForeground(!document.hidden,true);supported=capabilities?.realtimeWait===true}catch(e){if(live())await handleDenial(e)}
         if(!live())return;
         let cooldown=20000;
-        if(supported&&!callTraffic()){if(root.AreVConnectionInfo)root.AreVConnectionInfo.receiveMode='wait';waitingMode=true;const laneController=new AbortController(),abort=()=>laneController.abort();signal.addEventListener('abort',abort,{once:true});
-          const interrupt=()=>{if(callTraffic()&&!laneController.signal.aborted){wasCall=true;laneController.abort()}};interruptWait=interrupt;
-          // An isolated transport failure should not tear down the healthy lane.
-          const lane=async kind=>{let failures=0;while(live()&&!laneController.signal.aborted){if(callTraffic()){interrupt();return}const before=Date.now();try{const count=await bridge.poll({lane:kind,signal:laneController.signal,onMeta:meta});failures=0;if(root.AreVConnectionInfo){root.AreVConnectionInfo['recv_'+kind]=Date.now()}if(callTraffic()){interrupt();return}if(!count&&Date.now()-before<150)await new Promise(r=>setTimeout(r,150))}
-            catch(e){if(!live()||laneController.signal.aborted)return;await handleDenial(e);if(!live())return;const busy=e?.httpStatus===429||e?.status===429||e?.code==='realtime_busy';if(busy||++failures>=2){if(busy)cooldown=30000;laneController.abort();return}await new Promise(r=>setTimeout(r,250))}}};
-          await Promise.allSettled(['call','chat'].map(lane));signal.removeEventListener('abort',abort);if(interruptWait===interrupt)interruptWait=null;waitingMode=false;if(!live())return;
+        if(supported){if(root.AreVConnectionInfo)root.AreVConnectionInfo.receiveMode='wait';waitingMode=true;const laneController=new AbortController(),abort=()=>laneController.abort();signal.addEventListener('abort',abort,{once:true});
+          const lane=async kind=>{while(live()&&!laneController.signal.aborted){const before=Date.now();const count=await bridge.poll({lane:kind,signal:laneController.signal,onMeta:meta});if(root.AreVConnectionInfo)root.AreVConnectionInfo['recv_'+kind]=Date.now();if(!count&&Date.now()-before<150)await new Promise(r=>setTimeout(r,150))}};
+          const tasks=['call','chat'].map(kind=>lane(kind).catch(async e=>{if(!laneController.signal.aborted){if(e?.httpStatus===429||e?.status===429||e?.code==='realtime_busy')cooldown=30000;laneController.abort();if(live())await handleDenial(e)}}));
+          await Promise.allSettled(tasks);signal.removeEventListener('abort',abort);waitingMode=false;if(!live())return;
         }
         retryAt=Date.now()+cooldown;
       }
-      // No overlapping short polls. During setup, the next response is
-      // requested promptly; a slow connection cannot create a request storm.
-      try{if(root.AreVConnectionInfo)root.AreVConnectionInfo.receiveMode=callTraffic()?'call-poll':'fallback-poll';await bridge.poll({signal,onMeta:meta});if(root.AreVConnectionInfo)root.AreVConnectionInfo.recv_all=Date.now();backoff=0}catch(e){if(!live())return;await handleDenial(e);backoff=Math.min(30000,Math.max(callTraffic()?400:1000,backoff*2));}
-      if(live())await pause(Math.max(backoff,callTraffic()?(call?.up?500:200):document.hidden?6000:view==='chat'?350:1000));
+      try{if(root.AreVConnectionInfo)root.AreVConnectionInfo.receiveMode=callTraffic()?'call-poll':'fallback-poll';await bridge.poll({signal,onMeta:meta});if(root.AreVConnectionInfo)root.AreVConnectionInfo.recv_all=Date.now();backoff=0}catch(e){if(!live())return;await handleDenial(e);backoff=Math.min(30000,Math.max(callTraffic()?400:1000,backoff*2))}
+      if(live())await pause(Math.max(backoff,callTraffic()?500:document.hidden?6000:view==='chat'?350:1000));
     }
   };
-  root.AreVCallDeliveryWake=()=>{if(!active())return;interruptWait?.();wakeSleep?.()};
+  root.AreVCallDeliveryWake=()=>{if(!active())return;if(!waitingMode)wakeSleep?.()};
   const historyJobs=new Map();
   const onHistory=k=>{if(!active()||typeof k!=='string'||!k.split('::').includes(owner))return;const existing=historyJobs.get(k);if(existing){existing.dirty=true;return}const state={dirty:true};historyJobs.set(k,state);void (async()=>{while(active()&&state.dirty){state.dirty=false;try{await root.AreVSyncLocalHistory?.(k);host.readVisible(k)}catch{}}})().finally(()=>historyJobs.delete(k))};
   function onInboxRole(leader,handoff){roleController?.abort();roleController=null;wakeSleep?.();if(root.AreVConnectionInfo)root.AreVConnectionInfo.receiver=leader?'leader':'shared';if(!leader||!active())return;sendForeground(!document.hidden,true);if(view==='chat'&&chat)onHistory(chat);
