@@ -1603,8 +1603,11 @@ html:is([data-appearance="aurora"],[data-appearance="sunset"],[data-appearance="
 .arev-style-preview{background:radial-gradient(ellipse at 90% -8%,var(--preview-wash,transparent),transparent 70%),radial-gradient(ellipse at -8% 92%,var(--preview-wash2,transparent),transparent 80%),var(--preview-bg)}
 @media(min-width:600px){.arev-appearance-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 
-/* Call buttons: soft circular tint instead of a bright outline on touch. */
-html[data-theme] body #app #screen.chatv .arev-chat-head>.bar>button.ibtn:is([data-act="callA"],[data-act="callV"]):focus{outline:none!important;box-shadow:none!important}
-html[data-theme] body #app #screen.chatv .arev-chat-head>.bar>button.ibtn:is([data-act="callA"],[data-act="callV"]):focus-visible{background:color-mix(in srgb,var(--ar-accent,var(--a)) 15%,transparent)!important;outline:none!important;box-shadow:none!important}
+/* Header call buttons never paint a pressed/focused circle. Keyboard
+   focus remains distinguishable through the icon, not a border or fill. */
+html[data-theme] body #app #screen.chatv .arev-chat-head>.bar>button.ibtn:is([data-act="callA"],[data-act="callV"]):is(:active,:focus,:focus-visible,.arev-pressed){
+  background:transparent!important;outline:none!important;box-shadow:none!important;border:0!important;opacity:1!important;
+}
+html[data-theme] body #app #screen.chatv .arev-chat-head>.bar>button.ibtn:is([data-act="callA"],[data-act="callV"]):active .i{opacity:.62}
+html[data-theme] body #app #screen.chatv .arev-chat-head>.bar>button.ibtn:is([data-act="callA"],[data-act="callV"]):focus-visible .i{color:var(--ar-text,var(--text))!important}
 html[data-theme] body #sheet button:is([data-act="callA"],[data-act="callV"]):focus{outline:none!important;box-shadow:none!important}
-html[data-theme] body #sheet button:is([data-act="callA"],[data-act="callV"]):focus-visible{background:color-mix(in srgb,var(--ar-accent,var(--a)) 15%,transparent)!important;outline:none!important;box-shadow:none!important}
