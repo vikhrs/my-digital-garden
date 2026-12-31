@@ -1,0 +1,54 @@
+'use strict';
+const assert=require('node:assert/strict'),http=require('node:http'),path=require('node:path'),fs=require('node:fs/promises'),{chromium}=require('playwright'),fixture=require('./vivo-contract-v6.cjs');
+(async()=>{const identities=[['11111111-1111-4111-8111-111111111111','alice'],['22222222-2222-4222-8222-222222222222','bobby']],f=fixture(identities),base=path.resolve(__dirname,'..'),stats=[];let browser;
+const srv=http.createServer(async(req,res)=>{try{
+ const u=new URL(req.url,'http://127.0.0.1');
+ if(u.pathname.startsWith('/fixture/v6/')){
+  const endpoint=u.pathname.slice(8),list=f.routes.get(req.method+' '+endpoint);if(!list){res.writeHead(404);res.end();return}
+  const chunks=[];for await(const c of req)chunks.push(c);
+  const user=req.headers['x-fixture-user'];req.arevUser=user?{id:user,name:user,email:user+'@test.invalid'}:null;req.body=chunks.length?JSON.parse(Buffer.concat(chunks)):{};
+  res.status=function(n){this.statusCode=n;return this};res.set=function(k,v){this.setHeader(k,v);return this};res.json=function(x){this.setHeader('content-type','application/json');this.end(JSON.stringify(x));return this};res.sendStatus=function(n){this.statusCode=n;this.end();return this};const event={user,endpoint,time:Date.now()};stats.push(event);res.once('finish',()=>event.status=res.statusCode);let i=0;const next=()=>list[i++]?.(req,res,next);next();return;
+ }
+ const file=path.resolve(base,u.pathname==='/'?'index.html':u.pathname.slice(1));if(!file.startsWith(base+path.sep)){res.writeHead(404);res.end();return}
+ const data=await fs.readFile(file);res.setHeader('content-type',file.endsWith('.html')?'text/html; charset=utf-8':file.endsWith('.js')?'text/javascript':file.endsWith('.css')?'text/css':'application/octet-stream');res.end(data)
+ }catch(e){if(!res.headersSent)res.writeHead(404);res.end()}});
+ await new Promise(r=>srv.listen(0,'127.0.0.1',r));const origin='http://127.0.0.1:'+srv.address().port;
+ try{browser=await chromium.launch({executablePath:process.env.AREV_CHROMIUM_PATH||'/tmp/chromium',headless:true,args:['--no-sandbox','--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream','--disable-features=WebRtcHideLocalIpsWithMdns','--allow-loopback-in-peer-connection']});const pages={};
+ for(const [id,username] of identities){const context=await browser.newContext({viewport:{width:390,height:844},serviceWorkers:'block'}),page=await context.newPage();pages[username]=page;page.on('pageerror',e=>console.log('PAGE ERROR '+username+': '+e.message));await page.route('**/*',route=>route.request().url().startsWith(origin+'/')?route.continue():route.abort());await page.goto(origin+'/');await page.waitForFunction(()=>window.AreVOriginalBindings&&window.AreVOriginalTransport&&typeof go==='function');await page.evaluate(async({id,username})=>{const pair=await crypto.subtle.generateKey({name:'ECDH',namedCurve:'P-256'},true,['deriveBits']),deviceToken=btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(32)))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,''),request=async(p,b,t,options={})=>{const r=await fetch('/fixture'+p,{method:b===undefined?'GET':'POST',headers:{'x-fixture-user':id,...(t?{'x-arev-device':t}:{}),...(b===undefined?{}:{'content-type':'application/json'})},...(b===undefined?{}:{body:JSON.stringify(b)}),signal:options.signal,keepalive:options.keepalive===true});if(!r.ok)throw Object.assign(Error('HTTP '+r.status),{status:r.status,httpStatus:r.status});return r.status===204?null:await r.json()};const pub=await crypto.subtle.exportKey('jwk',pair.publicKey);sessionStorage.setItem('fixtureIdentity',JSON.stringify({id,username,publicKey:pub,privateKey:await crypto.subtle.exportKey('jwk',pair.privateKey),deviceToken}));await request('/v6/device/first',{publicKey:pub,deviceId:crypto.randomUUID(),deviceToken,label:'Browser fixture'});const profile={id,username},store={get:k=>window.AreVVault.get('vault','fixture-tab:'+id+':'+k),put:(k,v)=>window.AreVVault.put('vault','fixture-tab:'+id+':'+k,v)},api=window.AreVOriginalTransport.open({profile,identity:{privateKey:pair.privateKey,publicKey:pub,device:{token:deviceToken}},request,store});window.fixtureTransport=api;await window.AreVOriginalBindings.enter({profile,transport:api,store})},{id,username});}
+ const a=pages.alice,b=pages.bobby;
+ for(const [p,own,other] of [[a,'alice','bobby'],[b,'bobby','alice']])await p.evaluate(async({own,other})=>{const peer=await fixtureTransport.lookup(other),db=users();db[other]={peer:true,hash:'peer:',publicId:peer.id,publicName:other,nick:other,t:Date.now()};saveUsers(db);openChat(ckey(own,other));window.__arevOriginalIce=[]},{own,other});
+ await new Promise(r=>setTimeout(r,150));assert(stats.some(x=>x.endpoint==='/v6/messages/wait-chat'));assert(stats.some(x=>x.endpoint==='/v6/messages/wait-call'));assert(!stats.some(x=>x.endpoint==='/v6/messages/poll'));
+
+ const reenter=async p=>{await p.waitForFunction(()=>window.AreVOriginalBindings&&window.AreVOriginalTransport&&typeof go==='function');await p.evaluate(async()=>{const {id,username,publicKey,privateKey:raw,deviceToken}=JSON.parse(sessionStorage.fixtureIdentity),privateKey=await crypto.subtle.importKey('jwk',raw,{name:'ECDH',namedCurve:'P-256'},false,['deriveBits']),request=async(p,b,t,options={})=>{const r=await fetch('/fixture'+p,{method:b===undefined?'GET':'POST',headers:{'x-fixture-user':id,...(t?{'x-arev-device':t}:{}),...(b===undefined?{}:{'content-type':'application/json'})},...(b===undefined?{}:{body:JSON.stringify(b)}),signal:options.signal,keepalive:options.keepalive===true});if(!r.ok)throw Object.assign(Error('HTTP '+r.status),{status:r.status,httpStatus:r.status});return r.status===204?null:await r.json()};const profile={id,username},store={get:k=>window.AreVVault.get('vault','fixture-tab:'+id+':'+k),put:(k,v)=>window.AreVVault.put('vault','fixture-tab:'+id+':'+k,v)},api=window.AreVOriginalTransport.open({profile,identity:{privateKey,publicKey,device:{token:deviceToken}},request,store});window.fixtureTransport=api;await window.AreVOriginalBindings.enter({profile,transport:api,store});window.__arevOriginalIce=[];void window.arevFlushInterruptedCall()})};
+ // Two tabs, identical account/device credentials, same origin and IndexedDB.
+ const a2=await a.context().newPage();a2.on('pageerror',e=>console.error('PAGE second tab '+e.message));await a2.route('**/*',route=>route.request().url().startsWith(origin+'/')?route.continue():route.abort());await a2.goto(origin+'/');await a2.waitForFunction(()=>window.AreVOriginalBindings&&typeof go==='function');const identity=await a.evaluate(()=>sessionStorage.fixtureIdentity);await a2.evaluate(v=>{sessionStorage.fixtureIdentity=v},identity);await reenter(a2);await a2.bringToFront();await a2.evaluate(()=>{window.AreVClaimInbox();openChat(ckey(me,'bobby'))});
+ await a2.waitForFunction(()=>window.AreVConnectionInfo?.receiver==='leader',{},{timeout:8000});await a.waitForFunction(()=>window.AreVConnectionInfo?.receiver==='shared',{},{timeout:8000});
+ await a.waitForTimeout(7500);const a3=await a.context().newPage();await a3.route('**/*',route=>route.request().url().startsWith(origin+'/')?route.continue():route.abort());await a3.goto(origin+'/');await a3.waitForFunction(()=>window.AreVOriginalBindings&&typeof go==='function');await a3.evaluate(v=>{sessionStorage.fixtureIdentity=v},identity);await reenter(a3);await a3.bringToFront();await a3.evaluate(()=>{window.AreVClaimInbox();openChat(ckey(me,'bobby'))});
+ await a3.waitForFunction(()=>window.AreVConnectionInfo?.receiver==='leader',{},{timeout:8000});await a2.waitForFunction(()=>window.AreVConnectionInfo?.receiver==='shared',{},{timeout:10000});
+
+ const send=(p,text)=>p.evaluate(v=>{$('#cIn').value=v;window.arevComposerResize();return sendMsg()},text);
+ await Promise.all([send(a,'First tab concurrent A'),send(a2,'Second tab concurrent B'),send(a3,'Third tab concurrent C')]);
+ for(const p of [a,a2,a3,b])await p.waitForFunction(()=>msgs(chat).filter(m=>['First tab concurrent A','Second tab concurrent B','Third tab concurrent C'].includes(m.text)).length===3,{},{timeout:15000});
+ await b.evaluate(()=>{$('#cIn').value='Incoming both tabs';window.arevComposerResize();return sendMsg()});
+ for(const p of [a,a2,a3]){await p.waitForFunction(()=>msgs(chat).some(m=>m.text==='Incoming both tabs'),{},{timeout:12000});assert.equal(await p.evaluate(()=>msgs(chat).filter(m=>m.text==='Incoming both tabs').length),1)}
+ const ids=await a.evaluate(()=>msgs(chat).filter(m=>['First tab concurrent A','Second tab concurrent B','Third tab concurrent C','Incoming both tabs'].includes(m.text)).map(m=>m.id).sort());
+ assert.deepEqual(await a2.evaluate(()=>msgs(chat).filter(m=>['First tab concurrent A','Second tab concurrent B','Third tab concurrent C','Incoming both tabs'].includes(m.text)).map(m=>m.id).sort()),ids);
+ console.log('PASS three tabs concurrent outbound + inbound share encrypted history exactly once');
+ // Retrying exactly one local identifier from both tabs must reuse the same
+ // durable ciphertext, not hit the server's conflicting-envelope rejection.
+ const retry=p=>p.evaluate(async()=>fixtureTransport.deliver(await fixtureTransport.recipient(users().bobby.publicId),'shared-same-local-id','One shared retry'));
+ const pair=await Promise.all([retry(a),retry(a2)]);assert.equal(pair[0].clientId,pair[1].clientId);assert.equal(pair[0].id,pair[1].id);
+ await b.waitForFunction(()=>msgs(chat).filter(m=>m.text==='One shared retry').length===1,{},{timeout:12000});
+ console.log('PASS same-message retry across tabs is idempotent');
+
+ // Active leader consumes incoming call; follower does not show a second ringing UI.
+ await b.evaluate(()=>startCall(false));await a3.waitForFunction(()=>pendingCall?.u==='bobby',{},{timeout:15000});assert.equal(await a.evaluate(()=>!!pendingCall),false);assert.equal(await a2.evaluate(()=>!!pendingCall),false);
+ await b.waitForFunction(()=>call?.ringing===true&&ringKind==='out',{},{timeout:12000});
+ await a3.evaluate(()=>declineCall());await b.waitForFunction(()=>!call,{},{timeout:10000});
+ // Close the leader, let the other tab acquire without an authenticated reload.
+ await a3.close();await a2.close();await a.bringToFront();await a.waitForFunction(()=>window.AreVConnectionInfo?.receiver==='leader',{},{timeout:10000});
+ await b.evaluate(()=>{$('#cIn').value='After leader close';window.arevComposerResize();return sendMsg()});await a.waitForFunction(()=>msgs(chat).some(m=>m.text==='After leader close'),{},{timeout:12000});
+ assert.equal(stats.filter(x=>x.status===429&&x.endpoint.includes('wait-')).length,0,JSON.stringify(stats.filter(x=>x.status===429)));
+ console.log('PASS multi-tab leader transfer and incoming call once, no duplicate long-poll 429');
+ }finally{await browser?.close();f.close();srv.closeAllConnections();srv.close()}
+})().catch(e=>{console.error(e);process.exitCode=1});
