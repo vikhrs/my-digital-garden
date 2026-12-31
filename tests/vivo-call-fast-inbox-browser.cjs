@@ -28,14 +28,14 @@ const srv=http.createServer(async(req,res)=>{try{
   for(const p of [a,b])await p.evaluate(()=>{if(!window.fixtureOriginalSendSig)window.fixtureOriginalSendSig=sendSig;window.fixtureDroppedIce=0;sendSig=(u,id,k,d,x)=>{if(k==='ice'&&Array.isArray(d)&&d.some(c=>/4610[12]/.test(c.candidate))&&!window.fixtureDroppedIce){window.fixtureDroppedIce++;return}return window.fixtureOriginalSendSig(u,id,k,d,x)}});
   await a.evaluate(video=>startCall(video),video);
   await b.waitForFunction(()=>pendingCall?.u==='alice',{},{timeout:10000});
-  assert(await a.evaluate(()=>!/^m=application /m.test(call.pc.localDescription.sdp)),'media-only SDP compatible with earlier client');
+  assert(await a.evaluate(()=>/^m=application /m.test(call.pc.localDescription.sdp)),'restore 241 direct peer control channel');
   // Caller candidates arrive even while the callee has not accepted.
   await a.evaluate(()=>{const mid=call.pc.localDescription.sdp.match(/^a=mid:([^\r\n]+)/m)[1];call.pc.onicecandidate({candidate:new RTCIceCandidate({candidate:'candidate:91 1 UDP 2122260223 127.0.0.1 46101 typ host',sdpMid:mid,sdpMLineIndex:0})})});
   await b.waitForFunction(()=>pendingCall?.cq?.some(x=>x.candidate.includes('46101')),{},{timeout:10000});
   await b.evaluate(()=>acceptCall());
   await Promise.all([a,b].map(p=>p.waitForFunction(()=>call?.remoteSet===true,{},{timeout:10000})));
   await b.evaluate(()=>{const mid=call.pc.localDescription.sdp.match(/^a=mid:([^\r\n]+)/m)[1];call.pc.onicecandidate({candidate:new RTCIceCandidate({candidate:'candidate:92 1 UDP 2122260223 127.0.0.1 46102 typ host',sdpMid:mid,sdpMLineIndex:0})})});
-  await a.waitForFunction(()=>call?.iceSeen?.size>=1,{},{timeout:8000});
+  await a.waitForFunction(()=>[...(call?.iceSeen||[])].some(k=>k.includes('46102')),{},{timeout:8000});
   await Promise.all([a,b].map(p=>p.waitForFunction(()=>call?.iceAcked?.size>=1,{},{timeout:8000})));
   const pair=await Promise.all([a,b].map(p=>p.evaluate(()=>({added:window.__added.length,ice:call?.iceSeen?.size||0,rejected:call?.iceRejected||0}))));
   assert(pair.every(x=>x.ice>=1&&x.added>=1&&x.rejected===0),JSON.stringify(pair));

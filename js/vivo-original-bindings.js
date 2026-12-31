@@ -16,7 +16,21 @@
  function attach({profile,transport,store,deferSync=false}){
   if(!profile?.id||profile.username!==me||!store?.get||!store?.put||!transport||users()[me]?.ruid!==profile.id)throw Error('Verified original account context required');disconnect();const version=epoch,owner=me;if(root.AreVConnectionInfo){for(const k of ['send','sendAt','call','callAt','recv_chat','recv_call','recv_all'])delete root.AreVConnectionInfo[k];Object.assign(root.AreVConnectionInfo,root.AreVReadDiagnostic?.()||{})}
   const assertActive=()=>{if(version!==epoch||owner!==me||users()[me]?.ruid!==profile.id)throw Error('Account changed')};
-  const peerCache=new Map();let noticeAt=0,tabSync=null,roleController=null;
+  const peerCache=new Map(),receiptCache=new Map(),receiptJobs=new Set();let noticeAt=0,tabSync=null,roleController=null;
+  // A receipt can arrive while the original send response is still in flight.
+  // Keep the authenticated status briefly and apply it after the message's
+  // durable local ID is available; never replace read with delivered.
+  function applyCachedReceipts(){
+   if(version!==epoch||owner!==me||!current)return;
+   for(const k of chatIdx().filter(k=>k.split('::').includes(owner))){
+    if(receiptJobs.has(k))continue;const updates=Object.create(null);
+    for(const m of msgs(k)){if(m.from!==owner||m.del||!m.vivoCid)continue;const value=receiptCache.get(m.vivoCid);if(value==='read'&&!m.rd||value==='delivered'&&!m.dl)updates[m.vivoCid]=value}
+    if(!Object.keys(updates).length)continue;
+    const bridge=current;receiptJobs.add(k);void bridge.applyStatuses(k,updates).then(()=>{if(version===epoch&&current===bridge){receiptJobs.delete(k);if(msgs(k).some(m=>m.from===owner&&!m.del&&m.vivoCid&&receiptCache.has(m.vivoCid)&&receiptCache.get(m.vivoCid)!==updates[m.vivoCid]&&(receiptCache.get(m.vivoCid)==='read'?!m.rd:!m.dl)))applyCachedReceipts()}}).catch(()=>receiptJobs.delete(k))
+   }
+  }
+  function rememberReceipts(statuses){if(!statuses||typeof statuses!=='object')return;for(const [id,state] of Object.entries(statuses)){if(!/^[A-Za-z0-9_-]{16,80}$/.test(id)||!['delivered','read'].includes(state))continue;const old=receiptCache.get(id);receiptCache.delete(id);receiptCache.set(id,old==='read'?'read':state)}while(receiptCache.size>500)receiptCache.delete(receiptCache.keys().next().value);applyCachedReceipts()}
+
   function presenceFields(p,old={}){if(!Object.hasOwn(p,'lastSeen'))return {};const observed=Number(p.observedAt||p.presenceAt)||0;if(observed&&old.vivoPresenceAt>=observed)return {};return {vivoSeen:Number.isFinite(p.lastSeen)&&p.lastSeen>0?p.lastSeen:null,vivoSeenChecked:Date.now(),vivoOnline:typeof p.online==='boolean'?p.online:null,vivoPresenceAt:observed}}
   function applyPresence(p){if(!p?.id||!Object.hasOwn(p,'lastSeen'))return;const db=users(),name=Object.keys(db).find(n=>n!==owner&&db[n]?.publicId===p.id);if(!name)return;Object.assign(db[name],presenceFields(p,db[name]));saveUsers(db);if(view==='chat'&&chat&&peerOf(chat)===name)chatState();else if(view==='chats')arevPaintListPresence()}
   const host={
@@ -28,7 +42,7 @@
    get:async k=>{assertActive();const row=await store.get(k);if(!row)return null;if(row.v!==1||!DEVK)throw Error('Local event store unavailable');const bytes=await crypto.subtle.decrypt({name:'AES-GCM',iv:unb64u(row.iv),additionalData:new TextEncoder().encode(k)},DEVK,unb64u(row.ct));assertActive();return JSON.parse(new TextDecoder().decode(bytes))},
    put:async(k,v)=>{assertActive();if(!DEVK)throw Error('Local event store unavailable');const iv=crypto.getRandomValues(new Uint8Array(12)),ct=await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:new TextEncoder().encode(k)},DEVK,new TextEncoder().encode(JSON.stringify(v)));assertActive();await store.put(k,{v:1,iv:b64u(iv),ct:b64u(new Uint8Array(ct))})},
    media:async(row,blob,info)=>{assertActive();const mid='vivo_'+profile.id+'_'+row.clientId;await idbPut(mid,blob);assertActive();return {mid,name:info.name||'Attachment',size:blob.size,kind:info.circle?'circle':blob.type.startsWith('image/')?'image':blob.type.startsWith('video/')?'video':blob.type.startsWith('audio/')?'voice':'file'}},
-   refresh:()=>{assertActive();if(view==='chat'&&chat&&$('#ml'))drawMsgs();else if(view==='chats'&&$('#clist'))drawChatList();updateNavBadge()},
+   refresh:()=>{assertActive();if(view==='chat'&&chat&&$('#ml'))drawMsgs();else if(view==='chats'&&$('#clist'))drawChatList();updateNavBadge();applyCachedReceipts()},
    readVisible:k=>{if(view==='chat'&&chat===k&&!document.hidden&&$('#ml'))markRead(k)},
    clear:async(k,ts)=>{assertActive();wipeChat(k,ts);await persistMsgs(k);assertActive()},
    signal:async event=>{assertActive();if(tabSync&&!tabSync.isLeader())throw Error('Inbox moved to another tab');await onSig(event);assertActive()},
@@ -41,22 +55,22 @@
   // media download cannot delay a new call invite or ICE/answer.
   let foregroundSupported=false,receiptEvents=false,foregroundSeq=0,foregroundAt=0,foregroundVisible=null,foregroundWatch=null,foregroundFlight=null;
   const foregroundTab=crypto.randomUUID().replace(/-/g,'');
-  const meta=r=>{if(!active())return;applyPresence(r?.presence);if(r?.statuses&&typeof r.statuses==='object')for(const k of chatIdx().filter(k=>k.split('::').includes(owner)))if(msgs(k).some(m=>m.from===owner&&!m.rd&&m.vivoCid&&Object.hasOwn(r.statuses,m.vivoCid)))void current.applyStatuses(k,r.statuses).catch(()=>{})};
+  const meta=r=>{if(!active())return;applyPresence(r?.presence);rememberReceipts(r?.statuses)};
   const sendForeground=(visible,force=false,keepalive=false)=>{if(!foregroundSupported||!active()||root.__arevOriginalOffline)return;const watch=visible&&(!tabSync||tabSync.isLeader())&&view==='chat'&&chat?users()[peerOf(chat)]?.publicId||null:null;const canWatch=!tabSync||tabSync.isLeader();if(!force&&foregroundFlight)return;if(!force&&visible===foregroundVisible&&watch===foregroundWatch&&Date.now()-foregroundAt<10000)return;const seq=++foregroundSeq,body={ids:[],presence:{tab:foregroundTab,seq,visible},...(canWatch?{watch:watch===profile.id?null:watch}:{})};foregroundAt=Date.now();foregroundVisible=visible;foregroundWatch=watch;const flight=transport.request('/v6/messages/status',body,{keepalive}).then(meta).catch(()=>{if(seq===foregroundSeq)foregroundAt=Date.now()-7000}).finally(()=>{if(foregroundFlight===flight)foregroundFlight=null});foregroundFlight=flight;return flight};
   // Long waits are efficient at idle, but some mobile tunnel sessions drop
   // the call wait during negotiation. Use one bounded short inbox request while
   // a call is ringing/connecting/active, independently of idle long waits.
   let interruptWait=null;
   const callTraffic=()=>!!(call||pendingCall||callSetupPending);
-  const receiveLoop=async(signal,handoff=false)=>{let retryAt=handoff?Date.now()+20000:0,backoff=0;const bridge=current,live=()=>active()&&!signal.aborted;
-    while(live()){
+  const receiveLoop=async(signal,handoff=false)=>{let retryAt=handoff?Date.now()+20000:0,backoff=0,wasCall=false;const bridge=current,live=()=>active()&&!signal.aborted;
+    while(live()){const inCall=callTraffic();if(wasCall&&!inCall){retryAt=0;backoff=0}wasCall=inCall;
       if(!callTraffic()&&Date.now()>=retryAt){let supported=false;try{const capabilities=await transport.request('/v6/capabilities',undefined,{signal});transport.setCapabilities?.(capabilities);foregroundSupported=capabilities?.foregroundPresence===true;receiptEvents=capabilities?.receiptEvents===true;if(root.AreVConnectionInfo)root.AreVConnectionInfo.eventStatus=foregroundSupported&&receiptEvents;sendForeground(!document.hidden,true);supported=capabilities?.realtimeWait===true}catch(e){if(live())await handleDenial(e)}
         if(!live())return;
         let cooldown=20000;
         if(supported&&!callTraffic()){if(root.AreVConnectionInfo)root.AreVConnectionInfo.receiveMode='wait';waitingMode=true;const laneController=new AbortController(),abort=()=>laneController.abort();signal.addEventListener('abort',abort,{once:true});
-          const interrupt=()=>{if(callTraffic()&&!laneController.signal.aborted)laneController.abort()};interruptWait=interrupt;
+          const interrupt=()=>{if(callTraffic()&&!laneController.signal.aborted){wasCall=true;laneController.abort()}};interruptWait=interrupt;
           // An isolated transport failure should not tear down the healthy lane.
-          const lane=async kind=>{let failures=0;while(live()&&!laneController.signal.aborted){if(callTraffic()){interrupt();return}const before=Date.now();try{const count=await bridge.poll({lane:kind,signal:laneController.signal,onMeta:meta});failures=0;if(root.AreVConnectionInfo){root.AreVConnectionInfo['recv_'+kind]=Date.now()}if(callTraffic()){interrupt();return}if(!count&&Date.now()-before<500)await new Promise(r=>setTimeout(r,500))}
+          const lane=async kind=>{let failures=0;while(live()&&!laneController.signal.aborted){if(callTraffic()){interrupt();return}const before=Date.now();try{const count=await bridge.poll({lane:kind,signal:laneController.signal,onMeta:meta});failures=0;if(root.AreVConnectionInfo){root.AreVConnectionInfo['recv_'+kind]=Date.now()}if(callTraffic()){interrupt();return}if(!count&&Date.now()-before<150)await new Promise(r=>setTimeout(r,150))}
             catch(e){if(!live()||laneController.signal.aborted)return;await handleDenial(e);if(!live())return;const busy=e?.httpStatus===429||e?.status===429||e?.code==='realtime_busy';if(busy||++failures>=2){if(busy)cooldown=30000;laneController.abort();return}await new Promise(r=>setTimeout(r,250))}}};
           await Promise.allSettled(['call','chat'].map(lane));signal.removeEventListener('abort',abort);if(interruptWait===interrupt)interruptWait=null;waitingMode=false;if(!live())return;
         }
@@ -65,7 +79,7 @@
       // No overlapping short polls. During setup, the next response is
       // requested promptly; a slow connection cannot create a request storm.
       try{if(root.AreVConnectionInfo)root.AreVConnectionInfo.receiveMode=callTraffic()?'call-poll':'fallback-poll';await bridge.poll({signal,onMeta:meta});if(root.AreVConnectionInfo)root.AreVConnectionInfo.recv_all=Date.now();backoff=0}catch(e){if(!live())return;await handleDenial(e);backoff=Math.min(30000,Math.max(callTraffic()?400:1000,backoff*2));}
-      if(live())await pause(Math.max(backoff,callTraffic()?(call?.up?500:200):document.hidden?6000:view==='chat'?600:1200));
+      if(live())await pause(Math.max(backoff,callTraffic()?(call?.up?500:200):document.hidden?6000:view==='chat'?350:1000));
     }
   };
   root.AreVCallDeliveryWake=()=>{if(!active())return;interruptWait?.();wakeSleep?.()};
@@ -91,7 +105,7 @@
   // status/old call-history requests. One failed chat cannot starve another.
   const textJobs=new Set(),retryAfter=new Map();let recordBusy=false,statusBusy=false,recordAfter=0;
   const reportSend=(e)=>root.AreVNoteDiagnostic?.('send',e?(e.code||e.httpStatus||'network_error'):'ok');
-  const pump=async()=>{const cadence=document.hidden?6000:view==='chat'?1500:2500;if(pending||!active()||root.__arevOriginalOffline||Date.now()-lastPoll<Math.max(cadence,pollBackoff))return;pending=true;lastPoll=Date.now();
+  const pump=async()=>{const recent=!!(view==='chat'&&chat&&msgs(chat).some(m=>m.from===owner&&!m.rd&&!m.del&&m.vivoCid&&Date.now()-m.t<15000));const cadence=document.hidden?6000:view==='chat'?(recent?500:1500):2500;if(pending||!active()||root.__arevOriginalOffline||Date.now()-lastPoll<Math.max(cadence,pollBackoff))return;pending=true;lastPoll=Date.now();
    try{sendForeground(!document.hidden);refreshPresence();if(view==='chat'&&chat&&!document.hidden&&msgs(chat).some(m=>m.from!==owner&&m.s&&!m.r&&m.vivoId))void current.read(chat).catch(()=>{});void root.arevFlushInterruptedCall?.();if(tabSync&&!tabSync.isLeader())return;void syncJournal().catch(()=>{});void syncBadges().catch(()=>{});if(favorites&&Date.now()-favoritesChecked>2500){favoritesChecked=Date.now();void favorites.sync().catch(()=>{})}if(gifts&&Date.now()-giftChecked>5000){giftChecked=Date.now();void gifts.syncEvents().catch(()=>{})}if(stories&&Date.now()-storyChecked>15000){storyChecked=Date.now();void stories.refresh().catch(()=>{})}
     pollBackoff=0;const bridge=current,now=Date.now(),keys=chatIdx().filter(k=>k.split('::').includes(owner));if(keys.includes(chat))keys.splice(keys.indexOf(chat),1),keys.unshift(chat);
     for(const k of keys){for(const m of msgs(k).filter(x=>k!==savedKey&&x.from===owner&&!x.ok&&!x.del&&!x.err&&!x.sch)){
@@ -100,7 +114,7 @@
      textJobs.add(m.id);void bridge.send(k,m.id).then(sent=>{if(sent){retryAfter.delete(m.id);reportSend()}}).catch(async e=>{retryAfter.set(m.id,Date.now()+4000);reportSend(e);await handleDenial(e)}).finally(()=>textJobs.delete(m.id));
     }}
     if(!recordBusy&&now>=recordAfter){const k=keys.find(k=>msgs(k).some(x=>x.from===owner&&x.kind==='call'&&x.vivoCallPending)),m=k&&msgs(k).find(x=>x.from===owner&&x.kind==='call'&&x.vivoCallPending);if(m){recordBusy=true;recordAfter=now+2000;void bridge.callRecord(m.to||k.split('::').find(x=>x!==owner),{id:m.id.slice(1),video:!!m.video,st:m.st,dur:m.dur||0,ts:m.t,outcome:m.outcome}).catch(handleDenial).finally(()=>recordBusy=false)}}
-    if(!statusBusy){const k=keys.find(k=>msgs(k).some(x=>x.from===owner&&x.vivoCid&&!x.rd&&!x.del)&&now-(statusAt.get(k)||0)>=(view==='chat'&&chat===k?(receiptEvents?3500:750):10000));if(k){statusAt.set(k,now);statusBusy=true;void bridge.statuses(k).catch(handleDenial).finally(()=>statusBusy=false)}}
+    if(!statusBusy){const k=keys.find(k=>msgs(k).some(x=>x.from===owner&&x.vivoCid&&!x.rd&&!x.del)&&now-(statusAt.get(k)||0)>=(view==='chat'&&chat===k?(recent?1000:receiptEvents?3500:750):10000));if(k){statusAt.set(k,now);statusBusy=true;void bridge.statuses(k).catch(handleDenial).finally(()=>statusBusy=false)}}
     if(retryAfter.size>500)for(const [id,t] of retryAfter)if(t<now)retryAfter.delete(id);
    }catch(e){if(active()){pollBackoff=Math.min(30000,Math.max(2000,pollBackoff*2));await handleDenial(e)}}finally{pending=false}
   };
