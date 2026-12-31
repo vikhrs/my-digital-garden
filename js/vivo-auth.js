@@ -285,6 +285,58 @@ function mount(){
  if(window.google?.accounts?.id)initializeGoogle();else if(script){script.addEventListener('load',initializeGoogle,{once:true});script.addEventListener('error',()=>{loadError='Unable to load Google sign-in.';syncConsent();},{once:true});}
  setTimeout(()=>{renderTimedOut=true;syncConsent();},6500);
  void persistent.flushRevocations().catch(()=>{});
+ // Local history is already available to a previously verified device offline.
+ // Open it immediately on a normal refresh; authorize all network traffic separately.
+ async function bootCached(saved,local,attempt){
+  const p=saved.profile,V=window.AreVVault,B=window.AreVOriginalBindings,T=window.AreVOriginalTransport;
+  if(!p?.username||p.id!==saved.user||!local?.device?.token||!local.privateKey||!local.publicKey)return false;
+  const cachedOwner=J('arevVivoOriginal:'+p.id+':psUsers2',{})[p.username];if(cachedOwner?.ruid!==p.id||cachedOwner?.hash!=='vivo-authorized')return false;
+  if(await V.get('vault',p.id+'|original-stage')||attempt!==generation||session)return false;
+  const active={token:saved.token,user:Object.freeze({id:p.id,name:p.name||p.username,email:p.email||''})};
+  let authorized=false,checking=false,retryTimer=0,offlineNotified=false;
+  const transport=T.open({profile:p,identity:local,request:async(path,body,deviceToken,options={})=>{
+   if(!authorized||!valid())throw Error('Offline. Connect to ArevChat to synchronize.');
+   if(persistent.due(active.token))await renewAccess(active);
+   if(!valid()||!authorized)throw Error('Session changed');
+   const perform=()=>json(path,{signal:options.signal,method:body===undefined?'GET':'POST',headers:{Authorization:'Bearer '+active.token,...(deviceToken?{'X-Arev-Device':deviceToken}:{}),...(body===undefined?{}:{'Content-Type':'application/json'})},...(body===undefined?{}:{body:JSON.stringify(body)})});
+   try{return await perform()}catch(e){if(e.httpStatus!==401&&e.code!=='persistent_session_revoked')throw e;const before=active.token,after=await renewAccess(active,true);if(!valid()||!authorized||after===before)throw e;return perform()}
+  },store:{get:k=>V.get('vault','original-transport|'+k),put:(k,v)=>V.put('vault','original-transport|'+k,v)}});
+  const valid=()=>generation===attempt&&session===active&&B.transport()===transport;
+  const stop=()=>{authorized=false;clearTimeout(retryTimer);window.removeEventListener('online',verify)};
+  session=active;
+  try{await B.enterOffline({profile:p,transport,quiet:true,store:{get:k=>V.get('vault','original-binding|'+p.id+'|'+k),put:(k,v)=>V.put('vault','original-binding|'+p.id+'|'+k,v)},onSignOut:async keep=>{stop();await leaveAuth(p,keep)}})}catch(e){stop();session=null;B.disconnect();throw e}
+  if(!valid())return true;
+  rememberVivoAccount(p.username,p.id);finishAddFlow();sessionHint(true);restorePending=false;window.__arevRestoringSession=false;receiving=false;revealWeb();releaseStartup(true);
+  async function verify(){
+   if(!valid()||!window.__arevOriginalOffline||checking||authorized||navigator.onLine===false)return;
+   checking=true;
+   try{
+    await renewAccess(active);if(!valid()||!window.__arevOriginalOffline)return;
+    const headers={Authorization:'Bearer '+active.token},dh={...headers,'X-Arev-Device':local.device.token};
+    const results=await Promise.allSettled([json('/auth/me',{headers},7000),json('/profile/me',{headers},7000),json('/v6/device/account',{headers},7000),json('/v6/device/list',{headers:dh},7000)]);
+    if(!valid()||!window.__arevOriginalOffline)return;
+    const fail=results.find(r=>r.status==='rejected'&&isDenialCandidate(r.reason))||results.find(r=>r.status==='rejected');
+    if(fail)throw fail.reason;
+    const [who,profile,account]=results.map(r=>r.value);
+    if(who?.id!==p.id||profile?.id!==p.id)throw Error('Saved account could not be verified.');
+    if(!account?.initialized)throw Error('Account key unavailable.');
+    if(profile.username!==p.username||!V.same(local.publicKey,account.publicKey)){
+     // A changed identity must use the ordinary verified recovery/pairing flow.
+     stop();window.__arevOriginalPreview=true;B.clearPreview();
+     try{await renderProfile(profile,true)}catch(e){signOut({forget:false});show(e.message)}
+     return;
+    }
+    if(!valid()||!window.__arevOriginalOffline)return;
+    authorized=true;window.removeEventListener('online',verify);clearTimeout(retryTimer);
+    B.resumeOffline(transport);void enablePersistence(profile,true);
+   }catch(e){
+    authorized=false;if(!valid()||!window.__arevOriginalOffline)return;
+    if(await confirmDenial(e,active.token,p.id)&&valid()){stop();await B.leave();return}
+    if(valid()&&window.__arevOriginalOffline){if(!offlineNotified){offlineNotified=true;toast(AT('Нет соединения. Доступна сохранённая история.','Offline. Saved chat history is available.'))}clearTimeout(retryTimer);retryTimer=setTimeout(verify,5000)}
+   }finally{checking=false}
+  }
+  window.addEventListener('online',verify);void verify();return true;
+ }
  // Verify a restored encrypted session and its device before using any account state.
  async function restoreSaved(preloaded=null,fromAdd=false){let saved=null,attempt=generation,prepared=new Map(),preserveSession=false;
   // Cancel Add Account in the already-loaded page. Keep login visible until
@@ -292,11 +344,13 @@ function mount(){
   if(fromAdd)restorePending=true;
   const clearReturnPreview=()=>{if(fromAdd)closeSheet();window.AreVOriginalBindings?.clearPreview()};
   try{saved=preloaded||await window.AreVVault.restoreSession();if(!saved||session||busy||receiving||attempt!==generation)return;
-   window.__arevRestoringSession=true;if(fromAdd){if(webApp)webApp.inert=true;byId('sheet').inert=true;returnSheetHeld=true}else holdWeb();receiving=true;syncConsent();const renewal=persistent.run(saved.user,saved.token);void renewal.catch(()=>{});
+   window.__arevRestoringSession=true;if(fromAdd){if(webApp)webApp.inert=true;byId('sheet').inert=true;returnSheetHeld=true}else holdWeb();receiving=true;syncConsent();
    // Run independent read-only session checks concurrently; never unlock a live
    // account until both account and device verification succeed.
    const restoreTimeout=7000;
    const cached=saved.profile,local=cached?.id===saved.user&&cached?.username?await window.AreVVault.readIdentity(cached.id):null;
+   if(!fromAdd&&!returning&&webRoot.classList.contains('arev-web')&&await bootCached(saved,local,attempt))return;
+   const renewal=persistent.run(saved.user,saved.token);void renewal.catch(()=>{});
    // Only previously verified, encrypted local data is rendered during verification. The preview has no working network transport or user controls.
    if((fromAdd||!returning)&&webRoot.classList.contains('arev-web')&&saved.profile?.id===saved.user&&saved.profile?.username){try{if(local?.device?.token&&local.privateKey){const transport=window.AreVOriginalTransport.open({profile:cached,identity:local,request:async()=>{throw Error('Offline. Connect to ArevChat to synchronize.')},store:{get:k=>window.AreVVault.get('vault','original-transport|'+cached.id+'|'+k),put:(k,v)=>window.AreVVault.put('vault','original-transport|'+cached.id+'|'+k,v)}});await window.AreVOriginalBindings.enterOffline({profile:cached,transport,preview:true,store:{get:k=>window.AreVVault.get('vault','original-binding|'+cached.id+'|'+k),put:(k,v)=>window.AreVVault.put('vault','original-binding|'+cached.id+'|'+k,v)}});if(fromAdd){go('settings');accountsSheet()}}}catch(e){clearReturnPreview()}}
    saved.token=await renewal;if(attempt!==generation)return;
