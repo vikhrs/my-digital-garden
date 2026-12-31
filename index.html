@@ -844,18 +844,18 @@ if(typeof window.AndroidHost?.launchShellRendered==='function'){
   </div>
   </section>
   <script defer src="js/vivo-device-vault.js?v=230-messenger"></script>
-  <script defer src="js/vivo-transport.js?v=221-messenger"></script>
-  <script defer src="js/vivo-original-chat.js?v=217-messenger"></script>
+  <script defer src="js/vivo-transport.js?v=232-messenger"></script>
+  <script defer src="js/vivo-original-chat.js?v=232-messenger"></script>
   <script defer src="js/vivo-original-settings.js?v=209-profile-rewards"></script>
   <script defer src="js/vivo-original-gifts.js?v=210-ticket-confirmation"></script>
   <script defer src="js/vivo-original-stories.js?v=original-vivo-1"></script>
   <script defer src="js/vivo-original-favorites.js?v=215-local-history"></script>
-  <script defer src="js/vivo-original-bindings.js?v=230-messenger"></script>
+  <script defer src="js/vivo-original-bindings.js?v=232-messenger"></script>
   <script defer src="js/vivo-original-backup.js?v=212-chat-data"></script>
   <script defer src="js/vivo-original-backup-ui.js?v=231-messenger"></script>
   <script defer src="js/vivo-original-push.js?v=original-vivo-1"></script>
   <script defer src="js/vivo-persistent-session.js?v=207-persistent-session"></script>
-  <script defer src="js/vivo-auth.js?v=228-messenger"></script>
+  <script defer src="js/vivo-auth.js?v=232-messenger"></script>
 </div>
 <div class="card hidden" id="pageReg" inert style="display:none!important">
   <div class="logo">ArevChat</div><div class="sub" data-t="register"></div>
@@ -901,6 +901,32 @@ html.arev-pip #call video#lv{top:auto!important;bottom:5%!important;right:4%!imp
  width:27%!important;height:53%!important;border-radius:6px!important;border:1px solid #ffffff65!important;object-fit:cover!important}
 html.arev-pip #call:not(.arev-remote-frame) video#lv{inset:0!important;width:100%!important;height:100%!important;object-fit:contain!important;border:0!important;border-radius:0!important;background:#000!important}
 html.arev-pip #call.arev-camera-off video#lv{visibility:hidden!important}
+</style>
+<style id="arevIncomingCallStyle">
+/* Full-window counterpart of the native IncomingCallScreen. The rest of the
+   messenger stays mounted underneath; notification and media routes are unchanged. */
+#arevIncomingCall{box-sizing:border-box;position:fixed;inset:0;margin:0;padding:0;border:0;border-radius:0;width:100%;height:100%;max-width:none;max-height:none;overflow:auto;overscroll-behavior:contain;color:#f5f7ff;background:radial-gradient(ellipse at 75% 4%,#29375f 0%,transparent 60%),linear-gradient(145deg,#1b2444,#101624);font:inherit;text-align:center;z-index:2147483645}
+#arevIncomingCall::backdrop{background:#101624}
+#arevIncomingCall:focus{outline:none}
+#arevIncomingCall .arev-incoming-layout{box-sizing:border-box;min-height:100%;width:min(100%,520px);margin:auto;padding:calc(18px + env(safe-area-inset-top,0px)) 20px calc(26px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;align-items:center;gap:12px}
+#arevIncomingCall .arev-incoming-brand{display:flex;align-items:center;gap:8px;align-self:center;background:#7e9eff22;border:1px solid #dce7ff18;border-radius:24px;padding:5px 15px 5px 9px;color:#dce7ff;font-size:14px;font-weight:650;line-height:1.2}
+#arevIncomingCall .arev-incoming-brand img{display:block;width:27px;height:27px;border-radius:50%}
+#arevIncomingCall .arev-incoming-middle{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:0;width:100%;gap:8px;padding:8px 0}
+#arevIncomingCall .arev-incoming-avatar{position:relative;display:grid;place-items:center;flex:none;width:106px;height:106px;margin:6px auto 8px;border-radius:50%;box-shadow:0 0 0 8px #849bff15,0 0 0 19px #849bff08}
+#arevIncomingCall .arev-incoming-avatar .av{margin:0;width:100%!important;height:100%!important;color:white!important;font:700 40px/1 system-ui,sans-serif;display:grid;place-items:center;border:0!important;box-shadow:none;background-color:#587bdc!important;background-image:linear-gradient(145deg,#4f89fb,#8959eb)}
+#arevIncomingCall .arev-incoming-avatar .av>:is(.on,.online,.ondot,.onDot,span){display:none}
+#arevIncomingCall h2{color:#f5f7ff;font-family:inherit;font-weight:720;font-size:clamp(23px,6.8vw,31px);line-height:1.16;letter-spacing:-.3px;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin:6px 0 0;max-width:100%}
+#arevIncomingCall .arev-incoming-hint{margin:0;color:#b9c9e8;font-size:15px;line-height:1.35}
+#arevIncomingCall .arev-incoming-actions{display:flex;justify-content:space-around;align-items:flex-start;width:100%;max-width:440px;gap:16px;flex:none}
+#arevIncomingCall .arev-incoming-action{appearance:none;display:flex;flex:1 1 0;min-width:0;align-items:center;flex-direction:column;gap:10px;padding:2px 3px;border:0;border-radius:18px;background:transparent;color:#e7edfc;font-family:inherit;font-size:14px;font-weight:650;line-height:1.3;cursor:pointer;touch-action:manipulation;box-shadow:none!important}
+#arevIncomingCall .arev-incoming-action:focus-visible{outline:2px solid #dce7ff;outline-offset:3px}
+#arevIncomingCall .arev-incoming-disc{display:grid;place-items:center;width:70px;height:70px;flex:none;border-radius:50%;color:#fff;background:linear-gradient(145deg,#ff6a74,#dc3651);box-shadow:0 6px 18px #0003,inset 0 1px 0 #ffffff35;transition:transform .12s}
+#arevIncomingCall [data-incoming="accept"] .arev-incoming-disc{background:linear-gradient(145deg,#28d48e,#0ca766)}
+#arevIncomingCall .arev-incoming-action:active .arev-incoming-disc{transform:scale(.94)}
+#arevIncomingCall .arev-incoming-disc svg{width:32px;height:32px;display:block}
+#arevIncomingCall .arev-incoming-action>span:last-child{font-family:inherit;font-size:14px;font-weight:650;overflow-wrap:anywhere}
+@media(max-height:540px){#arevIncomingCall .arev-incoming-layout{padding-top:calc(10px + env(safe-area-inset-top,0px));padding-bottom:calc(12px + env(safe-area-inset-bottom,0px));gap:4px}#arevIncomingCall .arev-incoming-avatar{width:72px;height:72px;margin:0 auto 2px;box-shadow:0 0 0 5px #849bff15}#arevIncomingCall .arev-incoming-avatar .av{font-size:29px!important}#arevIncomingCall .arev-incoming-middle{gap:4px}#arevIncomingCall h2{font-size:23px;margin-top:3px}#arevIncomingCall .arev-incoming-disc{width:60px;height:60px}#arevIncomingCall .arev-incoming-action{gap:5px}}
+@media(prefers-reduced-motion:reduce){#arevIncomingCall .arev-incoming-disc{transition:none}}
 </style><dialog id="callOutputSheet" aria-labelledby="callOutputTitle"><h2 id="callOutputTitle"></h2><p id="callOutputHint" hidden></p><select id="callOutputSelect" hidden></select><form method="dialog"><button id="callOutputClose" autofocus></button></form></dialog><div id="call"><button type="button" id="arevCallGrip" hidden></button><video id="rv" autoplay playsinline style="display:none"></video><div id="callAv"></div><video id="lv" autoplay playsinline muted style="display:none;visibility:hidden"></video><div class="ctl"><button id="spkB" data-act="spk" hidden style="display:none;font-size:26px"></button><select id="webSpkB" hidden></select><button id="muteB" data-act="mute"></button><button id="camB" data-act="camOff"></button><button class="end" data-act="hang" id="hangB"></button></div></div>
 <div id="rec"><div id="recCircleHead"><b id="recCircleTitle"></b></div><canvas id="recPrev" aria-hidden="true"></canvas><div class="rrow"><span class="dot"></span><b id="recT">0:00</b><button class="ibtn" id="recF" data-act="recFlip" style="display:none;font-size:20px">🔄</button><button class="ibtn" id="recX" data-act="recCancel"></button><button class="ibtn accent" id="recS" data-act="recSend"></button></div></div><div id="nbn"></div><div id="toast"></div>
 <div id="stv"><div id="stBars"></div><div id="stHead"></div><div id="stBody"></div></div>
@@ -1533,6 +1559,7 @@ async function sendMsg(){
   const stamp=Math.max(Date.now(),arevChatCutoff(k)+1);
   added=addMsg(k,{id:nid,from:owner,to,text:v,t:stamp,ok:false,...(rp?{rp}:{})},false);
   if(!added)throw Error('Local message was not queued');
+  if(sameOwner()&&view==='chat'&&chat===k){try{drawMsgs()}catch(e){console.error(e)}}
   // Do not release the retry loop or remove the draft until the encrypted
   // local history transaction is durable. A rejected request stays queued.
   if(bridge&&!await persistMsgs(k))throw Error('Local message was not saved');
@@ -3379,7 +3406,7 @@ function arevFinishOutgoing(cid,kind,remote=false){
 async function startCall(video){const u=peerOf(chat);if(call)return;if(u===SYSU){toast('You can’t call the ArevChat bot');return}if(!canMessage(u)){toast('You can’t call this user');return}if(!fam&&!window.AreVOriginalBindings?.active()){toast(t('netNoLib'));return}if(users()[u]?.bot){toast(t('botNoCall'));return}
 if(!window.AndroidHost)try{audioCtx()}catch(e){}
 try{await getMedia(video)}catch(e){toast(window.AndroidHost?AndroidHost.captureError(video):t('noMedia'));return}
-if(call){return}const c=callObj(uid(),u,video);call=c;c.outgoing=true;window.AndroidCall?.active?.(c.cid,!!c.video,false);window.__pc={cid:c.cid,video:!!video};if(!window.AreVOriginalBindings?.active()&&!window.AndroidPush)pushRemote(u,'ArevChat · '+t('callFrom')+' '+nickOf(me),t('openApp'),5);showCall(u,'out');ringStart('out');
+if(call){return}const c=callObj(uid(),u,video);call=c;c.outgoing=true;window.AndroidCall?.active?.(c.cid,!!c.video,false);window.__pc={cid:c.cid,video:!!video};if(!window.AreVOriginalBindings?.active()&&!window.AndroidPush)pushRemote(u,'ArevChat · '+t('callFrom')+' '+nickOf(me),t('openApp'),5);showCall(u,'out');if(!window.AreVOriginalBindings?.active())ringStart('out');
 try{const pc=newPC(c),off=await pc.createOffer();await pc.setLocalDescription(off);const evt={t:'csig',from:me,to:u,cid:c.cid,k:'offer',d:await zipS(off.sdp),video:!!video,nick:nickOf(me),ts:Date.now()};
 if(call!==c)return;
 const delivery=pub(evt);c.offerStarted=true;
@@ -3406,6 +3433,9 @@ if(o.k==='offer'){
  const c={cid:id,u,video:!!o.video,nick:o.nick,expires:Number(o.ts)+45000,sdp,cq:earlyIce[sk]?.list||[],close(){sendSig(u,id,'decline')}};
  delete earlyIce[sk];if(c.expires<=Date.now())return;pendingCall=c;if(!window.__arevHandlePending?.())incomingCall(c)
 }
+else if(o.k==='ringing'){
+ const c=call;if(c?.outgoing&&c.cid===id&&c.u===u&&!c.remoteAnswered&&!c.up&&!c.ringing){c.ringing=true;ringStart('out');const st=$('#cSt');if(st)st.textContent=t('calling')}
+}
 else if(o.k==='answer'){
  const c=call;if(!c||!c.outgoing||c.cid!==id||c.u!==u||c.remoteSet||c.settingAnswer||!c.pc)return;
  c.settingAnswer=true;
@@ -3420,11 +3450,32 @@ else if(o.k==='ice'){
  else if(!ended()){const now=Date.now();for(const key of Object.keys(earlyIce))if(now-earlyIce[key].at>60000)delete earlyIce[key];if(earlyIce[sk]||Object.keys(earlyIce).length<48){const item=earlyIce[sk]||(earlyIce[sk]={at:now,list:[]});item.list=item.list.concat(arr).slice(0,128)}}
 }
 else if(o.k==='cam'){if(call?.cid===id&&call.u===u){call.remoteCam=!!o.d;const rv=$('#rv');showRemote(call.video&&!!o.d&&rv.readyState>=2&&rv.videoWidth>0)}}
-else if(o.k==='end'||o.k==='decline'||o.k==='busy'){if(signalEnds.size>=256)signalEnds.delete(signalEnds.keys().next().value);signalEnds.set(sk,Date.now());delete earlyIce[sk];if(pendingCall?.cid===o.cid&&pendingCall.u===o.from){if(window.AndroidPush)AndroidPush.done(o.cid);pendingCall=null;ringStop();if(window.AndroidCall)callRoute('off');closeSheet();return}if(call&&call.cid===o.cid&&call.u===o.from){
+else if(o.k==='end'||o.k==='decline'||o.k==='busy'){if(signalEnds.size>=256)signalEnds.delete(signalEnds.keys().next().value);signalEnds.set(sk,Date.now());delete earlyIce[sk];if(pendingCall?.cid===o.cid&&pendingCall.u===o.from){if(window.AndroidPush)AndroidPush.done(o.cid);pendingCall=null;ringStop();if(window.AndroidCall)callRoute('off');if(!closeIncomingCallScreen())closeSheet();return}if(call&&call.cid===o.cid&&call.u===o.from){
   if(o.k==='decline'&&arevFinishOutgoing(o.cid,'declined',true))return;
   if(o.k==='busy'&&arevFinishOutgoing(o.cid,'busy',true))return;
   call.remoteEnded=true;endCall();
 }}}
+function closeIncomingCallScreen(){
+ const el=$('#arevIncomingCall');if(!el)return false;
+ clearTimeout(el.__expiry);clearInterval(el.__scope);try{if(el.open)el.close()}catch(e){}el.remove();return true;
+}
+function showIncomingCallScreen(c){
+ closeIncomingCallScreen();
+ const owner=me,ownerId=window.__arevOriginalOwnerId;
+ const words={en:['Incoming audio call','Incoming video call'],ru:['Входящий аудиозвонок','Входящий видеозвонок'],hy:['Մուտքային աուդիոզանգ','Մուտքային տեսազանգ'],el:['Εισερχόμενη φωνητική κλήση','Εισερχόμενη βιντεοκλήση'],ar:['مكالمة صوتية واردة','مكالمة فيديو واردة']};
+ const title=String(c.nick||nickOf(c.u)||c.u||'ArevChat'),el=document.createElement('dialog');
+ el.id='arevIncomingCall';el.setAttribute('aria-labelledby','arevIncomingName');el.setAttribute('aria-describedby','arevIncomingType');el.setAttribute('data-nt','');el.setAttribute('lang',lang);el.setAttribute('dir','auto');
+ const action=(accept)=>'<button type="button" class="arev-incoming-action" data-incoming="'+(accept?'accept':'decline')+'"><span class="arev-incoming-disc" aria-hidden="true">'+ic(accept?(c.video?'cam':'phone'):'hang')+'</span><span>'+esc(t(accept?'nbAccept':'nbDecline'))+'</span></button>';
+ el.innerHTML='<div class="arev-incoming-layout"><div class="arev-incoming-brand"><img src="assets/icons/arevchat-launch-round.png" alt="">ArevChat</div><div class="arev-incoming-middle"><div class="arev-incoming-avatar" aria-hidden="true">'+av(c.u,106)+'</div><h2 id="arevIncomingName" dir="auto">'+esc(title)+'</h2><p class="arev-incoming-hint" id="arevIncomingType">'+esc((words[lang]||words.en)[c.video?1:0])+'</p></div><div class="arev-incoming-actions" dir="'+(lang==='ar'?'rtl':'ltr')+'">'+action(false)+action(true)+'</div></div>';
+ const valid=()=>pendingCall===c&&me===owner&&window.__arevOriginalOwnerId===ownerId;
+ // Back/Escape and outside taps must not dismiss a ringing call silently.
+ el.addEventListener('cancel',e=>e.preventDefault());
+ el.querySelector('[data-incoming="accept"]').addEventListener('click',()=>{if(valid())void acceptCall()});
+ el.querySelector('[data-incoming="decline"]').addEventListener('click',()=>{if(valid())declineCall()});
+ document.body.append(el);try{el.showModal()}catch(e){el.setAttribute('open','');el.setAttribute('role','dialog');el.setAttribute('aria-modal','true')}
+ el.__expiry=setTimeout(()=>{if(valid())declineCall(true);else closeIncomingCallScreen()},Math.max(0,(c.expires||Date.now()+45000)-Date.now()));
+ el.__scope=setInterval(()=>{if(!valid()){if(pendingCall===c){pendingCall=null;ringStop();if(window.AndroidCall)callRoute('off')}closeIncomingCallScreen()}},300);
+}
 function incomingCall(c){if(window.AndroidCall){
   AndroidPush.backgroundCall(c.cid||'',c.nick||c.u||'',!!c.video,c.expires||Date.now()+45000,c.u||'');
   if(!AndroidPush.inForeground()){
@@ -3435,12 +3486,13 @@ function incomingCall(c){if(window.AndroidCall){
   AndroidPush.presented(c.cid||'');
   callRoute(c.video?'speaker':'ear');setTimeout(()=>{if(pendingCall===c)declineCall(true)},Math.max(0,(c.expires||Date.now()+45000)-Date.now()));
 }else if(!window.arevWebCalls?.active())notifyLocal(t('callFrom')+' '+(c.nick||c.u),c.video?t('callVid'):t('callAud'),'call',true);
-const u=c.u;ringStart('in');
-if(window.AndroidPush?.showIncoming?.(c.cid||''))return;
-openSheet(`<div style="text-align:center;padding:10px">${av(u,72)}<h3>${esc(c.nick||nickOf(u))}</h3><div class="sub">${c.video?t('callVid'):t('callAud')}</div><button class="btn" data-act="callYes">${t('nbAccept')}</button><button class="btn ghost" data-act="callNo">${t('nbDecline')}</button></div>`)}
+const shown=()=>{if(pendingCall===c&&c.cid&&c.u&&!c.ringingSent&&window.AreVOriginalBindings?.active()){c.ringingSent=true;sendSig(c.u,c.cid,'ringing')}};
+ringStart('in');
+if(window.AndroidPush?.showIncoming?.(c.cid||'')){shown();return}
+showIncomingCallScreen(c);shown()}
 window.__arevIncomingChoice=(cid,yes)=>{if(pendingCall?.cid===cid){if(yes)void acceptCall();else declineCall()}};
 async function acceptCall(){
- const p=pendingCall;if(!p||call)return;pendingCall=null;ringStop();closeSheet();
+ const p=pendingCall;if(!p||call)return;pendingCall=null;ringStop();if(!closeIncomingCallScreen())closeSheet();
  if(window.AndroidPush){AndroidPush.presented(p.cid);AndroidPush.done(p.cid)}
  const c=callObj(p.cid,p.u,p.video);c.q.push(...p.cq);call=c;showCall(p.u,'in');
  callTimer=setTimeout(()=>{if(call===c&&!c.up){toast(t('callFail'));endCall()}},30000);
@@ -3468,9 +3520,9 @@ function declineCall(expired=false){
   AndroidPush.incomingOutcome(c.cid,c.u||'',c.nick||'',!!c.video,expired?'missed':'declined');
   if(!expired){AndroidPush.presented(c.cid);AndroidPush.done(c.cid)}
  }catch(e){}
- closeSheet()
+ if(!closeIncomingCallScreen())closeSheet()
 }
-function endCall(){ringStop();clearTimeout(callTimer);$('#callOutputSheet').close?.();
+function endCall(){closeIncomingCallScreen();ringStop();clearTimeout(callTimer);$('#callOutputSheet').close?.();
 const wasAnswered=!!(call?.remoteAnswered||call?.up||cs?.answered);
 if(cs){const x=cs;cs=null;const dur=x.answered?Math.max(1,Math.round((Date.now()-x.t1)/1000)):0,st=x.answered?'done':'missed',k=ckey(me,x.u);
 addMsg(k,{id:'c'+x.id,from:me,kind:'call',dir:'out',outcome:x.outcome,st,dur,video:x.video,t:x.t0,s:true,ok:true,...(window.AreVOriginalBindings?.active()?{vivoCallPending:true,to:x.u}:{})});const i=chatIdx();if(!i.includes(k)){i.push(k);saveIdx(i)}
@@ -4257,7 +4309,7 @@ if(window.AndroidPush){
   window.__arevResumeCalls=()=>{if(me&&fam){
     if(call?.outgoing&&AndroidPush.remotelyDeclined?.(call.cid))arevFinishOutgoing(call.cid,'declined',true);
     const c=pendingCall;
-    if(c&&AndroidPush.isFinished(c.cid)){pendingCall=null;ringStop();closeSheet()}
+    if(c&&AndroidPush.isFinished(c.cid)){pendingCall=null;ringStop();if(!closeIncomingCallScreen())closeSheet()}
     else if(c?.nativeDeferred&&AndroidPush.inForeground()&&!window.__arevHandlePending()){
       c.nativeDeferred=false;incomingCall(c);
     }

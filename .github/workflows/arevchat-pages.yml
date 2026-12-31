@@ -37,6 +37,7 @@ jobs:
           node tests/vivo-first-paint.test.cjs
           node tests/vivo-incoming-retry.test.cjs
           node tests/vivo-contract-v6.cjs
+          node tests/vivo-realtime-wait.test.cjs
           node tests/vivo-direct-signaling.test.cjs
           node tests/vivo-local-history.test.cjs
           node tests/vivo-local-favorites.test.cjs

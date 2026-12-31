@@ -16,11 +16,12 @@
   if(!profile?.id||!namePattern.test(profile.username)||!identity?.privateKey||!identity?.device?.token||typeof request!=='function'||!store?.get||!store?.put)throw Error('Verified session and device are required');
   const id=profile.id,token=identity.device.token,cache=new Map(),flights=new Map();let closed=false;
   const assertActive=()=>{if(closed)throw Error('Session closed')};
-  async function req(path,body){assertActive();if(!/^\/v6\/[a-z0-9/-]+$/.test(path))throw Error('Unsupported request');const r=await request(path,body,token);assertActive();return r}
+  async function req(path,body,options){assertActive();if(!/^\/v6\/[a-z0-9/-]+$/.test(path))throw Error('Unsupported request');const r=await request(path,body,token,options);assertActive();return r}
   async function peer(p){assertActive();if(!p?.id||p.id===id||!namePattern.test(p.username))throw Error('Invalid peer');const sig=fingerprint(p.publicKey),key=id+'|peer|'+p.id,old=await store.get(key);if(old&&old!==sig)throw Object.assign(Error('Peer key changed; verification required'),{code:'peer_key_changed'});if(!old)await store.put(key,sig);assertActive();const existing=cache.get(p.id);if(existing&&existing.sig!==sig)throw Object.assign(Error('Peer key changed; verification required'),{code:'peer_key_changed'});cache.set(p.id,{sig,profile:p,key:existing?.key});return p}
   async function lookup(username){username=normalizeName(username);if(!namePattern.test(username))throw Error('Invalid username');const p=await req('/v6/profiles/lookup',{username});if(p?.username!==username)throw Error('Unexpected profile identity');return peer(p)}
   async function search(prefix){prefix=normalizeName(prefix);if(!searchPattern.test(prefix))return [];const r=await req('/v6/profiles/search',{prefix});if(!Array.isArray(r.profiles))throw Error('Invalid search response');const out=[],seen=new Set();for(const p of r.profiles.slice(0,24)){if(!p?.id||p.id===id||!namePattern.test(p.username)||!p.username.includes(prefix)||seen.has(p.username))continue;try{publicKey(p.publicKey)}catch{continue}seen.add(p.username);out.push(p)}assertActive();Object.defineProperties(out,{refine:{value:r.refine===true},directoryVersion:{value:typeof r.refine==='boolean'?2:1}});return out}
-  async function byId(pid){return peer(await req('/v6/profiles/peer',{id:pid}))}
+  async function byId(pid){const data=await req('/v6/profiles/peer',{id:pid});if(data?.id!==pid)throw Error('Unexpected profile identity');return peer(data)}
+
   async function keyFor(p){await peer(p);const c=cache.get(p.id);if(!c.key)c.key=derive(identity.privateKey,p.publicKey,id,p.id);return c.key}
   // Compare public identity fingerprints, not encryption secrets. Both clients
   // independently hash the same account-ID/key pairs in canonical order.
@@ -65,10 +66,11 @@
   // The delivery queue may contain an expired peer, an unreadable envelope,
   // or a local write failure. None of those should stop delivery of unrelated
   // messages. Never ACK failed/unverified envelopes; retry them separately.
-  const failedIncoming=new Map();
-  async function poll(onMessage,onFailure){
+  const failedIncomingLanes=new Map();
+  async function poll(onMessage,onFailure,options={}){
    if(typeof onMessage!=='function')throw Error('A durable incoming message handler is required');
-   const r=await req('/v6/messages/poll');if(!Array.isArray(r.messages))throw Error('Invalid message response');
+   const lane=options.lane||'all',path=lane==='call'?'/v6/messages/wait-call':lane==='chat'?'/v6/messages/wait-chat':'/v6/messages/poll';let failedIncoming=failedIncomingLanes.get(lane);if(!failedIncoming){failedIncoming=new Map();failedIncomingLanes.set(lane,failedIncoming)}
+   const r=await req(path,undefined,{signal:options.signal});if(!Array.isArray(r.messages))throw Error('Invalid message response');
    const reporting=typeof onFailure==='function',seen=new Set(r.messages.map(m=>m?.id));for(const key of failedIncoming.keys())if(!seen.has(key))failedIncoming.delete(key);
    let count=0,pending=0,firstError;
    for(const m of r.messages){
@@ -93,7 +95,7 @@
   }
   async function favoritesKey(){assertActive();const pub=await crypto.subtle.importKey('jwk',publicKey(identity.publicKey||profile.publicKey||{}),{name:'ECDH',namedCurve:'P-256'},false,[]),raw=await crypto.subtle.deriveBits({name:'ECDH',public:pub},identity.privateKey,256),material=await crypto.subtle.importKey('raw',raw,'HKDF',false,['deriveKey']);return crypto.subtle.deriveKey({name:'HKDF',hash:'SHA-256',salt:te.encode('arevchat-favorites-f1'),info:te.encode(id)},material,{name:'AES-GCM',length:256},false,['encrypt','decrypt'])}
   async function storyWrapKey(peerId){const key=peerId===id?await favoritesKey():await keyFor(await byId(peerId));return key}
-  return Object.freeze({favoritesKey,storyWrapKey,safetyNumber,verifySafetyNumber,profile:Object.freeze({id:profile.id,username:profile.username,name:profile.name||profile.username,createdAt:profile.created_at||null}),lookup,search,byId,clientId,deliver,poll,uploadMedia,downloadMedia,request:req,close(){closed=true;cache.clear();flights.clear();failedIncoming.clear()}})
+  return Object.freeze({favoritesKey,storyWrapKey,safetyNumber,verifySafetyNumber,profile:Object.freeze({id:profile.id,username:profile.username,name:profile.name||profile.username,createdAt:profile.created_at||null}),lookup,search,byId,clientId,deliver,poll,uploadMedia,downloadMedia,request:req,close(){closed=true;cache.clear();flights.clear();failedIncomingLanes.clear()}})
  }
  let current=null,connectionGeneration=0;
  function disconnect(){connectionGeneration++;current?.close();current=null}

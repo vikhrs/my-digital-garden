@@ -4,7 +4,8 @@ const API='https://qxzmkvtprwnfhsjdblycgaeui.arevchat.com';
 const CLIENT_ID='3202816749-8dkl9baqef3cflpnjrcb3dmjevokpvo5.apps.googleusercontent.com';
 let session=null, busy=false, generation=0, healthPromise=null, healthAt=0;
 async function json(path,options={},timeout=25000){
- const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),timeout);
+ const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),timeout),external=options.signal;
+ const abort=()=>controller.abort();if(external?.aborted)abort();else external?.addEventListener('abort',abort,{once:true});
  try{
   const res=await fetch(API+path,{...options,signal:controller.signal,mode:'cors',credentials:'omit',cache:'no-store',redirect:'error'});
   if(!res.ok){const e=Error('API: HTTP '+res.status);e.httpStatus=res.status;e.proxyHtml=/text\/html/i.test(res.headers.get('content-type')||'');try{const b=await res.json();e.code=b.error;}catch{}throw e;}
@@ -12,7 +13,7 @@ async function json(path,options={},timeout=25000){
   if(!/application\/json/i.test(res.headers.get('content-type')||''))throw Error('The API returned an unexpected response. Check Serveo.');
   return await res.json();
  }catch(e){if(e&&typeof e==='object')e.arevStage=path;throw e;}
- finally{clearTimeout(timer)}
+ finally{clearTimeout(timer);external?.removeEventListener('abort',abort)}
 }
 const persistent=window.AreVPersistentSession.make(json);
 async function renewAccess(current,force=false){
@@ -202,14 +203,14 @@ function mount(){
   if(!p.username){panel.hidden=false;loginSlot.hidden=true;register.hidden=true;show('Choose a unique username.');return}
   panel.hidden=true;status.textContent='';notice.textContent='';
   const current=generation,owner=session.user.id;
-  const request=async(path,body,deviceToken)=>{
+  const request=async(path,body,deviceToken,options={})=>{
    if(!session||generation!==current||session.user.id!==owner)throw Error('Session expired. Please sign in again.');
    if(!/^\/v6\/[a-z0-9/-]+$/.test(path))throw Error('Unavailable operation');
    const prepared=body===undefined&&preflight?.get(path);
    if(prepared&&prepared.device===deviceToken)return prepared.promise;
    const active=session;
    if(persistent.due(active.token))await renewAccess(active);
-   const perform=()=>json(path,{method:body===undefined?'GET':'POST',headers:{Authorization:'Bearer '+active.token,...(deviceToken?{'X-Arev-Device':deviceToken}:{}),...(body===undefined?{}:{'Content-Type':'application/json'})},...(body===undefined?{}:{body:JSON.stringify(body)})},restorePending&&restoreView?7000:25000);
+   const perform=()=>json(path,{signal:options.signal,method:body===undefined?'GET':'POST',headers:{Authorization:'Bearer '+active.token,...(deviceToken?{'X-Arev-Device':deviceToken}:{}),...(body===undefined?{}:{'Content-Type':'application/json'})},...(body===undefined?{}:{body:JSON.stringify(body)})},options.signal?25000:restorePending&&restoreView?7000:25000);
    try{return await perform()}catch(e){
     if(e.httpStatus!==401&&e.code!=='persistent_session_revoked')throw e;
     const before=active.token,after=await renewAccess(active,true);if(after===before)throw e;return perform();

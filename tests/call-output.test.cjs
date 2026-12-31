@@ -54,7 +54,7 @@ for (const file of ['index.html', 'android/app/src/main/assets/www/index.html'])
  assert.match(html,/id="arevCallGrip" hidden/);
  assert.doesNotMatch(html,/data-act="minCall"|id="arevCallMin"/);
 
- assert.match(html, /showCall\(u,'out'\);ringStart\('out'\)/);
+ if(file==='index.html'){assert.match(html,/showCall\(u,'out'\);if\(!window\.AreVOriginalBindings\?\.active\(\)\)ringStart\('out'\)/);assert.match(html,/o\.k==='ringing'[\s\S]{0,280}c\.ringing=true;ringStart\('out'\)/)}else assert.match(html, /showCall\(u,'out'\);ringStart\('out'\)/);
  assert.match(html, /function showCall[^\n]*applyCallOutput\(call\)/);
  assert.match(html, /function ringStart\(kind\)\{ringStop\(\);if\(window.AndroidHost\)\{AndroidHost.tone\(kind\)/);
  assert.match(html, /if\(e\.track\.kind==='audio'\)applyCallOutput\(c\)/);
