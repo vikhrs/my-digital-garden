@@ -848,7 +848,7 @@ if(typeof window.AndroidHost?.launchShellRendered==='function'){
   </section>
   <script defer src="js/vivo-device-vault.js?v=230-messenger"></script>
   <script defer src="js/vivo-transport.js?v=235-messenger"></script>
-  <script defer src="js/vivo-original-chat.js?v=236-messenger"></script>
+  <script defer src="js/vivo-original-chat.js?v=237-messenger"></script>
   <script defer src="js/vivo-original-settings.js?v=209-profile-rewards"></script>
   <script defer src="js/vivo-original-gifts.js?v=210-ticket-confirmation"></script>
   <script defer src="js/vivo-original-stories.js?v=original-vivo-1"></script>
@@ -874,7 +874,7 @@ if(typeof window.AndroidHost?.launchShellRendered==='function'){
 </div>
 
 <div id="app">
-  <div id="arevAudioDock" hidden><button type="button" id="arevAudioPill" data-act="expandCall"><span id="arevAudioGlyph"></span><span id="arevAudioTime">0:00</span></button></div>
+  <div id="arevAudioDock" hidden><div class="arev-dock-card"><button type="button" id="arevAudioPill" data-act="expandCall"><span id="arevAudioGlyph" aria-hidden="true"></span><span class="arev-dock-copy"><strong id="arevAudioName" dir="auto" data-nt></strong><span id="arevAudioTime" data-nt></span></span><span class="arev-dock-up" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m7 14 5-5 5 5"/></svg></span></button><button type="button" id="arevAudioHang" data-act="hang"></button></div></div>
   <header><div class="logo" id="arevSectionTitle" data-nt>Chat</div><button id="backupChatMenu" class="ibtn" type="button" aria-label="Menu" data-act="backupMenu" style="margin-left:auto;display:none"><svg class="i" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="12" cy="19" r="1.7"/></svg></button><div id="meAv"></div></header>
   <div id="screen"></div>
   <div id="rpBar" style="display:none"><div class="rpq"><b id="rpN"></b><span id="rpX"></span></div><button class="ibtn" data-act="rpCancel">✕</button></div>
@@ -887,9 +887,23 @@ if(typeof window.AndroidHost?.launchShellRendered==='function'){
 </div>
 <style id="arevVideoPip">
 #arevAudioDock[hidden],#arevCallGrip[hidden]{display:none!important}
-#arevAudioDock{flex:none;padding:4px 10px 2px;background:var(--ar-header,var(--bg))}
-#arevAudioPill{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:32px;padding:0 12px;border:0;border-radius:20px;background:#128348;color:#fff;font-size:13px;font-weight:720;font-variant-numeric:tabular-nums;touch-action:manipulation}
-#arevAudioGlyph,#arevAudioGlyph .i{display:block;width:15px;height:15px}
+html body #app #arevAudioDock,html[data-theme] body #app #arevAudioDock:not([hidden]){box-sizing:border-box;flex:none;display:flex;align-items:center;justify-content:center;padding:6px 14px 3px;background:transparent!important;border:0!important;box-shadow:none!important;color:var(--ar-text,var(--text,#fff))}
+#arevAudioDock .arev-dock-card{box-sizing:border-box;display:flex;align-items:center;width:min(100%,318px);min-width:0;gap:2px;padding:3px 4px;border:1px solid var(--ar-line,var(--line,#ffffff24));border-radius:30px;background:var(--ar-raised,var(--card,#242638));background:linear-gradient(135deg,color-mix(in srgb,var(--ar-raised,var(--card,#242638)) 94%,#21bc85),var(--ar-raised,var(--card,#242638)));box-shadow:0 5px 18px #0002}
+html body #app #arevAudioDock #arevAudioPill{box-sizing:border-box;display:flex;align-items:center;text-align:start;flex:1 1 auto;min-width:0;gap:9px;min-height:44px;padding:1px 5px 1px 4px;border:0!important;border-radius:26px;background:transparent!important;color:var(--ar-text,var(--text,#fff))!important;font-family:inherit;font-size:13px;font-weight:650;touch-action:manipulation;box-shadow:none!important}
+#arevAudioGlyph{display:grid;place-items:center;width:36px;height:36px;flex:none;border-radius:50%;background:#0d9a66;color:#fff;box-shadow:inset 0 1px 0 #ffffff40}
+#arevAudioGlyph .i,#arevAudioHang .i{display:block;width:18px;height:18px}
+#arevAudioDock[data-state="connecting"] #arevAudioGlyph,#arevAudioDock[data-state="reconnecting"] #arevAudioGlyph{background:color-mix(in srgb,var(--ar-raised,var(--card,#242638)) 78%,var(--ar-accent,#9e93e6));color:var(--ar-accent,#b8afff)}
+#arevAudioDock .arev-dock-copy{display:flex;flex-direction:column;justify-content:center;min-width:0;flex:1;gap:2px;line-height:1.16}
+#arevAudioName{font-size:13.5px;letter-spacing:-.1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
+#arevAudioTime{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:11px;font-weight:550;color:var(--ar-muted,var(--dim,#bfc5d4));font-variant-numeric:tabular-nums}
+#arevAudioDock[data-state="active"] #arevAudioTime{color:var(--ar-text,var(--text,#fff));opacity:.82}
+#arevAudioDock .arev-dock-up{width:18px;height:18px;display:grid;place-items:center;color:var(--ar-muted,var(--dim,#bfc5d4));flex:none;margin-inline-end:2px}
+#arevAudioDock .arev-dock-up svg{width:18px;height:18px}
+html body #app #arevAudioDock #arevAudioHang{display:grid;place-items:center;width:44px;height:44px;flex:none;padding:0;border:0!important;border-radius:50%;background:transparent!important;color:#ef6d7c!important;box-shadow:none!important;touch-action:manipulation}
+#arevAudioHang .i{box-sizing:content-box;padding:8px;border-radius:50%;background:#e84c621b}
+#arevAudioPill:focus-visible,#arevAudioHang:focus-visible{outline:2px solid var(--ar-accent,#b7baff);outline-offset:1px}
+@media (max-width:340px){#arevAudioDock .arev-dock-card{width:min(100%,282px)}#arevAudioDock .arev-dock-up{display:none}#arevAudioName{font-size:12.5px}}
+
 #arevCallGrip{position:absolute;z-index:7;inset:0 0 auto;display:grid;place-items:start center;padding:calc(env(safe-area-inset-top,0px) + 10px) 0 0;height:calc(env(safe-area-inset-top,0px) + 65px);width:100%;border:0;background:transparent;color:#fff;touch-action:none;user-select:none;cursor:grab}
 #arevCallGrip::before{content:"";width:38px;height:4px;border-radius:4px;background:#ffffffc9;box-shadow:0 1px 3px #0009}
 #arevCallGrip:active{cursor:grabbing}
@@ -3129,17 +3143,29 @@ let rbEl=null,rbUrl=null;
 function rbWav(){if(rbUrl)return rbUrl;const sr=16000,tn=4.0,gp=0.2,n=Math.round(sr*(tn+gp)),b=new ArrayBuffer(44+n*2),v=new DataView(b),w=(o,t)=>{for(let i=0;i<t.length;i++)v.setUint8(o+i,t.charCodeAt(i))};w(0,'RIFF');v.setUint32(4,36+n*2,true);w(8,'WAVE');w(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,sr,true);v.setUint32(28,sr*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);w(36,'data');v.setUint32(40,n*2,true);const mel=[[523.25,0],[659.25,.18],[783.99,.36],[1046.5,.54],[783.99,.9],[1046.5,1.08],[1318.5,1.26],[1046.5,1.62],[783.99,2.0],[659.25,2.18],[783.99,2.36],[1046.5,2.54]];
 for(let i=0;i<n;i++){const t=i/sr;let x=0;for(const [f,s0] of mel){const lt=t-s0;if(lt>=0&&lt<1.2){x+=(Math.sin(2*Math.PI*f*lt)+.3*Math.sin(2*Math.PI*f*2*lt)*Math.exp(-lt*8))*Math.exp(-lt*5)*Math.min(1,lt/.004)*.26}}x=Math.max(-1,Math.min(1,x));v.setInt16(44+i*2,Math.round(x*32767),true)}rbUrl=URL.createObjectURL(new Blob([b],{type:'audio/wav'}));return rbUrl}
 function rbStop(){if(rbEl){try{rbEl.pause()}catch(e){}rbEl=null}}
-let rbPlayer=null,rbPrimed=false,rbPrimePending=false,ringKind='',ringEpoch=0,ringAttempt=0,outRingOsc=null;
+let rbPlayer=null,rbPrimed=false,rbPrimePending=false,rbPrimeAttempt=0,ringKind='',ringEpoch=0,ringAttempt=0,outRingOsc=null,ringWatchTimer=null,ringProgressAt=0,ringLastTime=-1,ringResumeAt=0;
 function stopRingFallback(){clearInterval(ringTimer);ringTimer=null;try{outRingOsc?.stop()}catch(e){}outRingOsc=null}
 function ringPulse(kind){try{outRingOsc?.stop()}catch(e){}outRingOsc=beep(425,1,kind==='out'?.42:.5)}
 function startRingFallback(epoch,kind){if(ringEpoch!==epoch||ringKind!==kind)return;rbStop();if(ringTimer)return;ringPulse(kind);ringTimer=setInterval(()=>{if(ringEpoch===epoch&&ringKind===kind)ringPulse(kind)},kind==='out'?4000:3500)}
 function ringPlayer(src){const el=rbPlayer||(rbPlayer=new Audio(src));if(el.__arevSrc!==src){el.src=src;el.__arevSrc=src}return el}
-function playWebRing(epoch,kind){if(ringEpoch!==epoch||ringKind!==kind)return;const attempt=++ringAttempt;let el;const valid=()=>ringEpoch===epoch&&ringKind===kind&&ringAttempt===attempt;const fallback=()=>{if(valid())startRingFallback(epoch,kind)};try{el=ringPlayer(kind==='out'?'assets/audio/arev-ringback.mp3':rbWav());rbEl=el;el.loop=true;el.muted=false;el.volume=kind==='out'?.85:1;try{el.currentTime=0}catch(e){}el.onerror=fallback;Promise.resolve(el.play()).then(()=>{if(valid())stopRingFallback()}).catch(fallback)}catch(e){fallback()}}
-function ringStart(kind){ringStop();if(window.AndroidHost){AndroidHost.tone(kind);return}ringKind=kind;playWebRing(ringEpoch,kind);if(kind==='in'){try{if(navigator.vibrate)navigator.vibrate([400,200,400,900])}catch(e){}}}
-function ringStop(){if(window.AndroidHost)AndroidHost.tone('off');ringEpoch++;ringAttempt++;ringKind='';stopRingFallback();rbStop();try{if(navigator.vibrate)navigator.vibrate(0)}catch(e){}}
-const AREV_SILENT_RING='data:audio/wav;base64,UklGRnQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YVAAAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgA==';
-function recoverRingAudio(gesture=false){if(window.AndroidHost)return;try{const ctx=audioCtx();if(ctx.state!=='running'&&ctx.state!=='closed')void Promise.resolve(ctx.resume()).then(()=>{if(ringKind&&ringTimer)ringPulse(ringKind)}).catch(()=>{})}catch(e){}if(ringKind){if(ringTimer||!rbEl||rbEl.paused)playWebRing(ringEpoch,ringKind);return}if(!gesture||rbPrimed||rbPrimePending)return;rbPrimePending=true;const epoch=ringEpoch;try{const el=ringPlayer(AREV_SILENT_RING);el.onerror=null;el.loop=false;el.muted=false;el.volume=1;Promise.resolve(el.play()).then(()=>{rbPrimed=true;if(ringEpoch===epoch&&!ringKind)try{el.pause()}catch(e){}}).catch(()=>{}).finally(()=>{rbPrimePending=false})}catch(e){rbPrimePending=false}}
-addEventListener('pointerdown',()=>recoverRingAudio(true),{capture:true,passive:true});
+function playWebRing(epoch,kind){
+ if(ringEpoch!==epoch||ringKind!==kind)return;const attempt=++ringAttempt;let el;
+ const valid=()=>ringEpoch===epoch&&ringKind===kind&&ringAttempt===attempt&&rbEl===el;
+ const fallback=()=>{if(valid())startRingFallback(epoch,kind)};
+ try{el=ringPlayer(kind==='out'?'assets/audio/arev-ringback.mp3':rbWav());rbEl=el;ringProgressAt=Date.now();ringLastTime=-1;el.loop=true;el.muted=false;el.volume=kind==='out'?.85:1;try{el.currentTime=0}catch(e){}el.onerror=fallback;el.onplaying=()=>{if(valid())ringProgressAt=Date.now()};Promise.resolve(el.play()).then(()=>{if(valid())stopRingFallback()}).catch(fallback)}catch(e){if(ringEpoch===epoch&&ringKind===kind)startRingFallback(epoch,kind)}
+}
+function watchRingAudio(epoch,kind){
+ if(ringEpoch!==epoch||ringKind!==kind)return;
+ const el=rbEl,now=Date.now();
+ if(el){const pos=Number(el.currentTime);if(Number.isFinite(pos)&&pos!==ringLastTime&&!el.paused&&!el.ended){if(ringLastTime>=0){ringProgressAt=now;stopRingFallback()}ringLastTime=pos}if(el.ended||now-ringProgressAt>1300)startRingFallback(epoch,kind)}
+ if(ringTimer&&now-ringResumeAt>900){ringResumeAt=now;try{const c=audioCtx();if(c.state==='running'&&!outRingOsc)ringPulse(kind);else if(c.state!=='running'&&c.state!=='closed')void Promise.resolve(c.resume()).then(()=>{if(ringEpoch===epoch&&ringKind===kind&&ringTimer&&!outRingOsc&&c.state==='running')ringPulse(kind)}).catch(()=>{})}catch(e){}}
+ if(typeof setTimeout==='function')ringWatchTimer=setTimeout(()=>watchRingAudio(epoch,kind),300)
+}
+function ringStart(kind){ringStop();if(window.AndroidHost){AndroidHost.tone(kind);return}ringKind=kind;const epoch=ringEpoch;try{audioCtx()}catch(e){}playWebRing(epoch,kind);if(typeof setTimeout==='function')ringWatchTimer=setTimeout(()=>watchRingAudio(epoch,kind),300);if(kind==='in'){try{if(navigator.vibrate)navigator.vibrate([400,200,400,900])}catch(e){}}}
+function ringStop(){if(window.AndroidHost)AndroidHost.tone('off');ringEpoch++;ringAttempt++;ringKind='';if(typeof clearTimeout==='function')clearTimeout(ringWatchTimer);ringWatchTimer=null;ringResumeAt=0;stopRingFallback();rbStop();try{if(navigator.vibrate)navigator.vibrate(0)}catch(e){}}
+const AREV_SILENT_RING='data:audio/wav;base64,UklGRnQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YVAAAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgA==';
+function recoverRingAudio(gesture=false){if(window.AndroidHost)return;try{const ctx=audioCtx();if(ctx.state!=='running'&&ctx.state!=='closed')void Promise.resolve(ctx.resume()).then(()=>{if(ringKind&&ringTimer&&!outRingOsc)ringPulse(ringKind)}).catch(()=>{})}catch(e){}if(ringKind){if(ringTimer||!rbEl||rbEl.paused)playWebRing(ringEpoch,ringKind);return}if(!gesture||rbPrimed)return;rbPrimePending=true;const epoch=ringEpoch,attempt=++rbPrimeAttempt;try{const el=ringPlayer(AREV_SILENT_RING);el.onerror=null;el.onplaying=null;el.loop=false;el.muted=false;el.volume=1;Promise.resolve(el.play()).then(()=>{rbPrimed=true;if(ringEpoch===epoch&&!ringKind&&rbPrimeAttempt===attempt)try{el.pause()}catch(e){}}).catch(()=>{}).finally(()=>{if(rbPrimeAttempt===attempt)rbPrimePending=false})}catch(e){if(rbPrimeAttempt===attempt)rbPrimePending=false}}
+addEventListener('pointerdown',e=>{if(e.pointerType!=='touch')recoverRingAudio(true)},{capture:true,passive:true});
 addEventListener('pointerup',()=>recoverRingAudio(true),{capture:true,passive:true});
 addEventListener('touchend',()=>recoverRingAudio(true),{capture:true,passive:true});
 addEventListener('keydown',()=>recoverRingAudio(true),true);
@@ -3299,7 +3325,7 @@ let iceConfigFlight=null;
 async function ensureRtcConfig(){const source=window.AreVOriginalBindings?.transport();if(!source||window.__arevOriginalOffline||Date.now()-(window.__arevOriginalIceAt||0)<480000)return;if(!iceConfigFlight){const promise=source.request('/v6/call/config').then(cfg=>{if(window.AreVOriginalBindings?.transport()===source&&Array.isArray(cfg?.iceServers)){window.__arevOriginalIce=cfg.iceServers;window.__arevOriginalIceAt=Date.now()}}).catch(()=>{}).finally(()=>{if(iceConfigFlight===promise)iceConfigFlight=null});iceConfigFlight=promise}await Promise.race([iceConfigFlight,new Promise(r=>setTimeout(r,3000))])}
 async function callWire(evt,c){for(let i=0;;i++){try{return await pub(evt)}catch(e){if(i>=2||call!==c||!window.AreVOriginalBindings?.active()||['peer_key_changed','peer_name_changed','device_revoked_or_invalid','account_suspended'].includes(e?.code))throw e;await new Promise(r=>setTimeout(r,250*(i+1)));if(call!==c)throw Error('Call ended')}}}
 function sendSig(u,cid,k,d,x){
- const migrated=window.AreVOriginalBindings?.active();if(migrated){const evt=Object.assign({cid,k,d,ts:Date.now()},x||{}),owner=me,terminal=['end','decline','busy','ringing','resume-wait'].includes(k),retry=terminal||k==='ice'||k==='resume-ice';const transmit=async(attempt=0)=>{if(me!==owner||window.AreVOriginalBindings?.active()!==migrated||(!terminal&&call?.cid!==cid&&pendingCall?.cid!==cid))return;try{await migrated.signal(u,evt);if(['end','decline','busy'].includes(k))clearCallLife({cid})}catch(e){if(retry&&attempt<3&&!['peer_key_changed','peer_name_changed','device_revoked_or_invalid','account_suspended'].includes(e?.code))setTimeout(()=>void transmit(attempt+1),350*2**attempt)}};void transmit();return}
+ const migrated=window.AreVOriginalBindings?.active();if(migrated){const evt=Object.assign({cid,k,d,ts:Date.now()},x||{}),owner=me,terminal=['end','decline','busy','ringing','ringing-ack','resume-wait'].includes(k),retry=terminal||k==='ice'||k==='resume-ice';const transmit=async(attempt=0)=>{if(me!==owner||window.AreVOriginalBindings?.active()!==migrated||(!terminal&&call?.cid!==cid&&pendingCall?.cid!==cid))return;try{await migrated.signal(u,evt);if(['end','decline','busy'].includes(k))clearCallLife({cid})}catch(e){if(retry&&attempt<3&&!['peer_key_changed','peer_name_changed','device_revoked_or_invalid','account_suspended'].includes(e?.code))setTimeout(()=>void transmit(attempt+1),350*2**attempt)}};void transmit();return}
  const owner=me,relay=fam;if(!owner||!relay)return;
  const evt=Object.assign({t:'csig',from:owner,to:u,cid,k,d,ts:Date.now()},x||{});
  const send=()=>me===owner&&fam===relay?pub(evt):Promise.resolve();
@@ -3331,16 +3357,22 @@ function arevAudioDockSync(){
  const video=!!(c?.video&&canCallVideoPip());
  grip.hidden=!c||collapsed;d.hidden=!collapsed;
  grip.setAttribute('aria-label',video?arevCallLabel('Картинка в картинке','Picture-in-picture'):arevCallLabel('Свернуть звонок','Minimize call'));
- if(!collapsed){clearInterval(arevCallClock);arevCallClock=null;return}
+ clearInterval(arevCallClock);arevCallClock=null;
+ if(!collapsed)return;
+ const words=({ru:['Вернуться к звонку','Завершить звонок','Звонок'],en:['Return to call','End call','Call'],hy:['Վերադառնալ զանգին','Ավարտել զանգը','Զանգ'],el:['Επιστροφή στην κλήση','Τερματισμός κλήσης','Κλήση'],ar:['العودة إلى المكالمة','إنهاء المكالمة','مكالمة']})[lang]||['Return to call','End call','Call'];
+ const peer=String(nickOf(c.u)||c.u||words[2]);
+ $('#arevAudioName').textContent=peer;$('#arevAudioPill').setAttribute('aria-label',words[0]+' · '+peer);
+ $('#arevAudioHang').setAttribute('aria-label',words[1]);$('#arevAudioHang').innerHTML=ic('hang');
+ $('#arevAudioGlyph').innerHTML=ic(c.video?'cam':'phone');
  const show=()=>{
   if(call!==c||!pane.classList.contains('arev-call-min'))return;
+  const state=c.resuming?'reconnecting':c.up?'active':c.ringing&&!c.remoteAnswered?'ringing':'connecting';
   const n=c.up?Math.max(0,Math.floor((performance.now()-c.uxStartedAt)/1000)):0;
-  const value=Math.floor(n/60)+':'+String(n%60).padStart(2,'0');
+  const value=state==='reconnecting'?resumeLabel():state==='active'?Math.floor(n/60)+':'+String(n%60).padStart(2,'0'):state==='ringing'?t('calling'):t('connecting');
+  if(d.dataset.state!==state)d.dataset.state=state;
   if($('#arevAudioTime').textContent!==value)$('#arevAudioTime').textContent=value;
  };
- $('#arevAudioPill').setAttribute('aria-label',arevCallLabel('Вернуться к звонку','Return to call'));
- if(!$('#arevAudioGlyph').childElementCount)$('#arevAudioGlyph').innerHTML=ic('phone');
- show();if(c.up&&!arevCallClock)arevCallClock=setInterval(show,250);
+ show();arevCallClock=setInterval(show,250);
 }
 function minimizeCallToDock(focus=true){
  if(!call||$('#call').classList.contains('arev-call-min'))return false;
@@ -3428,9 +3460,9 @@ function arevFinishOutgoing(cid,kind,remote=false){
   return true;
 }
 async function startCall(video){const u=peerOf(chat);if(call||callSetupPending)return;if(window.__arevOriginalOffline){toast(AT('Для звонка необходимо подключение.','A connection is required for a call.'));return}if(u===SYSU){toast('You can’t call the ArevChat bot');return}if(!canMessage(u)){toast('You can’t call this user');return}if(!fam&&!window.AreVOriginalBindings?.active()){toast(t('netNoLib'));return}if(users()[u]?.bot){toast(t('botNoCall'));return}
-const ownerAtStart=me;callSetupPending=true;if(!window.AndroidHost)try{audioCtx()}catch(e){}
+const ownerAtStart=me;callSetupPending=true;recoverRingAudio(true);if(!window.AndroidHost)try{audioCtx()}catch(e){}
 try{await getMedia(video)}catch(e){toast(window.AndroidHost?AndroidHost.captureError(video):t('noMedia'));return}finally{callSetupPending=false}
-if(call||me!==ownerAtStart){if(localStream&&!call){localStream.getTracks().forEach(x=>x.stop());localStream=null;$('#lv').srcObject=null;restoreCallAudioSession()}return}const c=callObj(uid(),u,video);call=c;c.outgoing=true;watchCallLife(c);cs={id:c.cid,u,video:!!video,answered:false,t0:Date.now()};callTimer=setTimeout(()=>arevFinishOutgoing(c.cid,'no_answer'),45000);window.AndroidCall?.active?.(c.cid,!!c.video,false);window.__pc={cid:c.cid,video:!!video};if(!window.AreVOriginalBindings?.active()&&!window.AndroidPush)pushRemote(u,'ArevChat · '+t('callFrom')+' '+nickOf(me),t('openApp'),5);showCall(u,'out');if(!window.AreVOriginalBindings?.active())ringStart('out');
+recoverRingAudio();if(call||me!==ownerAtStart){if(localStream&&!call){localStream.getTracks().forEach(x=>x.stop());localStream=null;$('#lv').srcObject=null;restoreCallAudioSession()}return}const c=callObj(uid(),u,video);call=c;c.outgoing=true;watchCallLife(c);cs={id:c.cid,u,video:!!video,answered:false,t0:Date.now()};callTimer=setTimeout(()=>arevFinishOutgoing(c.cid,'no_answer'),45000);window.AndroidCall?.active?.(c.cid,!!c.video,false);window.__pc={cid:c.cid,video:!!video};if(!window.AreVOriginalBindings?.active()&&!window.AndroidPush)pushRemote(u,'ArevChat · '+t('callFrom')+' '+nickOf(me),t('openApp'),5);showCall(u,'out');if(!window.AreVOriginalBindings?.active())ringStart('out');
 try{await ensureRtcConfig();if(call!==c)return;const pc=newPC(c),off=await pc.createOffer();await pc.setLocalDescription(off);const evt={t:'csig',from:me,to:u,cid:c.cid,k:'offer',d:await zipS(pc.localDescription?.sdp||off.sdp),video:!!video,resume:!!window.AreVOriginalBindings?.active(),nick:nickOf(me),ts:Date.now()};
 if(call!==c)return;
 const delivery=callWire(evt,c);c.offerStarted=true;
@@ -3458,8 +3490,9 @@ if(o.k==='offer'){
  delete earlyIce[sk];if(c.expires<=Date.now())return;pendingCall=c;watchCallLife(c);if(!window.__arevHandlePending?.())incomingCall(c)
 }
 else if(o.k==='ringing'){
- const c=call;if(c?.outgoing&&c.cid===id&&c.u===u&&!c.remoteAnswered&&!c.up&&!c.ringing){c.ringing=true;ringStart('out');const st=$('#cSt');if(st)st.textContent=t('calling')}
+ const c=call;if(c?.outgoing&&c.cid===id&&c.u===u&&!c.remoteAnswered&&!c.up){if(!c.ringing){c.ringing=true;ringStart('out');const st=$('#cSt');if(st)st.textContent=t('calling')}if(window.AreVOriginalBindings?.active())sendSig(u,id,'ringing-ack')}
 }
+else if(o.k==='ringing-ack'){const p=pendingCall;if(p?.cid===id&&p.u===u&&p.ringingSent){p.ringingAcked=true;clearTimeout(p.ringingTimer)}}
 else if(o.k==='answer'){
  const c=call;if(!c||!c.outgoing||c.cid!==id||c.u!==u||c.g||c.remoteSet||c.settingAnswer||!c.pc)return;
  c.settingAnswer=true;
@@ -3483,7 +3516,7 @@ else if(o.k==='resume-offer'){
 else if(o.k==='resume-answer'){const c=call,g=o.g;if(!c||c.cid!==id||c.u!==u||c.g!==g||!c.resumeOffering||c.remoteSet||c.settingAnswer||!c.pc)return;c.settingAnswer=true;try{const sdp=await unzipS(o.d);if(call!==c||c.g!==g)return;await c.pc.setRemoteDescription({type:'answer',sdp});if(call!==c||c.g!==g)return;c.remoteSet=true;await addIce(c,c.q.splice(0))}catch(e){if(call===c&&c.g===g)endCall()}finally{c.settingAnswer=false}}
 else if(o.k==='resume-ice'){const c=call;if(c?.cid!==id||c.u!==u||!canResumeCall(c))return;const arr=Array.isArray(o.d)?o.d.slice(0,20):[];if(c.g===o.g)await addIce(c,arr);else if(!c.g||o.g>c.g){const m=c.resumeEarly||(c.resumeEarly=new Map());if(m.has(o.g)||m.size<4)m.set(o.g,(m.get(o.g)||[]).concat(arr).slice(0,128))}}
 else if(o.k==='cam'){if(call?.cid===id&&call.u===u){call.remoteCam=!!o.d;const rv=$('#rv');showRemote(call.video&&!!o.d&&rv.readyState>=2&&rv.videoWidth>0)}}
-else if(o.k==='end'||o.k==='decline'||o.k==='busy'){if(signalEnds.size>=256)signalEnds.delete(signalEnds.keys().next().value);signalEnds.set(sk,Date.now());delete earlyIce[sk];const saved=readCallLife();if(saved?.cid===id&&saved.u===u)clearCallLife(saved);if(pendingCall?.cid===o.cid&&pendingCall.u===o.from){if(window.AndroidPush)AndroidPush.done(o.cid);finishCallLife(pendingCall);pendingCall=null;ringStop();if(window.AndroidCall)callRoute('off');if(!closeIncomingCallScreen())closeSheet();return}if(call&&call.cid===o.cid&&call.u===o.from){
+else if(o.k==='end'||o.k==='decline'||o.k==='busy'){if(signalEnds.size>=256)signalEnds.delete(signalEnds.keys().next().value);signalEnds.set(sk,Date.now());delete earlyIce[sk];const saved=readCallLife();if(saved?.cid===id&&saved.u===u)clearCallLife(saved);if(pendingCall?.cid===o.cid&&pendingCall.u===o.from){if(window.AndroidPush)AndroidPush.done(o.cid);finishCallLife(pendingCall);clearTimeout(pendingCall.ringingTimer);pendingCall=null;ringStop();if(window.AndroidCall)callRoute('off');if(!closeIncomingCallScreen())closeSheet();return}if(call&&call.cid===o.cid&&call.u===o.from){
   if(o.k==='decline'&&arevFinishOutgoing(o.cid,'declined',true))return;
   if(o.k==='busy'&&arevFinishOutgoing(o.cid,'busy',true))return;
   call.remoteEnded=true;endCall();
@@ -3520,13 +3553,13 @@ function incomingCall(c){if(window.AndroidCall){
   AndroidPush.presented(c.cid||'');
   callRoute(c.video?'speaker':'ear');setTimeout(()=>{if(pendingCall===c)declineCall(true)},Math.max(0,(c.expires||Date.now()+45000)-Date.now()));
 }else if(!window.arevWebCalls?.active())notifyLocal(t('callFrom')+' '+(c.nick||c.u),c.video?t('callVid'):t('callAud'),'call',true);
-const shown=()=>{if(pendingCall===c&&c.cid&&c.u&&!c.ringingSent&&window.AreVOriginalBindings?.active()){c.ringingSent=true;sendSig(c.u,c.cid,'ringing')}};
+const shown=()=>{const bridge=window.AreVOriginalBindings?.active(),owner=me;if(pendingCall!==c||!c.cid||!c.u||c.ringingSent||!bridge)return;c.ringingSent=true;let n=0;const emit=()=>{if(pendingCall!==c||me!==owner||window.AreVOriginalBindings?.active()!==bridge||c.ringingAcked||Date.now()>=c.expires)return;sendSig(c.u,c.cid,'ringing');if(++n<4)c.ringingTimer=setTimeout(emit,1000*2**(n-1))};emit()};
 ringStart('in');
 if(window.AndroidPush?.showIncoming?.(c.cid||'')){shown();return}
 showIncomingCallScreen(c);shown()}
 window.__arevIncomingChoice=(cid,yes)=>{if(pendingCall?.cid===cid){if(yes)void acceptCall();else declineCall()}};
 async function acceptCall(){
- const p=pendingCall;if(!p||call)return;pendingCall=null;ringStop();if(!closeIncomingCallScreen())closeSheet();
+ const p=pendingCall;if(!p||call)return;clearTimeout(p.ringingTimer);pendingCall=null;ringStop();if(!closeIncomingCallScreen())closeSheet();
  if(window.AndroidPush){AndroidPush.presented(p.cid);AndroidPush.done(p.cid)}
  const c=callObj(p.cid,p.u,p.video);c.q.push(...p.cq);c.resumePeer=p.resumePeer===true;call=c;watchCallLife(c);showCall(p.u,'in');
  callTimer=setTimeout(()=>{if(call===c&&!c.up){toast(t('callFail'));endCall()}},30000);
@@ -3544,7 +3577,7 @@ async function acceptCall(){
  }catch(e){if(call===c&&!c.up){toast(e?.name==='NotAllowedError'||e?.name==='NotReadableError'?(window.AndroidHost?AndroidHost.captureError(p.video):t('noMedia')):t('callFail'));endCall()}}
 }
 function declineCall(expired=false){
- ringStop();if(window.AndroidCall)callRoute('off');const c=pendingCall;pendingCall=null;finishCallLife(c,expired||!c);
+ ringStop();if(window.AndroidCall)callRoute('off');const c=pendingCall;clearTimeout(c?.ringingTimer);pendingCall=null;finishCallLife(c,expired||!c);
  if(c&&!expired){
   const key=c.u+':'+c.cid;if(signalEnds.size>=256)signalEnds.delete(signalEnds.keys().next().value);
   signalEnds.set(key,Date.now());delete earlyIce[key];c.close();
