@@ -14,7 +14,11 @@ async function shared(privateKey,publicKey){const remote=await crypto.subtle.imp
 async function derive(privateKey,publicKey,context){const material=await crypto.subtle.importKey('raw',await shared(privateKey,publicKey),'HKDF',false,['deriveKey']);return crypto.subtle.deriveKey({name:'HKDF',hash:'SHA-256',salt:te.encode('ArevChat-v6-pair'),info:te.encode(context)},material,{name:'AES-GCM',length:256},false,['encrypt','decrypt'])}
 async function seal(key,context,data){const iv=crypto.getRandomValues(new Uint8Array(12));const bytes=await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:te.encode(context)},key,te.encode(JSON.stringify(data)));return {iv:b64(iv),data:b64(bytes)}}
 async function open(key,context,value){return JSON.parse(td.decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:un64(value.iv),additionalData:te.encode(context)},key,un64(value.data))))}
-async function wrapping(user){let key=await get('vault',user+'|wrap');if(!key){key=await crypto.subtle.generateKey({name:'AES-GCM',length:256},false,['encrypt','decrypt']);await put('vault',user+'|wrap',key)}return key}
+async function wrapping(user){const slot=user+'|wrap',existing=await get('vault',slot);if(existing)return existing;
+ const candidate=await crypto.subtle.generateKey({name:'AES-GCM',length:256},false,['encrypt','decrypt']),d=await db();
+ return new Promise((ok,no)=>{const t=d.transaction('vault','readwrite'),o=t.objectStore('vault'),r=o.get(slot);let selected;
+ r.onsuccess=()=>{selected=r.result||candidate;if(!r.result)o.put(candidate,slot)};t.oncomplete=()=>ok(selected);t.onabort=t.onerror=()=>no(t.error||Error('Vault unavailable'))})
+}
 async function storeIdentity(user,jwk,device){const pair=await importPrivate(jwk),key=await wrapping(user),encrypted=await seal(key,'arev-v6-vault:'+user,jwk),cred=await seal(key,'arev-v6-device:'+user,device);await put('vault',user+'|identity',{encrypted,cred,publicKey:pair.publicKey});return {...pair,device}}
 async function readIdentity(user){const row=await get('vault',user+'|identity');if(!row)return null;const k=await wrapping(user),jwk=await open(k,'arev-v6-vault:'+user,row.encrypted),device=await open(k,'arev-v6-device:'+user,row.cred);return {...await importPrivate(jwk),device,jwk}}
 const label=()=>String(navigator.userAgentData?.platform||navigator.platform||'Browser').slice(0,40)+' · '+(navigator.userAgent.includes('Android')?'Android':'Web');
@@ -53,4 +57,17 @@ const STAGE_CHUNK=131072,STAGE_MAX=128*1024*1024;
 async function stageOriginal(user,blob){if(!(blob instanceof Blob)||blob.size<4||blob.size>STAGE_MAX)throw Error('Invalid original history size');const k=await wrapping(user),id=newId(),count=Math.ceil(blob.size/STAGE_CHUNK),prefix=user+'|original-stage|'+id+'|',pointer=user+'|original-stage';const context=i=>'arev-original-stage:'+user+':'+id+':'+i;for(let i=0;i<count;i++){const bytes=await blob.slice(i*STAGE_CHUNK,(i+1)*STAGE_CHUNK).arrayBuffer();await put('vault',prefix+i,await seal(k,context(i),b64(bytes)))}const last=await get('vault',pointer);await put('vault',pointer,await seal(k,'arev-original-stage-pointer:'+user,{id,count,bytes:blob.size}));if(last){try{const old=await open(k,'arev-original-stage-pointer:'+user,last);for(let i=0;i<old.count;i++)await del('vault',user+'|original-stage|'+old.id+'|'+i)}catch{}}}
 async function stagedOriginal(user){const row=await get('vault',user+'|original-stage');if(!row)return null;const k=await wrapping(user),meta=await open(k,'arev-original-stage-pointer:'+user,row);if(!/^[A-Za-z0-9_-]{16,80}$/.test(meta.id)||!Number.isInteger(meta.bytes)||meta.bytes<4||meta.bytes>STAGE_MAX||meta.count!==Math.ceil(meta.bytes/STAGE_CHUNK))throw Error('Invalid staged history');const chunks=[];for(let i=0;i<meta.count;i++){const saved=await get('vault',user+'|original-stage|'+meta.id+'|'+i);if(!saved)throw Error('Incomplete staged history');const bytes=un64(await open(k,'arev-original-stage:'+user+':'+meta.id+':'+i,saved));if(bytes.length!==Math.min(STAGE_CHUNK,meta.bytes-i*STAGE_CHUNK))throw Error('Corrupt staged history');chunks.push(bytes)}return {id:meta.id,count:meta.count,blob:new Blob(chunks)}}
 async function clearStagedOriginal(user,expected){const k=await wrapping(user),row=await get('vault',user+'|original-stage');if(!row)return;const meta=await open(k,'arev-original-stage-pointer:'+user,row);if(meta.id!==expected)return;await del('vault',user+'|original-stage');for(let i=0;i<meta.count;i++)await del('vault',user+'|original-stage|'+meta.id+'|'+i)}
-window.AreVVault=Object.freeze({stageOriginal,stagedOriginal,clearStagedOriginal,get,put,del,entries,b64,un64,newId,generate,publicOf,same,importPrivate,readIdentity,storeIdentity,rememberSession,restoreSession,forgetSession,readRefresh,writeRefresh,clearRefresh,queueRevocation,pendingRevocations,clearRevocation,initial,prove,startLink,approve,finishLink,cancelLink,keyOnlyOffer});})();
+// Small immutable encrypted message journal, independent of the legacy
+// whole-chat history lock. Account-scoped wrapping key and authenticated AAD.
+const historyJournalPrefix=user=>'original-history-journal|'+user+'|';
+async function writeHistoryJournal(user,chat,row){
+ const id=historyJournalPrefix(user)+newId(),key=await wrapping(user);
+ await put('messages',id,await seal(key,id,{chat,row}));return id
+}
+async function readHistoryJournal(user){
+ const prefix=historyJournalPrefix(user),rows=await entries('messages',prefix);if(!rows.length)return [];
+ const key=await wrapping(user),out=[];for(const [id,value] of rows)try{const data=await open(key,id,value);out.push({id,...data})}catch(_){}
+ return out
+}
+async function clearHistoryJournal(user,id){if(typeof id==='string'&&id.startsWith(historyJournalPrefix(user)))await del('messages',id)}
+window.AreVVault=Object.freeze({writeHistoryJournal,readHistoryJournal,clearHistoryJournal,stageOriginal,stagedOriginal,clearStagedOriginal,get,put,del,entries,b64,un64,newId,generate,publicOf,same,importPrivate,readIdentity,storeIdentity,rememberSession,restoreSession,forgetSession,readRefresh,writeRefresh,clearRefresh,queueRevocation,pendingRevocations,clearRevocation,initial,prove,startLink,approve,finishLink,cancelLink,keyOnlyOffer});})();

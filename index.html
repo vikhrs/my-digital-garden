@@ -51,7 +51,7 @@ html.arev-web.arev-theme-pending body > :not(#arevThemeRetry):not(script):not(st
 html.arev-web.arev-theme-pending #auth,html.arev-web.arev-theme-pending #app,html.arev-web.arev-theme-pending #auth *,html.arev-web.arev-theme-pending #app * {visibility:hidden!important}
 #arevThemeRetry {position:fixed;inset:auto 16px 24px;z-index:2147483647;min-height:44px;background:var(--arev-first-bg);color:var(--arev-first-text);border:1px solid currentColor;border-radius:22px;padding:12px;font:500 14px system-ui;cursor:pointer}
 </style>
-<link rel="preload" as="style" href="js/aurora.css?v=263-messenger">
+<link rel="preload" as="style" href="js/aurora.css?v=264-messenger">
 <script>
 if(location.protocol==='http:'&&location.hostname==='web.arevchat.com'){
  document.documentElement.style.display='none';
@@ -850,20 +850,20 @@ if(typeof window.AndroidHost?.launchShellRendered==='function'){
     <div id="vivoConsentStatus" class="sub" role="status" aria-live="polite"></div>
   </div>
   </section>
-  <script defer src="js/vivo-device-vault.js?v=230-messenger"></script>
-  <script defer src="js/vivo-transport.js?v=263-messenger"></script>
-  <script defer src="js/vivo-original-chat.js?v=263-messenger"></script>
+  <script defer src="js/vivo-device-vault.js?v=264-messenger"></script>
+  <script defer src="js/vivo-transport.js?v=264-messenger"></script>
+  <script defer src="js/vivo-original-chat.js?v=264-messenger"></script>
   <script defer src="js/vivo-original-settings.js?v=209-profile-rewards"></script>
   <script defer src="js/vivo-original-gifts.js?v=210-ticket-confirmation"></script>
   <script defer src="js/vivo-original-stories.js?v=original-vivo-1"></script>
   <script defer src="js/vivo-original-favorites.js?v=215-local-history"></script>
-  <script defer src="js/vivo-tab-sync.js?v=263-messenger"></script>
-  <script defer src="js/vivo-original-bindings.js?v=263-messenger"></script>
+  <script defer src="js/vivo-tab-sync.js?v=264-messenger"></script>
+  <script defer src="js/vivo-original-bindings.js?v=264-messenger"></script>
   <script defer src="js/vivo-original-backup.js?v=212-chat-data"></script>
   <script defer src="js/vivo-original-backup-ui.js?v=231-messenger"></script>
   <script defer src="js/vivo-original-push.js?v=original-vivo-1"></script>
   <script defer src="js/vivo-persistent-session.js?v=207-persistent-session"></script>
-  <script defer src="js/vivo-auth.js?v=263-messenger"></script>
+  <script defer src="js/vivo-auth.js?v=264-messenger"></script>
 </div>
 <div class="card hidden" id="pageReg" inert style="display:none!important">
   <div class="logo">ArevChat</div><div class="sub" data-t="register"></div>
@@ -1029,22 +1029,54 @@ const MEM={};let DEVK=null;const MSGQ={};
 const msgs=k=>arevHistoryFilter(k,MEM[k]||[]);
 function saveMsgs(k,m){m=arevHistoryFilter(k,m);MEM[k]=m;queueMsgSave(k);queueNavBadge();try{if(!window.AreVOriginalBindings?.active())scheduleCloudSave()}catch(e){}}
 function queueMsgSave(k){clearTimeout(MSGQ[k]);MSGQ[k]=setTimeout(()=>persistMsgs(k).catch(()=>{}),250)}
+// Persist each new text independently of the whole-chat history lock.
+// Journal records are encrypted inside the existing account vault and are not
+// transmitted elsewhere. A successful history merge retires only covered rows.
+const arevJournal=new Map();
+function journalRowValid(k,m,owner=me){return !!m&&typeof m.id==='string'&&!!m.id&&typeof m.text==='string'&&!m.mid&&!m.kind&&k.split('::').includes(owner)&&k.split('::').includes(m.from)&&(!m.to||k.split('::').includes(m.to))&&Number.isFinite(m.t)&&arevHistoryAfter(k,m.t)}
+async function saveMessageJournal(k,m){
+ const owner=me,user=users()[owner]?.ruid,V=window.AreVVault;if(!user||!V?.writeHistoryJournal||!journalRowValid(k,m,owner))throw Error('Local message journal unavailable');
+ const row=structuredClone(m),id=await V.writeHistoryJournal(user,k,row);
+ if(me!==owner||users()[owner]?.ruid!==user)throw Error('Account changed');
+ arevJournal.set(id,{id,user,k,row});return true
+}
+function retireMessageJournal(k,history){
+ const user=users()[me]?.ruid,V=window.AreVVault;if(!user||!V?.clearHistoryJournal)return;
+ const rows=new Map(history.map(m=>[m.id,m]));
+ for(const [id,j] of arevJournal){if(j.user!==user||j.k!==k)continue;const m=rows.get(j.row.id);
+  if(!m&&arevHistoryAfter(k,j.row.t))continue;
+  if(m&&!m.del&&((j.row.ok&&!m.ok)||(j.row.dl&&!m.dl)||(j.row.rd&&!m.rd)||(j.row.r&&!m.r)||(j.row.s&&!m.s)||(j.row.vivoId&&m.vivoId!==j.row.vivoId)))continue;
+  void V.clearHistoryJournal(user,id).then(()=>{if(arevJournal.get(id)===j)arevJournal.delete(id)}).catch(()=>{})
+ }
+}
+async function restoreMessageJournal(owner=me,onlyChat=null){
+ const user=users()[owner]?.ruid,V=window.AreVVault;if(!user||!V?.readHistoryJournal)return;
+ const list=await V.readHistoryJournal(user);if(me!==owner||users()[owner]?.ruid!==user)return;
+ for(const {id,chat:k,row} of list){if(typeof k!=='string'||(onlyChat&&k!==onlyChat))continue;
+  if(!journalRowValid(k,row,owner)){if(row&&Number.isFinite(row.t)&&!arevHistoryAfter(k,row.t))void V.clearHistoryJournal(user,id).catch(()=>{});continue}
+  arevJournal.set(id,{id,user,k,row});const rows=msgs(k),old=rows.find(m=>m.id===row.id);
+  if(!old){MEM[k]=[...rows,structuredClone(row)].sort((a,b)=>(a.t||0)-(b.t||0))}
+  else if(!old.del){for(const key of ['ok','dl','rd','r','s'])if(row[key]===true)old[key]=true;for(const key of ['vivoId','vivoCid'])if(!old[key]&&row[key])old[key]=row[key]}
+  const idx=chatIdx();if(!idx.includes(k))saveIdx([...idx,k])
+ }
+}
+function forgetMessageJournal(k,mid){const user=users()[me]?.ruid;for(const [id,j] of arevJournal){if(j.user===user&&j.k===k&&j.row.id===mid){arevJournal.delete(id);void window.AreVVault?.clearHistoryJournal(user,id).catch(()=>{})}}}
 const MSGWR={},MSGBASE=new Map();const messageSlot=(owner,k)=>'arev-local-history/v3/'+JSON.stringify([owner,String(users()[owner]?.ruid||''),k]);
 async function readDurableChat(k,slot,key=DEVK){const row=await guardRead(slot);if(!row)return [];if(row.v!==3)throw Error('Unknown local history version');const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:unb64u(row.iv),additionalData:new TextEncoder().encode(slot)},key,unb64u(row.ct)),ms=JSON.parse(new TextDecoder().decode(pt));if(!Array.isArray(ms))throw Error('Invalid local history');return arevHistoryFilter(k,ms)}
 function persistMsgs(k){const owner=me,slot=messageSlot(owner,k);const prev=MSGWR[slot]||Promise.resolve();const job=async()=>{if(!DEVK||me!==owner||!k.split('::').includes(owner)||slot!==messageSlot(owner,k))return false;const cut=arevChatCutoff(k),key=DEVK,local=structuredClone(msgs(k)),sync=window.AreVOriginalBindings?.active()&&window.AreVTabSync;
  const latest=sync?await readDurableChat(k,slot,key):local;if(me!==owner||slot!==messageSlot(owner,k))return false;
  const history=sync?arevHistoryFilter(k,sync.merge(MSGBASE.get(slot)||[],local,latest)):local;
- if(sync&&JSON.stringify(history)===JSON.stringify(latest)){if(me!==owner||DEVK!==key||slot!==messageSlot(owner,k)||arevChatCutoff(k)!==cut)return false;MEM[k]=arevHistoryFilter(k,sync.merge(local,structuredClone(msgs(k)),history));MSGBASE.set(slot,structuredClone(history));return true}
+ if(sync&&JSON.stringify(history)===JSON.stringify(latest)){if(me!==owner||DEVK!==key||slot!==messageSlot(owner,k)||arevChatCutoff(k)!==cut)return false;MEM[k]=arevHistoryFilter(k,sync.merge(local,structuredClone(msgs(k)),history));MSGBASE.set(slot,structuredClone(history));retireMessageJournal(k,history);return true}
  const data=new TextEncoder().encode(JSON.stringify(history)),iv=crypto.getRandomValues(new Uint8Array(12)),ct=await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:new TextEncoder().encode(slot)},key,data);if(me!==owner||DEVK!==key||slot!==messageSlot(owner,k)||arevChatCutoff(k)!==cut)return false;
  await guardWrite(slot,{v:3,iv:b64u(iv),ct:b64u(new Uint8Array(ct))});if(me!==owner||slot!==messageSlot(owner,k))return true;
  if(sync){MEM[k]=arevHistoryFilter(k,sync.merge(local,structuredClone(msgs(k)),history));MSGBASE.set(slot,structuredClone(history));window.AreVNotifyLocalHistory?.(k)}
- return true
+ retireMessageJournal(k,history);return true
 };const task=prev.catch(()=>{}).then(()=>window.AreVOriginalBindings?.active()&&window.AreVTabSync?window.AreVTabSync.locked(slot,job):job());MSGWR[slot]=task;void task.finally(()=>{if(MSGWR[slot]===task)delete MSGWR[slot]}).catch(()=>{});return task}
-window.AreVSyncLocalHistory=async k=>{const owner=me;if(!owner||!k.split('::').includes(owner)||!DEVK||!window.AreVTabSync)return false;const slot=messageSlot(owner,k),key=DEVK;return window.AreVTabSync.locked(slot,async()=>{if(me!==owner||DEVK!==key||slot!==messageSlot(owner,k))return false;const latest=await readDurableChat(k,slot,key);if(me!==owner||DEVK!==key||slot!==messageSlot(owner,k))return false;const local=structuredClone(msgs(k));MEM[k]=arevHistoryFilter(k,window.AreVTabSync.merge(MSGBASE.get(slot)||[],local,latest));MSGBASE.set(slot,structuredClone(latest));const idx=chatIdx();if(MEM[k].length&&!idx.includes(k))saveIdx([...idx,k]);if(view==='chat'&&chat===k&&$('#ml'))drawMsgs();else if(view==='chats'&&$('#clist'))drawChatList();queueNavBadge();return true})};
+window.AreVSyncLocalHistory=async k=>{const owner=me;if(!owner||!k.split('::').includes(owner)||!window.AreVTabSync)return false;try{await restoreMessageJournal(owner,k)}catch(_){}if(me!==owner)return false;if(view==='chat'&&chat===k&&$('#ml'))drawMsgs();if(!DEVK)return false;const slot=messageSlot(owner,k),key=DEVK;return window.AreVTabSync.locked(slot,async()=>{if(me!==owner||DEVK!==key||slot!==messageSlot(owner,k))return false;const latest=await readDurableChat(k,slot,key);if(me!==owner||DEVK!==key||slot!==messageSlot(owner,k))return false;const local=structuredClone(msgs(k));MEM[k]=arevHistoryFilter(k,window.AreVTabSync.merge(MSGBASE.get(slot)||[],local,latest));MSGBASE.set(slot,structuredClone(latest));const idx=chatIdx();if(MEM[k].length&&!idx.includes(k))saveIdx([...idx,k]);if(view==='chat'&&chat===k&&$('#ml'))drawMsgs();else if(view==='chats'&&$('#clist'))drawChatList();queueNavBadge();return true})};
 async function devKey(){const d=await kdb(),st=d.transaction('k','readonly').objectStore('k'),got=await new Promise((res,rej)=>{const r=st.get('device');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});if(got)return got;
  const candidate=await crypto.subtle.generateKey({name:'AES-GCM',length:256},false,['encrypt','decrypt']);return new Promise((resolve,reject)=>{const tx=d.transaction('k','readwrite'),store=tx.objectStore('k'),r=store.get('device');let selected=null;r.onsuccess=()=>{selected=r.result||candidate;if(!r.result)store.put(candidate,'device')};tx.oncomplete=()=>resolve(selected);tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error)})
 }
-async function loadMsgStore(){MSGBASE.clear();try{DEVK=await devKey()}catch(e){return}
+async function loadMsgStore(){MSGBASE.clear();arevJournal.clear();try{DEVK=await devKey()}catch(e){DEVK=null}
 const owner=me,prefix=arevScopedMessagePrefix(owner),keys=Object.keys(localStorage);
 for(const key of (arevGenerationSince(owner)?[]:keys.filter(k=>k.startsWith('psM2_'))).concat(keys.filter(k=>k.startsWith(prefix)))){
  const scoped=key.startsWith(prefix),k=key.slice(scoped?prefix.length:5);
@@ -1060,6 +1092,7 @@ for(const key of (arevGenerationSince(owner)?[]:keys.filter(k=>k.startsWith('psM
  }catch(e){}
 }
 try{const db=await kdb(),ks=await new Promise((ok,no)=>{const r=db.transaction('k').objectStore('k').getAllKeys();r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});const prefix='arev-local-history/v3/';for(const slot of ks){if(typeof slot!=='string'||!slot.startsWith(prefix))continue;let q;try{q=JSON.parse(slot.slice(prefix.length))}catch(_){continue}if(!Array.isArray(q)||q[0]!==owner||q[1]!==String(users()[owner]?.ruid||'')||me!==owner||typeof q[2]!=='string'||!q[2].split('::').includes(owner))continue;try{const row=await guardRead(slot);if(row?.v!==3)continue;const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:unb64u(row.iv),additionalData:new TextEncoder().encode(slot)},DEVK,unb64u(row.ct));if(me!==owner)return;const ms=JSON.parse(new TextDecoder().decode(pt));if(Array.isArray(ms)){MEM[q[2]]=arevHistoryFilter(q[2],ms);MSGBASE.set(slot,structuredClone(MEM[q[2]]))}}catch(_){}}}catch(_){}
+try{await restoreMessageJournal(owner)}catch(_){}
 }
 const ckey=(a,b)=>[a,b].sort().join('::');
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -1656,7 +1689,12 @@ async function sendMsg(){
    try{window.arevPinComposerLatest?.();drawMsgs()}catch(e){console.error(e)}
    if(cleared&&attachmentEpoch===arevAttachmentFocusEpoch&&!$('#pop.arev-attachment-panel'))try{input.focus({preventScroll:true});input.setSelectionRange(0,0)}catch(e){}
   }
-  if(bridge){clearTimeout(MSGQ[k]);delete MSGQ[k];if(!await persistMsgs(k))throw Error('Local message was not saved')}
+  if(bridge){
+   const row=msgs(k).find(m=>m.id===nid);let journaled=false;
+   try{journaled=await saveMessageJournal(k,row)}catch(_){}
+   if(!journaled){clearTimeout(MSGQ[k]);delete MSGQ[k];if(!await persistMsgs(k))throw Error('Local message was not saved')}
+   else {queueMsgSave(k);window.AreVNotifyLocalHistory?.(k)}
+  }
   durable=true;
   if(!sameOwner())return true;
   window.arevSentSound?.arm(owner,to,nid);
@@ -4080,7 +4118,7 @@ function fwQ(m){let h='';if(m.fw)h+=`<div class="fwd">↪ Forwarded from ${esc(m
 function setReply(id){const b=$('#rpBar');if(!id){replyTo=null;if(b)b.style.display='none';return}const {m}=findMsg(id);if(!m)return;replyTo={id:m.id,n:nickOf(m.from),x:String(m.text||preview(m)||'').slice(0,80)};if(b){$('#rpN').textContent='Reply: '+replyTo.n;$('#rpX').textContent=replyTo.x;b.style.display='flex'}closeSheet();try{$('#cIn').focus()}catch(e){}}
 function gotoMsg(id){const el=document.querySelector('#ml .bubble[data-id="'+String(id).replace(/"/g,'')+'"]');if(!el){toast('Message deleted');return}el.scrollIntoView({block:'center',behavior:'smooth'});el.classList.remove('flash');void el.offsetWidth;el.classList.add('flash')}
 setInterval(()=>{const b=$('#rpBar');if(b&&b.style.display!=='none'&&view!=='chat'){replyTo=null;b.style.display='none'}},500);
-async function delMine(id){const {a,m}=findMsg(id);if(!m)return;if(peerOf(chat)===me&&window.AreVOriginalFavorites?.active()&&m.vivoFavId){try{await window.AreVOriginalFavorites.active().remove(m);closeSheet();drawMsgs();toast('Deleted for you')}catch(e){toast(e.message)}return}saveMsgs(chat,a.filter(x=>x.id!==id));closeSheet();drawMsgs();toast('Deleted for you')}
+async function delMine(id){const {a,m}=findMsg(id);if(!m)return;if(peerOf(chat)===me&&window.AreVOriginalFavorites?.active()&&m.vivoFavId){try{await window.AreVOriginalFavorites.active().remove(m);closeSheet();drawMsgs();toast('Deleted for you')}catch(e){toast(e.message)}return}forgetMessageJournal(chat,id);saveMsgs(chat,a.filter(x=>x.id!==id));closeSheet();drawMsgs();toast('Deleted for you')}
 function fwdSheet(id){const {m}=findMsg(id);if(!m)return;if(m.sys||m.from===SYSU||peerOf(chat)===SYSU){toast('ArevChat messages cannot be forwarded');return}window.__fwd=m;window.__fwdSource=mediaTarget(chat,false);const L=chatIdx().filter(k=>k.split('::').includes(me)&&msgs(k).length&&!sysC(k));const selfK=ckey(me,me);if(!L.includes(selfK))L.unshift(selfK);
 openSheet(`<div class="bar" style="justify-content:space-between"><b>Forward to…</b><button class="ibtn" data-act="close">${ic('close')}</button></div><div class="grp">${L.length?L.map(k=>{const p=peerOf(k);return `<div class="r2" data-act="fwdDo" data-v="${esc(k)}">${p===me?favAv(40):av(p,40)}<div class="grow"><b>${p===me?t('favT'):esc(nickOf(p))}${p===me?'':vb(p)}</b><small>${p===me?t('favSub'):'@'+esc(p)}</small></div></div>`}).join(''):'<div class="sub" style="text-align:center">No chats</div>'}</div>`)}
 async function fwdDo(k){const m=window.__fwd,d=mediaTarget(k,false);if(!m||m.kind==='call'||m.sys||m.from===SYSU||!mediaAllowed(window.__fwdSource,true)||!mediaAllowed(d))return;const pe=d.peer;if(pe===SYSU||sysC(k)){toast('Messages cannot be forwarded to the ArevChat bot');return}if(pe!==me&&!canMessage(pe)){toast(t('restricted'));return}const id=uid();const o={id,from:me,to:pe,text:m.text||'',t:Date.now(),ok:pe===me,fw:nickOf(m.from)};
@@ -7852,7 +7890,7 @@ document.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest
 const b=e.target.closest&&e.target.closest('[data-ib]');if(b){e.preventDefault();const o=document.getElementById('ibr');if(b.dataset.ib==='x')close();else if(o)window.open(o.dataset.u,'_blank','noopener')}},true);
 })();
 </script>
-<link id="arevAppearanceStyles" rel="stylesheet" href="js/aurora.css?v=263-messenger">
+<link id="arevAppearanceStyles" rel="stylesheet" href="js/aurora.css?v=264-messenger">
 <style id="vivoFlatLoginCss">
 html body #auth #pageLogin.vivo-flat-login {position:relative;width:min(100%,436px);height:100%;min-height:360px;align-self:stretch;display:grid;grid-template-rows:minmax(0,1.1fr) auto minmax(0,.64fr) auto;grid-template-columns:100%;padding:12px 10px max(16px,env(safe-area-inset-bottom));margin:0;background:transparent!important;border:0!important;box-shadow:none!important;border-radius:0!important}
 html body #auth #pageLogin[hidden],html body #auth #pageLogin.hidden{display:none!important}
@@ -7915,7 +7953,7 @@ html body #auth:has(>#pageLogin.vivo-flat-login:not(.hidden):not([hidden])){padd
 (()=>{if(new URLSearchParams(location.search).get('diag')!=='1')return;
  const trigger=document.createElement('button');trigger.id='arevDiagTrigger';trigger.type='button';trigger.textContent='Связь';trigger.setAttribute('aria-label','Проверка связи');trigger.style.cssText='position:fixed;z-index:2147483644;inset:10px 10px auto auto;padding:8px 13px;border-radius:20px;background:var(--card);color:var(--text);border:1px solid var(--line);font:inherit;box-shadow:0 2px 12px #0005';
  const open=()=>{if(document.getElementById('arevDiag'))return;trigger.hidden=true;const d=document.createElement('dialog');d.id='arevDiag';d.style.cssText='position:fixed;inset:0;margin:auto;width:min(400px,calc(100% - 24px));max-height:85dvh;overflow:auto;border-radius:20px;border:1px solid var(--line);background:var(--card);color:var(--text);padding:22px;font:inherit';d.innerHTML='<h2 style="margin:0 0 14px">Проверка связи</h2><p class="sub">Сверните окно, отправьте сообщение или позвоните, затем нажмите «Связь» для просмотра результата.</p><div id="arevDiagBody" style="line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere"></div><button type="button" class="btn" id="arevDiagRetry">Повторить подключение</button><button type="button" class="btn ghost" id="arevDiagClose">Свернуть и проверить сообщение</button>';
- document.body.append(d);let rtcStatsText='',rtcStatsBusy=false;const stats=async()=>{const pc=call?.pc;if(!pc||rtcStatsBusy){if(!pc)rtcStatsText='';return}rtcStatsBusy=true;try{const rows=[...(await pc.getStats()).values()];if(call?.pc!==pc)return;const types=kind=>['host','srflx','prflx','relay'].map(t=>t+':'+rows.filter(r=>r.type===kind&&r.candidateType===t).length).join(' ');const good=rows.filter(r=>r.type==='candidate-pair'&&r.state==='succeeded').length,packets=rows.filter(r=>r.type==='inbound-rtp').reduce((n,r)=>n+(Number(r.packetsReceived)||0),0);rtcStatsText='Локальные: '+types('local-candidate')+'; удалённые: '+types('remote-candidate')+'; рабочие пары: '+good+'; медиапакеты: '+packets}catch(e){}finally{rtcStatsBusy=false}};const age=t=>t?Math.max(0,Math.round((Date.now()-t)/1000))+' с назад':'ещё нет';const paint=()=>{const info=window.AreVConnectionInfo||{},phase=window.AreVOriginalBindings?.active()?(window.__arevOriginalOffline?'Локально: подключение':'Устройство проверено'):'Сессия не активна';const prior=window.AreVReadDiagnostic?.()||{};d.querySelector('#arevDiagBody').textContent=['Версия 263','Аккаунт: '+(typeof me==='string'&&me?'@'+me:'нет')+' · '+phase,'Сеть браузера: '+(navigator.onLine?'доступна':'нет сети'),'Последний ответ API: '+age(info.lastOk),'Проверка: '+(info.phase||'загрузка'),'Ошибка API: '+(info.error||'нет')+(info.path?' · '+info.path:''),...(info.verifySteps?['Проверка входа: '+Object.entries(info.verifySteps).map(([k,v])=>k.replace('/v6/','')+' '+v).join(' · ')]:[]),'Кнопка отправки: '+(info.composerGesture||'касание ещё не получено'),'Отправка: '+(info.send||prior.send||'ещё нет')+' ('+age(info.sendAt||prior.sendAt)+')','Звонок: '+(info.call||prior.call||'ещё нет')+' ('+age(info.callAt||prior.callAt)+')','Сервер событий: '+(info.eventStatus===true?'подключён':info.eventStatus===false?'требуется обновление':'проверяется'),'WebRTC: '+(call?.pc?call.pc.connectionState+' / '+call.pc.iceConnectionState+' · ICE '+(call.iceOutSeen?.size||0)+' собрано / '+(call.iceAcked?.size||0)+' принято сервером / '+(call.iceSeen?.size||0)+' принято устройством / '+(call.iceRejected||0)+' ошибок':'нет активного звонка'),...(rtcStatsText?[rtcStatsText]:[]),'Ретранслятор звонка (TURN): '+(Array.isArray(window.__arevOriginalIce)?(window.__arevOriginalIce.some(x=>[x.urls].flat().some(u=>/^turns?:/.test(u)))?'настроен':'не настроен'):'не проверен'),'Канал приёма: '+(info.receiver==='leader'?'общий канал активен':info.receiver==='shared'?'вкладка синхронизируется':'ещё нет')+(info.receiveMode?' · '+info.receiveMode:''),'Приём сообщений: '+age(Math.max(info.recv_chat||0,info.recv_all||0)),'Приём звонков: '+age(Math.max(info.recv_call||0,info.recv_all||0))].join('\n')};
+ document.body.append(d);let rtcStatsText='',rtcStatsBusy=false;const stats=async()=>{const pc=call?.pc;if(!pc||rtcStatsBusy){if(!pc)rtcStatsText='';return}rtcStatsBusy=true;try{const rows=[...(await pc.getStats()).values()];if(call?.pc!==pc)return;const types=kind=>['host','srflx','prflx','relay'].map(t=>t+':'+rows.filter(r=>r.type===kind&&r.candidateType===t).length).join(' ');const good=rows.filter(r=>r.type==='candidate-pair'&&r.state==='succeeded').length,packets=rows.filter(r=>r.type==='inbound-rtp').reduce((n,r)=>n+(Number(r.packetsReceived)||0),0);rtcStatsText='Локальные: '+types('local-candidate')+'; удалённые: '+types('remote-candidate')+'; рабочие пары: '+good+'; медиапакеты: '+packets}catch(e){}finally{rtcStatsBusy=false}};const age=t=>t?Math.max(0,Math.round((Date.now()-t)/1000))+' с назад':'ещё нет';const paint=()=>{const info=window.AreVConnectionInfo||{},phase=window.AreVOriginalBindings?.active()?(window.__arevOriginalOffline?'Локально: подключение':'Устройство проверено'):'Сессия не активна';const prior=window.AreVReadDiagnostic?.()||{};d.querySelector('#arevDiagBody').textContent=['Версия 264','Аккаунт: '+(typeof me==='string'&&me?'@'+me:'нет')+' · '+phase,'Сеть браузера: '+(navigator.onLine?'доступна':'нет сети'),'Последний ответ API: '+age(info.lastOk),'Проверка: '+(info.phase||'загрузка'),'Ошибка API: '+(info.error||'нет')+(info.path?' · '+info.path:''),...(info.verifySteps?['Проверка входа: '+Object.entries(info.verifySteps).map(([k,v])=>k.replace('/v6/','')+' '+v).join(' · ')]:[]),'Кнопка отправки: '+(info.composerGesture||'касание ещё не получено'),'Отправка: '+(info.send||prior.send||'ещё нет')+' ('+age(info.sendAt||prior.sendAt)+')','Звонок: '+(info.call||prior.call||'ещё нет')+' ('+age(info.callAt||prior.callAt)+')','Сервер событий: '+(info.eventStatus===true?'подключён':info.eventStatus===false?'требуется обновление':'проверяется'),'WebRTC: '+(call?.pc?call.pc.connectionState+' / '+call.pc.iceConnectionState+' · ICE '+(call.iceOutSeen?.size||0)+' собрано / '+(call.iceAcked?.size||0)+' принято сервером / '+(call.iceSeen?.size||0)+' принято устройством / '+(call.iceRejected||0)+' ошибок':'нет активного звонка'),...(rtcStatsText?[rtcStatsText]:[]),'Ретранслятор звонка (TURN): '+(Array.isArray(window.__arevOriginalIce)?(window.__arevOriginalIce.some(x=>[x.urls].flat().some(u=>/^turns?:/.test(u)))?'настроен':'не настроен'):'не проверен'),'Канал приёма: '+(info.receiver==='leader'?'общий канал активен':info.receiver==='shared'?'вкладка синхронизируется':'ещё нет')+(info.receiveMode?' · '+info.receiveMode:''),'Приём сообщений: '+age(Math.max(info.recv_chat||0,info.recv_all||0)),'Приём звонков: '+age(Math.max(info.recv_call||0,info.recv_all||0))].join('\n')};
  let timer=setInterval(()=>{paint();void stats()},750);paint();void stats();d.querySelector('#arevDiagRetry').onclick=async()=>{try{if(window.AreVRetryConnection)await window.AreVRetryConnection();else await window.AreVOriginalBindings?.transport()?.request('/v6/capabilities');window.AreVWakeDelivery?.()}catch(e){}paint()};d.querySelector('#arevDiagClose').onclick=()=>d.close();d.addEventListener('close',()=>{clearInterval(timer);d.remove();trigger.hidden=false},{once:true});try{d.showModal()}catch(e){d.setAttribute('open','')}};trigger.onclick=open;document.body.append(trigger);setTimeout(open,2600)
 })();
 </script>

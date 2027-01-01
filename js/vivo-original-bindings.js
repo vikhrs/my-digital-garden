@@ -37,6 +37,19 @@
    incomingFailure:pending=>{assertActive();if(!pending){noticeAt=0;return}if(!document.hidden&&Date.now()-noticeAt>=60000){noticeAt=Date.now();toast(({ru:'Некоторые сообщения пока не удалось получить. Повторяем попытки.',hy:'Որոշ հաղորդագրություններ դեռ չեն ստացվել։ Կրկին փորձում ենք։',el:'Ορισμένα μηνύματα δεν έχουν ληφθεί ακόμη. Γίνεται νέα προσπάθεια.',ar:'تعذّر استلام بعض الرسائل حتى الآن. تجري إعادة المحاولة.'})[lang]||'Some messages could not be received yet. Retrying.')}},
    read:async k=>{assertActive();return structuredClone(msgs(k))},
    write:async(k,rows)=>{assertActive();if(!k.split('::').includes(owner))throw Error('Wrong account');const i=chatIdx();if(!i.includes(k)){i.push(k);saveIdx(i)}saveMsgs(k,rows);clearTimeout(MSGQ[k]);delete MSGQ[k];if(!await persistMsgs(k))throw Error('Message was not saved');assertActive()},
+   // A new/confirmed simple text is durable in the encrypted account vault.
+   // Whole-chat saves continue in the background without delaying the network.
+   writeText:async(k,rows,row,received=false)=>{assertActive();if(!k.split('::').includes(owner))throw Error('Wrong account');
+    try{await saveMessageJournal(k,row)}catch(_){return host.write(k,rows)}
+    assertActive();const i=chatIdx();if(!i.includes(k)){i.push(k);saveIdx(i)}
+    const live=msgs(k),old=live.find(m=>m.id===row.id);
+    // Awaiting encryption must not replace messages typed during that write.
+    if(!old&&row.from===owner&&!received){forgetMessageJournal(k,row.id);return}
+    if(old?.del){forgetMessageJournal(k,row.id);return}
+    const merged=old?{...row,...old}:row;
+    if(old){for(const key of ['ok','dl','rd','r','s'])if(row[key]===true)merged[key]=true;for(const key of ['vivoId','vivoCid'])if(row[key])merged[key]=row[key]}
+    saveMsgs(k,old?live.map(m=>m.id===row.id?merged:m):[...live,merged]);root.AreVNotifyLocalHistory?.(k);assertActive()
+   },
    remember:async p=>{assertActive();if(!p?.id||p.username===owner||!(/^[a-z0-9_]{3,20}$/.test(p.username)))throw Error('Invalid peer');let db=users();const previous=Object.keys(db).find(n=>n!==p.username&&n!==owner&&db[n]?.publicId===p.id);if(previous){await migrateName(previous,p.username,p.id,false);assertActive();peerCache.delete(previous);db=users()}const old=db[p.username];if(old?.publicId&&old.publicId!==p.id)throw Error('Profile identity changed');if(p.compact===true){db[p.username]={...old,peer:true,hash:'peer:',publicId:p.id,publicName:p.username,nick:p.name||old?.nick||p.username,reg:Date.parse(p.createdAt)||old?.reg||0,t:old?.t||Date.now()};saveUsers(db);peerCache.set(p.username,p);if(!old?.publicId){void transport.byId(p.id).then(full=>host.remember(full)).then(()=>{if(version===epoch&&owner===me&&view==='chats'&&$('#clist'))drawChatList()}).catch(()=>{})}return}db[p.username]={...old,peer:true,hash:'peer:',publicId:p.id,publicName:p.username,nick:p.name||p.username,bio:p.bio||'',avatar:p.avatar||'',bd:p.birthday||'',loc:p.location||'',pbg:p.cover||'',uid:p.uid||old?.uid||'',uidCanonical:!!p.uid,reg:Date.parse(p.createdAt)||old?.reg||0,t:old?.t||Date.now(),...presenceFields(p,old)};saveUsers(db);rememberBadges(p.username,p);peerCache.set(p.username,p)},
    peer:async n=>{assertActive();return peerCache.get(n)||((users()[n]?.publicId)?{id:users()[n].publicId}:null)},
    get:async k=>{assertActive();const row=await store.get(k);if(!row)return null;if(row.v!==1||!DEVK)throw Error('Local event store unavailable');const bytes=await crypto.subtle.decrypt({name:'AES-GCM',iv:unb64u(row.iv),additionalData:new TextEncoder().encode(k)},DEVK,unb64u(row.ct));assertActive();return JSON.parse(new TextDecoder().decode(bytes))},

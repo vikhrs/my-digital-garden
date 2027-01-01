@@ -9,20 +9,19 @@ await a.locator('#cIn').fill('First quick');await a.locator('#sendB').tap();awai
 await b.waitForFunction(()=>msgs(chat).some(m=>m.text==='First quick')&&msgs(chat).some(m=>m.text==='Second quick'),{},{timeout:10000});
 assert.equal(await b.evaluate(()=>msgs(chat).filter(m=>['First quick','Second quick'].includes(m.text)).length),2);
 await a.evaluate(()=>localStorage.psEnterOn='0');await a.locator('#cIn').fill('Line one');await a.locator('#cIn').press('Enter');assert.equal(await a.locator('#cIn').inputValue(),'Line one\n');await a.locator('#cIn').press('End');await a.locator('#cIn').press('L');await a.evaluate(()=>localStorage.psEnterOn='1');await a.locator('#cIn').press('Enter');await b.waitForFunction(()=>msgs(chat).some(m=>m.text==='Line one\nL'),{},{timeout:10000});
-const beforeFailure=sentRequests;await a.evaluate(()=>{window.originalPersistMsgs=persistMsgs;persistMsgs=async()=>false});await a.locator('#cIn').fill('Keep this draft');await a.locator('#sendB').tap();await a.waitForFunction(()=>!msgs(chat).some(m=>m.text==='Keep this draft'));assert.equal(await a.locator('#cIn').inputValue(),'Keep this draft');assert.equal(sentRequests,beforeFailure);
-await a.evaluate(()=>{persistMsgs=window.originalPersistMsgs});await a.locator('#sendB').tap();await b.waitForFunction(()=>msgs(chat).some(m=>m.text==='Keep this draft'),{},{timeout:10000});assert.equal(await b.evaluate(()=>msgs(chat).filter(m=>m.text==='Keep this draft').length),1);
-// A suspended same-origin tab can hold the per-chat lock. No network request
-// until local durability; the composer clears immediately, then restores safely.
-await a.evaluate(()=>{window.fixtureHeld=false;window.fixtureUnlock=null;void navigator.locks.request('arev-history:'+messageSlot(me,chat),()=>{window.fixtureHeld=true;return new Promise(r=>window.fixtureUnlock=r)})});
-await a.waitForFunction(()=>window.fixtureHeld);const beforeLock=sentRequests;
-await a.locator('#cIn').fill('Busy local history');await a.locator('#sendB').tap();
-assert.equal(await a.locator('#cIn').inputValue(),'');
-assert.equal(await a.evaluate(()=>window.AreVConnectionInfo.send),'local_saving');
-await a.waitForFunction(()=>window.AreVConnectionInfo.send==='local_history_busy',{},{timeout:9000});
-assert.equal(await a.locator('#cIn').inputValue(),'Busy local history');assert.equal(sentRequests,beforeLock);
-await a.evaluate(()=>window.fixtureUnlock());await a.locator('#sendB').tap();
-await b.waitForFunction(()=>msgs(chat).some(m=>m.text==='Busy local history'),{},{timeout:10000});
-assert.equal(await b.evaluate(()=>msgs(chat).filter(m=>m.text==='Busy local history').length),1);
+const beforeFailure=sentRequests;await a.evaluate(()=>{window.originalPersistMsgs=persistMsgs;window.originalSaveJournal=saveMessageJournal;persistMsgs=async()=>false;saveMessageJournal=async()=>{throw Error('Vault write failed')}});await a.locator('#cIn').fill('Keep this draft');await a.locator('#sendB').tap();await a.waitForFunction(()=>!msgs(chat).some(m=>m.text==='Keep this draft'));assert.equal(await a.locator('#cIn').inputValue(),'Keep this draft');assert.equal(sentRequests,beforeFailure);
+await a.evaluate(()=>{persistMsgs=window.originalPersistMsgs;saveMessageJournal=window.originalSaveJournal});await a.locator('#sendB').tap();await b.waitForFunction(()=>msgs(chat).some(m=>m.text==='Keep this draft'),{},{timeout:10000});assert.equal(await b.evaluate(()=>msgs(chat).filter(m=>m.text==='Keep this draft').length),1);
+// Hold both full-history locks; encrypted small-record journal keeps delivery
+// working, including durable receiver ACK and confirmed sender receipt.
+for(const p of [a,b])await p.evaluate(()=>{window.fixtureHeld=false;window.fixtureUnlock=null;void navigator.locks.request('arev-history:'+messageSlot(me,chat),()=>{window.fixtureHeld=true;return new Promise(r=>window.fixtureUnlock=r)})});
+for(const p of [a,b])await p.waitForFunction(()=>window.fixtureHeld);
+await a.locator('#cIn').fill('Busy local history');await a.locator('#sendB').tap();assert.equal(await a.locator('#cIn').inputValue(),'');
+await b.waitForFunction(()=>msgs(chat).some(m=>m.text==='Busy local history'),{},{timeout:4000});
+await a.waitForFunction(()=>msgs(chat).some(m=>m.text==='Busy local history'&&m.ok),{},{timeout:4000});
+for(const p of [a,b])assert(await p.evaluate(async()=>{const user=users()[me].ruid,entries=await AreVVault.readHistoryJournal(user),raw=await AreVVault.entries('messages','original-history-journal|'+user+'|');return entries.some(j=>j.row.text==='Busy local history'&&j.row.ok)&&raw.some(([,v])=>v.iv&&v.data)&&!JSON.stringify(raw).includes('Busy local history')}));
+for(const p of [a,b])await p.evaluate(()=>{const k=chat;delete MEM[k];});for(const p of [a,b])await p.evaluate(()=>restoreMessageJournal(me,chat));
+for(const p of [a,b])assert.equal(await p.evaluate(()=>msgs(chat).filter(m=>m.text==='Busy local history'&&m.ok).length),1);
+for(const p of [a,b])await p.evaluate(()=>window.fixtureUnlock());
 dropTextReceipt=true;await a.locator('#cIn').fill('Lost response retry');await a.locator('#sendB').tap();await b.waitForFunction(()=>msgs(chat).some(m=>m.text==='Lost response retry'),{},{timeout:10000});await a.waitForFunction(()=>msgs(chat).some(m=>m.text==='Lost response retry'&&m.ok),{},{timeout:10000});assert.equal(await b.evaluate(()=>msgs(chat).filter(m=>m.text==='Lost response retry').length),1);
 // Newly registered account with modest server/local clock skew must not silently reject an explicit new message.
 await a.evaluate(()=>{const db=users();db[me].generationSince=Date.now()+10000;saveUsers(db)});await a.locator('#cIn').fill('Fresh account clock skew');await a.locator('#sendB').tap();await b.waitForFunction(()=>msgs(chat).some(m=>m.text==='Fresh account clock skew'),{},{timeout:10000});
