@@ -22,24 +22,25 @@ const {chromium}=require('playwright');
    await page.setViewportSize({width,height});
    for(const [w,h] of [[1280,720],[720,1280],[640,640]]){
     const result=await page.evaluate(async ({w,h})=>{
-     const rv=document.querySelector('#rv'),callPane=document.querySelector('#call');
+     const rv=document.querySelector('#rv'),lv=document.querySelector('#lv'),callPane=document.querySelector('#call');
      rv.srcObject?.getTracks().forEach(t=>t.stop());
      const frame=document.createElement('canvas');frame.width=w;frame.height=h;
-     const ctx=frame.getContext('2d');ctx.fillStyle='#0c8';ctx.fillRect(0,0,w,h);ctx.fillStyle='#fff';ctx.fillRect(0,0,20,20);
-     rv.muted=true;const stream=frame.captureStream(30);rv.srcObject=stream;callPane.style.display='block';showRemote(true);
+     const ctx=frame.getContext('2d');ctx.fillStyle='#0c8';ctx.fillRect(0,0,w,h);ctx.fillStyle='#fff';ctx.fillRect(0,0,20,20);ctx.fillStyle='#d30';ctx.fillRect(w-30,0,30,20);
+     rv.muted=true;const stream=frame.captureStream(30);rv.srcObject=stream;lv.srcObject=stream;lv.muted=true;document.querySelector('#arevSelfPreview').hidden=false;lv.style.visibility='visible';callPane.style.display='block';showRemote(true);
      const redraw=setInterval(()=>ctx.fillRect(0,0,20,20),40);
-     try{await rv.play();await new Promise((resolve,reject)=>{const start=Date.now();const t=setInterval(()=>{if(rv.videoWidth===w&&rv.videoHeight===h){clearInterval(t);resolve()}else if(Date.now()-start>3000){clearInterval(t);reject(Error('Incorrect frame dimensions'))}},25)});
+     try{await Promise.all([rv.play(),lv.play()]);await new Promise((resolve,reject)=>{const start=Date.now();const t=setInterval(()=>{if(rv.videoWidth===w&&rv.videoHeight===h){clearInterval(t);resolve()}else if(Date.now()-start>3000){clearInterval(t);reject(Error('Incorrect frame dimensions'))}},25)});
       const rect=rv.getBoundingClientRect(),box=callPane.getBoundingClientRect(),style=getComputedStyle(rv);
       const natural=rv.videoWidth/rv.videoHeight,scale=Math.min(rect.width/w,rect.height/h);
-      return {fit:style.objectFit,position:style.objectPosition,natural,ratio:w*scale/(h*scale),full:Math.abs(rect.width-box.width)<1&&Math.abs(rect.height-box.height)<1&&Math.abs(rect.x-box.x)<1&&Math.abs(rect.y-box.y)<1,visible:style.visibility==='visible',noCrop:w*scale<=rect.width+.1&&h*scale<=rect.height+.1,mirrored:style.transform!=='none'};
-     }finally{clearInterval(redraw);stream.getTracks().forEach(t=>t.stop());rv.srcObject=null}
+      return {fit:style.objectFit,position:style.objectPosition,natural,ratio:w*scale/(h*scale),full:Math.abs(rect.width-box.width)<1&&Math.abs(rect.height-box.height)<1&&Math.abs(rect.x-box.x)<1&&Math.abs(rect.y-box.y)<1,visible:style.visibility==='visible',noCrop:w*scale<=rect.width+.1&&h*scale<=rect.height+.1,mirrored:style.transform!=='none'||getComputedStyle(lv).transform!=='none',sameOrientation:getComputedStyle(lv).transform===style.transform};
+     }finally{clearInterval(redraw);stream.getTracks().forEach(t=>t.stop());rv.srcObject=null;lv.srcObject=null}
     },{w,h});
     assert.equal(result.fit,'contain',JSON.stringify({width,height,w,h,result}));
-    assert.equal(result.position,'50% 50%');assert(result.full&&result.visible&&result.noCrop&&!result.mirrored);assert(Math.abs(result.natural-result.ratio)<.001);
+    assert.equal(result.position,'50% 50%');assert(result.full&&result.visible&&result.noCrop&&!result.mirrored&&result.sameOrientation);assert(Math.abs(result.natural-result.ratio)<.001);
    }
   }
   await page.evaluate(()=>{document.documentElement.classList.add('arev-pip')});
   assert.equal(await page.locator('#rv').evaluate(el=>getComputedStyle(el).objectFit),'contain');
+  assert.equal(await page.locator('#lv').evaluate(el=>getComputedStyle(el).transform),'none');
   console.log('PASS: actual portrait/landscape/square video frames keep complete centered proportions in phone and tablet viewports; PiP unchanged');
  }finally{await browser?.close();server.closeAllConnections();server.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});
