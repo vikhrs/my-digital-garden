@@ -14,7 +14,7 @@ for(const tab of ['profile','games','settings','chats']){
  await page.waitForFunction(()=>{const b=document.querySelector('nav .nb.on'),p=$('#lgPill');return p?.classList.contains('show')&&Math.abs(p.getBoundingClientRect().left-b.getBoundingClientRect().left)<1});
  assert(await page.evaluate(tab=>window.__navSamples.every(x=>x.tab===tab&&x.delta<1),tab),'Liquid Glass shifted during reload '+tab);
 }
-await page.locator('#pIn').fill('bobby');await page.locator('[data-directory-user=bobby]').waitFor();
+await page.locator('#arevNavSearch').click();await reload();assert(await page.locator('#pIn').isVisible());assert.equal(await page.locator('#pIn').inputValue(),'');await page.locator('#pIn').fill('bobby');await page.locator('[data-directory-user=bobby]').waitFor();
 await page.waitForFunction(()=>window.AreVOriginalGifts.active().peer('bobby').length===1);
 giftDelay=2600;const start=Date.now();await page.locator('[data-directory-user=bobby]').click();await page.locator('.gfL[data-prof=bobby] .agrow .agc').first().waitFor({timeout:2000});assert(Date.now()-start<2100,'cached gifts must paint before slow request');
 assert.equal(await page.evaluate(()=>readArevRoute().peer.name),'bobby');await reload();await page.locator('.gfL[data-prof=bobby]').waitFor();assert.equal(await page.evaluate(()=>view),'chats');assert.equal(await page.locator('#pIn').inputValue(),'bobby');

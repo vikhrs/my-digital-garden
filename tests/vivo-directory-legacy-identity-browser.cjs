@@ -44,7 +44,7 @@ const path=require('node:path'),assert=require('node:assert/strict'),{chromium}=
   await ready(a,'ownerish');
   assert.equal(await a.evaluate(()=>window.AreVOriginalBindings.transport().profile.id),owner);
   await a.evaluate(old=>{ADS.u.friendnew={dl:Date.now()-200000,b:true,bu:old};ADS.del[old]=Date.now()-200000;adSave();go('chats')},deletedOld);
-  await a.locator('#pIn').fill('@friendnew');
+  if(await a.locator('#pIn').isHidden())await a.locator('#arevNavSearch').click();await a.locator('#pIn').fill('@friendnew');
   await a.locator('.arev-directory-note').filter({hasText:'No users found'}).waitFor({timeout:10000});
   const b=await preparePage(await context(),()=>friend);
   await b.locator('#vivoRegisterStart').click({timeout:15000});
@@ -70,7 +70,7 @@ const path=require('node:path'),assert=require('node:assert/strict'),{chromium}=
    await a.locator('.arev-directory-note').filter({hasText:'No users found'}).waitFor({timeout:10000});
    await a.waitForTimeout(1000);assert.equal(await a.locator('[data-directory-user="friendnew"]').count(),0);
   }
-  await b.locator('#pIn').fill('ownerish');
+  if(await b.locator('#pIn').isHidden())await b.locator('#arevNavSearch').click();await b.locator('#pIn').fill('ownerish');
   await b.locator('[data-directory-user="ownerish"]').click({timeout:10000});
   await b.locator('.gfL[data-prof="ownerish"] [data-gf="write"]').click({timeout:10000});
   await b.waitForFunction(()=>view==='chat'&&peerOf(chat)==='ownerish',{},{timeout:10000});

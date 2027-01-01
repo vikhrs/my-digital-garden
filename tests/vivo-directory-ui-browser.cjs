@@ -18,7 +18,7 @@ async function geometry(page,rtl){
  if(rtl){assert.equal(x.dir,'rtl');assert(x.icon.left>x.clear.left);assert.equal(x.clearLabel,'مسح البحث')}
  else{assert.equal(x.dir,'ltr');assert(x.icon.left<x.clear.left);assert.equal(x.clearLabel,'Clear search')}
 }
-await a.locator('#pIn').fill('O');
+if(await a.locator('#pIn').isHidden())await a.locator('#arevNavSearch').click();await a.locator('#pIn').fill('O');
 await a.locator('.arev-directory-note[data-kind=loading] .arev-directory-spinner').waitFor();
 await a.locator('[data-directory-user="bobby"]').waitFor({timeout:10000});
 await geometry(a,false);

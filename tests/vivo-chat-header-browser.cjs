@@ -45,6 +45,6 @@ await a.locator('.gfL[data-prof="bobby"] [data-gf="close"]').tap();await a.evalu
 await a.locator('.arev-chat-head [data-act="chatMenu"]').tap();await a.locator('#sheet').waitFor();
 await a.evaluate(()=>{closeSheet();openChat(ckey(me,me))});
 await a.locator('.arev-chat-head [data-act="chatMenu"]').tap();await a.locator('#sheet').waitFor();await a.evaluate(()=>closeSheet());
-await a.locator('.arev-chat-head [data-act="backChats"]').tap();await a.locator('#pIn').waitFor({timeout:10000});
+await a.locator('.arev-chat-head [data-act="backChats"]').tap();await a.locator('#arevNavSearch').waitFor({timeout:10000});assert(await a.locator('#pIn').isHidden());
 console.log('PASS chat header '+count+' geometry/theme combinations; RTL mirrored back; verification and status preserved; keyboard profile, menu and back actions');
 }finally{await browser?.close();await new Promise(r=>srv.close(r));f.close()}})().catch(e=>{console.error(e);process.exitCode=1});
