@@ -6,6 +6,5 @@ for(const rule of ['position:absolute','inset:0','width:100%','height:100%','obj
 assert(!/object-fit:(?:fill|cover)/.test(style));
 assert.match(html,/html\.arev-pip #call video#rv\{[^}]*object-fit:contain!important/);
 assert.match(html,/<video id="rv" autoplay playsinline/);
-assert.match(html,/#call video#lv\{transform:none\}/);
-assert.doesNotMatch(html,/#call video#lv\{[^}]*transform:scaleX\(-1\)/);
+assert.match(html,/#call video#lv,#call video#rv\{transform:scaleX\(-1\)\}/);
 console.log('PASS remote camera frame is centered and uses native aspect ratio in both modes');
