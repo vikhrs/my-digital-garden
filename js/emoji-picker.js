@@ -33,7 +33,11 @@
  function close(){if(!state)return;const s=state;state=null;clearTimeout(s.timer);s.panel.remove();btn.setAttribute('aria-expanded','false');btn.setAttribute('aria-label',words()[0])}
  function load(){
   if(data)return Promise.resolve(data);if(loading)return loading;
-  loading=fetch(DATA,{credentials:'same-origin'}).then(r=>{if(!r.ok)throw Error('emoji');return r.json()}).then(v=>{
+  // The catalogue is a versioned public resource. Read the precached copy
+  // directly if available, so a failed network or inactive worker cannot hide it.
+  const source=async()=>{try{const cached=await window.caches?.match(new URL(DATA,location.href).href);if(cached?.ok){const v=await cached.json();if(v?.version==='18.0'&&Array.isArray(v.groups))return v}}catch(_){}
+   const r=await fetch(DATA,{credentials:'same-origin'});if(!r.ok)throw Error('emoji');return r.json()};
+  loading=source().then(v=>{
    const all=[],map=new Map(),sets=new Map();
    if(!Array.isArray(v.groups)||!v.annotations||v.groups.length!==9)throw Error('emoji');
    for(const [group,rows] of v.groups){const set=[];for(const [e,name,key] of rows){
