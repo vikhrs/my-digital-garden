@@ -51,7 +51,7 @@ html.arev-web.arev-theme-pending body > :not(#arevThemeRetry):not(script):not(st
 html.arev-web.arev-theme-pending #auth,html.arev-web.arev-theme-pending #app,html.arev-web.arev-theme-pending #auth *,html.arev-web.arev-theme-pending #app * {visibility:hidden!important}
 #arevThemeRetry {position:fixed;inset:auto 16px 24px;z-index:2147483647;min-height:44px;background:var(--arev-first-bg);color:var(--arev-first-text);border:1px solid currentColor;border-radius:22px;padding:12px;font:500 14px system-ui;cursor:pointer}
 </style>
-<link rel="preload" as="style" href="js/aurora.css?v=261-messenger">
+<link rel="preload" as="style" href="js/aurora.css?v=262-messenger">
 <script>
 if(location.protocol==='http:'&&location.hostname==='web.arevchat.com'){
  document.documentElement.style.display='none';
@@ -851,19 +851,19 @@ if(typeof window.AndroidHost?.launchShellRendered==='function'){
   </div>
   </section>
   <script defer src="js/vivo-device-vault.js?v=230-messenger"></script>
-  <script defer src="js/vivo-transport.js?v=261-messenger"></script>
-  <script defer src="js/vivo-original-chat.js?v=261-messenger"></script>
+  <script defer src="js/vivo-transport.js?v=262-messenger"></script>
+  <script defer src="js/vivo-original-chat.js?v=262-messenger"></script>
   <script defer src="js/vivo-original-settings.js?v=209-profile-rewards"></script>
   <script defer src="js/vivo-original-gifts.js?v=210-ticket-confirmation"></script>
   <script defer src="js/vivo-original-stories.js?v=original-vivo-1"></script>
   <script defer src="js/vivo-original-favorites.js?v=215-local-history"></script>
   <script defer src="js/vivo-tab-sync.js?v=241-messenger"></script>
-  <script defer src="js/vivo-original-bindings.js?v=261-messenger"></script>
+  <script defer src="js/vivo-original-bindings.js?v=262-messenger"></script>
   <script defer src="js/vivo-original-backup.js?v=212-chat-data"></script>
   <script defer src="js/vivo-original-backup-ui.js?v=231-messenger"></script>
   <script defer src="js/vivo-original-push.js?v=original-vivo-1"></script>
   <script defer src="js/vivo-persistent-session.js?v=207-persistent-session"></script>
-  <script defer src="js/vivo-auth.js?v=261-messenger"></script>
+  <script defer src="js/vivo-auth.js?v=262-messenger"></script>
 </div>
 <div class="card hidden" id="pageReg" inert style="display:none!important">
   <div class="logo">ArevChat</div><div class="sub" data-t="register"></div>
@@ -883,7 +883,7 @@ if(typeof window.AndroidHost?.launchShellRendered==='function'){
   <header><div class="logo" id="arevSectionTitle" data-nt>Chat</div><button id="backupChatMenu" class="ibtn" type="button" aria-label="Menu" data-act="backupMenu" style="margin-left:auto;display:none"><svg class="i" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="12" cy="19" r="1.7"/></svg></button><div id="meAv"></div></header>
   <div id="screen"></div>
   <div id="rpBar" style="display:none"><div class="rpq"><b id="rpN"></b><span id="rpX"></span></div><button class="ibtn" data-act="rpCancel">✕</button></div>
-  <div id="composer"><button type="button" class="ibtn" data-act="attach" id="attB" aria-haspopup="true"><span id="attIc"></span></button><input type="file" id="attIn" accept="image/*,video/*" style="display:none"><textarea id="cIn" data-p="message" maxlength="1500" rows="1" enterkeyhint="enter" autocapitalize="sentences"></textarea><button type="button" class="ibtn" id="recVB" data-record-mode="voice"></button><button type="button" class="ibtn accent" data-act="send" id="sendB"></button></div>
+  <div id="composer"><button type="button" class="ibtn" data-act="attach" id="attB" aria-expanded="false" aria-controls="pop"><span id="attIc"></span></button><input type="file" id="attIn" accept="image/*,video/*" style="display:none"><textarea id="cIn" data-p="message" maxlength="1500" rows="1" enterkeyhint="enter" autocapitalize="sentences"></textarea><button type="button" class="ibtn" id="recVB" data-record-mode="voice"></button><button type="button" class="ibtn accent" data-act="send" id="sendB"></button></div>
   <nav>
     <button class="nb" data-view="chats"></button>
     <button class="nb" data-view="profile"></button>
@@ -1255,7 +1255,7 @@ const avg=p=>{const v=Object.values(p.ratings||{});return v.length?(v.reduce((a,
 
 
 function render(){try{renderInner();updateNavBadge()}catch(e){console.error(e);$('#screen').innerHTML='<div class="card"><b>Error</b><div class="sub">'+esc(e.message)+'</div></div>'}}
-function renderInner(){updateSectionTitle();const nv=document.querySelector('nav');if(nv)nv.style.display=view==='chat'?'none':'';const hd=document.querySelector('#app>header');if(hd)hd.style.display=view==='chat'?'none':'';const bm=$('#backupChatMenu');if(bm){bm.style.display=view==='chats'?'':'none';bm.setAttribute('aria-label',codeWord('Меню','Menu'))}const s=$('#screen');if(view!=='profile'||s.__agProfileOwner!==me||!s.querySelector('.hero')){s.className='';s.innerHTML='';s.__agProfileOwner=null}$('#composer').style.display='none';
+function renderInner(){if($('#pop.arev-attachment-panel'))closePop();updateSectionTitle();const nv=document.querySelector('nav');if(nv)nv.style.display=view==='chat'?'none':'';const hd=document.querySelector('#app>header');if(hd)hd.style.display=view==='chat'?'none':'';const bm=$('#backupChatMenu');if(bm){bm.style.display=view==='chats'?'':'none';bm.setAttribute('aria-label',codeWord('Меню','Menu'))}const s=$('#screen');if(view!=='profile'||s.__agProfileOwner!==me||!s.querySelector('.hero')){s.className='';s.innerHTML='';s.__agProfileOwner=null}$('#composer').style.display='none';
 if(view==='chats')return renderChats();
 if(view==='chat')return renderChat();
 if(view==='profile')return renderProfile();
@@ -1632,11 +1632,11 @@ async function fastSend(k,id){
  }catch(e){if(current())try{flushErr(e)}catch(_){}}
  finally{delete window.__fast[id];if(current())try{flushRelay()}catch(e){}}
 }
-const arevTextCommits=new Set();
+const arevTextCommits=new Set();let arevAttachmentFocusEpoch=0;
 async function sendMsg(){
  const input=$('#cIn'),owner=me,k=chat,bridge=window.AreVOriginalBindings?.active(),raw=input?.value||'',v=raw.trim().slice(0,1500);
  if(!owner||!input||view!=='chat'||!k||!hasContent(v)||window.__arevOriginalPreview)return false;
- const to=peerOf(k),scope=JSON.stringify([owner,users()[owner]?.ruid||'',k,raw]),profileId=users()[owner]?.ruid||'',rp=replyTo;
+ const to=peerOf(k),scope=JSON.stringify([owner,users()[owner]?.ruid||'',k,raw]),profileId=users()[owner]?.ruid||'',rp=replyTo,attachmentEpoch=arevAttachmentFocusEpoch;
  const sameOwner=()=>me===owner&&(users()[owner]?.ruid||'')===profileId&&window.AreVOriginalBindings?.active()===bridge;
  if(!canMessage(to)){window.AreVNoteDiagnostic?.('send','contact_restricted');toast(t('restricted'));return false}
  if(arevTextCommits.has(scope))return false;
@@ -1662,7 +1662,7 @@ async function sendMsg(){
    if(rp&&replyTo===rp)setReply(null);
    window.arevComposerResize?.();window.arevPinComposerLatest?.();
    try{drawMsgs()}catch(e){console.error(e)}
-   if(cleared)try{input.focus({preventScroll:true});input.setSelectionRange(0,0)}catch(e){}
+   if(cleared&&attachmentEpoch===arevAttachmentFocusEpoch&&!$('#pop.arev-attachment-panel'))try{input.focus({preventScroll:true});input.setSelectionRange(0,0)}catch(e){}
   }else if(view==='chats')try{drawChatList()}catch(e){}
   if(bridge){
    if(to===owner&&window.AreVOriginalFavorites?.active()){
@@ -5126,7 +5126,7 @@ function popInputs(){
  w.innerHTML='<input type="file" id="attGallery" accept="image/*,video/*" multiple><input type="file" id="attF" accept="*/*" multiple><input type="file" id="schGallery" accept="image/*,video/*" multiple><input type="file" id="schF" accept="*/*">';
  document.body.appendChild(w);
 }
-function closePop(){const a=document.getElementById('pop'),b=document.getElementById('popBk');if(a)a.remove();if(b)b.remove()}
+function closePop(){const a=document.getElementById('pop'),b=document.getElementById('popBk'),panel=a?.classList.contains('arev-attachment-panel');if(a)a.remove();if(b)b.remove();if(panel){const button=$('#attB');button?.setAttribute('aria-expanded','false');if($('#attIc'))$('#attIc').innerHTML=ic('plus')}}
 function popShow(inner,cls,big){
  closePop();
  const bk=document.createElement('div');bk.id='popBk';if(big)bk.className='big';
@@ -5140,16 +5140,26 @@ function popClamp(p,left,top){
  p.style.top=Math.max(8,Math.min(top,H-h-8))+'px';
 }
 function attachSheet(){
- if(!chat)return;popInputs();
+ if(view!=='chat'||!chat)return;popInputs();
  const a=document.getElementById('attB');if(!a)return;
- const p=popShow(
-  '<button type="button" class="pi" data-act="popAtt" data-v="gallery">'+ic('image')+esc(arevDownloadWord('Галерея','Gallery'))+'</button>'+
-  '<button type="button" class="pi" data-act="popAtt" data-v="file">'+ic('folder')+esc(X('Files'))+'</button>'+
-  '<button type="button" class="pi" data-act="popAtt" data-v="schedule">'+ic('clock')+esc(({ru:'Отложенная отправка',hy:'Հետաձգված ուղարկում',el:'Προγραμματισμένη αποστολή',ar:'إرسال مجدول'})[lang]||'Scheduled send')+'</button>','arev-attachments',false);
- mediaMenus.set(p,mediaTarget());
- const r=a.getBoundingClientRect();
- popClamp(p,r.left,r.top-p.offsetHeight-10);
+ if($('#pop.arev-attachment-panel')){closePop();return}
+ closePop();
+ const target=mediaTarget();if(!mediaAllowed(target,true)){mediaCancelled(target);return}
+ // Replace the keyboard with an in-flow tray. No modal backdrop and no
+ // delayed focus restoration while the user is choosing an attachment.
+ arevAttachmentFocusEpoch++;const input=$('#cIn');input?.blur();
+ const p=document.createElement('div');p.id='pop';p.className='arev-attachments arev-attachment-panel';p.setAttribute('role','group');p.setAttribute('aria-label',X('Attach'));
+ const labels=({ru:['Галерея','Файлы','Отложенная отправка'],hy:['Պատկերասրահ','Ֆայլեր','Հետաձգված ուղարկում'],el:['Συλλογή','Αρχεία','Προγραμματισμένη αποστολή'],ar:['المعرض','الملفات','إرسال مجدول']})[lang]||['Gallery','Files','Scheduled send'];
+ p.innerHTML=['gallery','file','schedule'].map((v,i)=>'<button type="button" class="pi" data-act="popAtt" data-v="'+v+'"><span class="arev-attachment-icon">'+ic(['image','folder','clock'][i])+'</span><span class="arev-attachment-label">'+esc(labels[i])+'</span></button>').join('');
+ mediaMenus.set(p,target);$('#composer').after(p);
+ a.setAttribute('aria-expanded','true');$('#attIc').innerHTML=ic('close');
+ const ml=$('#ml');if(ml&&ml.__stick)requestAnimationFrame(()=>{if(p.isConnected&&ml.__stick)ml.scrollTop=ml.scrollHeight});
 }
+document.addEventListener('pointerdown',e=>{if(e.isPrimary!==false&&e.button===0&&e.target.closest?.('#attB')&&document.activeElement?.id==='cIn'&&e.cancelable)e.preventDefault()},true);
+document.addEventListener('mousedown',e=>{if(e.target.closest?.('#attB')&&document.activeElement?.id==='cIn'&&e.cancelable)e.preventDefault()},true);
+document.addEventListener('focusin',e=>{if(e.target.id==='cIn'&&$('#pop.arev-attachment-panel'))closePop()},true);
+document.addEventListener('pointerdown',e=>{if($('#pop.arev-attachment-panel')&&!e.target.closest?.('#pop,#attB,#composer'))closePop()},true);
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#pop.arev-attachment-panel')){e.preventDefault();closePop()}},true);
 function scheduleSheet(){
  if(!chat)return;popInputs();
  const a=document.getElementById('attB');if(!a)return;
@@ -5329,7 +5339,7 @@ document.addEventListener('change',async function(e){
 
  }
 },true);
-window.addEventListener('resize',()=>{try{closePop()}catch(e){}});
+window.addEventListener('resize',()=>{try{const p=$('#pop');if(p?.classList.contains('arev-attachment-panel'))return;if(p?.classList.contains('arev-sched-pop')){const r=$('#attB')?.getBoundingClientRect();if(r)popClamp(p,r.left,r.top-p.offsetHeight-10);return}closePop()}catch(e){}});
 try{popInputs()}catch(e){}
 </script>
 
@@ -7769,7 +7779,7 @@ document.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest
 const b=e.target.closest&&e.target.closest('[data-ib]');if(b){e.preventDefault();const o=document.getElementById('ibr');if(b.dataset.ib==='x')close();else if(o)window.open(o.dataset.u,'_blank','noopener')}},true);
 })();
 </script>
-<link id="arevAppearanceStyles" rel="stylesheet" href="js/aurora.css?v=261-messenger">
+<link id="arevAppearanceStyles" rel="stylesheet" href="js/aurora.css?v=262-messenger">
 <style id="vivoFlatLoginCss">
 html body #auth #pageLogin.vivo-flat-login {position:relative;width:min(100%,436px);height:100%;min-height:360px;align-self:stretch;display:grid;grid-template-rows:minmax(0,1.1fr) auto minmax(0,.64fr) auto;grid-template-columns:100%;padding:12px 10px max(16px,env(safe-area-inset-bottom));margin:0;background:transparent!important;border:0!important;box-shadow:none!important;border-radius:0!important}
 html body #auth #pageLogin[hidden],html body #auth #pageLogin.hidden{display:none!important}
@@ -7832,7 +7842,7 @@ html body #auth:has(>#pageLogin.vivo-flat-login:not(.hidden):not([hidden])){padd
 (()=>{if(new URLSearchParams(location.search).get('diag')!=='1')return;
  const trigger=document.createElement('button');trigger.id='arevDiagTrigger';trigger.type='button';trigger.textContent='Связь';trigger.setAttribute('aria-label','Проверка связи');trigger.style.cssText='position:fixed;z-index:2147483644;inset:10px 10px auto auto;padding:8px 13px;border-radius:20px;background:var(--card);color:var(--text);border:1px solid var(--line);font:inherit;box-shadow:0 2px 12px #0005';
  const open=()=>{if(document.getElementById('arevDiag'))return;trigger.hidden=true;const d=document.createElement('dialog');d.id='arevDiag';d.style.cssText='position:fixed;inset:0;margin:auto;width:min(400px,calc(100% - 24px));max-height:85dvh;overflow:auto;border-radius:20px;border:1px solid var(--line);background:var(--card);color:var(--text);padding:22px;font:inherit';d.innerHTML='<h2 style="margin:0 0 14px">Проверка связи</h2><p class="sub">Сверните окно, отправьте сообщение или позвоните, затем нажмите «Связь» для просмотра результата.</p><div id="arevDiagBody" style="line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere"></div><button type="button" class="btn" id="arevDiagRetry">Повторить подключение</button><button type="button" class="btn ghost" id="arevDiagClose">Свернуть и проверить сообщение</button>';
- document.body.append(d);let rtcStatsText='',rtcStatsBusy=false;const stats=async()=>{const pc=call?.pc;if(!pc||rtcStatsBusy){if(!pc)rtcStatsText='';return}rtcStatsBusy=true;try{const rows=[...(await pc.getStats()).values()];if(call?.pc!==pc)return;const types=kind=>['host','srflx','prflx','relay'].map(t=>t+':'+rows.filter(r=>r.type===kind&&r.candidateType===t).length).join(' ');const good=rows.filter(r=>r.type==='candidate-pair'&&r.state==='succeeded').length,packets=rows.filter(r=>r.type==='inbound-rtp').reduce((n,r)=>n+(Number(r.packetsReceived)||0),0);rtcStatsText='Локальные: '+types('local-candidate')+'; удалённые: '+types('remote-candidate')+'; рабочие пары: '+good+'; медиапакеты: '+packets}catch(e){}finally{rtcStatsBusy=false}};const age=t=>t?Math.max(0,Math.round((Date.now()-t)/1000))+' с назад':'ещё нет';const paint=()=>{const info=window.AreVConnectionInfo||{},phase=window.AreVOriginalBindings?.active()?(window.__arevOriginalOffline?'Локально: подключение':'Устройство проверено'):'Сессия не активна';const prior=window.AreVReadDiagnostic?.()||{};d.querySelector('#arevDiagBody').textContent=['Версия 261','Аккаунт: '+(typeof me==='string'&&me?'@'+me:'нет')+' · '+phase,'Сеть браузера: '+(navigator.onLine?'доступна':'нет сети'),'Последний ответ API: '+age(info.lastOk),'Проверка: '+(info.phase||'загрузка'),'Ошибка API: '+(info.error||'нет')+(info.path?' · '+info.path:''),...(info.verifySteps?['Проверка входа: '+Object.entries(info.verifySteps).map(([k,v])=>k.replace('/v6/','')+' '+v).join(' · ')]:[]),'Кнопка отправки: '+(info.composerGesture||'касание ещё не получено'),'Отправка: '+(info.send||prior.send||'ещё нет')+' ('+age(info.sendAt||prior.sendAt)+')','Звонок: '+(info.call||prior.call||'ещё нет')+' ('+age(info.callAt||prior.callAt)+')','Сервер событий: '+(info.eventStatus===true?'подключён':info.eventStatus===false?'требуется обновление':'проверяется'),'WebRTC: '+(call?.pc?call.pc.connectionState+' / '+call.pc.iceConnectionState+' · ICE '+(call.iceOutSeen?.size||0)+' собрано / '+(call.iceAcked?.size||0)+' принято сервером / '+(call.iceSeen?.size||0)+' принято устройством / '+(call.iceRejected||0)+' ошибок':'нет активного звонка'),...(rtcStatsText?[rtcStatsText]:[]),'Ретранслятор звонка (TURN): '+(Array.isArray(window.__arevOriginalIce)?(window.__arevOriginalIce.some(x=>[x.urls].flat().some(u=>/^turns?:/.test(u)))?'настроен':'не настроен'):'не проверен'),'Канал приёма: '+(info.receiver==='leader'?'общий канал активен':info.receiver==='shared'?'вкладка синхронизируется':'ещё нет')+(info.receiveMode?' · '+info.receiveMode:''),'Приём сообщений: '+age(Math.max(info.recv_chat||0,info.recv_all||0)),'Приём звонков: '+age(Math.max(info.recv_call||0,info.recv_all||0))].join('\n')};
+ document.body.append(d);let rtcStatsText='',rtcStatsBusy=false;const stats=async()=>{const pc=call?.pc;if(!pc||rtcStatsBusy){if(!pc)rtcStatsText='';return}rtcStatsBusy=true;try{const rows=[...(await pc.getStats()).values()];if(call?.pc!==pc)return;const types=kind=>['host','srflx','prflx','relay'].map(t=>t+':'+rows.filter(r=>r.type===kind&&r.candidateType===t).length).join(' ');const good=rows.filter(r=>r.type==='candidate-pair'&&r.state==='succeeded').length,packets=rows.filter(r=>r.type==='inbound-rtp').reduce((n,r)=>n+(Number(r.packetsReceived)||0),0);rtcStatsText='Локальные: '+types('local-candidate')+'; удалённые: '+types('remote-candidate')+'; рабочие пары: '+good+'; медиапакеты: '+packets}catch(e){}finally{rtcStatsBusy=false}};const age=t=>t?Math.max(0,Math.round((Date.now()-t)/1000))+' с назад':'ещё нет';const paint=()=>{const info=window.AreVConnectionInfo||{},phase=window.AreVOriginalBindings?.active()?(window.__arevOriginalOffline?'Локально: подключение':'Устройство проверено'):'Сессия не активна';const prior=window.AreVReadDiagnostic?.()||{};d.querySelector('#arevDiagBody').textContent=['Версия 262','Аккаунт: '+(typeof me==='string'&&me?'@'+me:'нет')+' · '+phase,'Сеть браузера: '+(navigator.onLine?'доступна':'нет сети'),'Последний ответ API: '+age(info.lastOk),'Проверка: '+(info.phase||'загрузка'),'Ошибка API: '+(info.error||'нет')+(info.path?' · '+info.path:''),...(info.verifySteps?['Проверка входа: '+Object.entries(info.verifySteps).map(([k,v])=>k.replace('/v6/','')+' '+v).join(' · ')]:[]),'Кнопка отправки: '+(info.composerGesture||'касание ещё не получено'),'Отправка: '+(info.send||prior.send||'ещё нет')+' ('+age(info.sendAt||prior.sendAt)+')','Звонок: '+(info.call||prior.call||'ещё нет')+' ('+age(info.callAt||prior.callAt)+')','Сервер событий: '+(info.eventStatus===true?'подключён':info.eventStatus===false?'требуется обновление':'проверяется'),'WebRTC: '+(call?.pc?call.pc.connectionState+' / '+call.pc.iceConnectionState+' · ICE '+(call.iceOutSeen?.size||0)+' собрано / '+(call.iceAcked?.size||0)+' принято сервером / '+(call.iceSeen?.size||0)+' принято устройством / '+(call.iceRejected||0)+' ошибок':'нет активного звонка'),...(rtcStatsText?[rtcStatsText]:[]),'Ретранслятор звонка (TURN): '+(Array.isArray(window.__arevOriginalIce)?(window.__arevOriginalIce.some(x=>[x.urls].flat().some(u=>/^turns?:/.test(u)))?'настроен':'не настроен'):'не проверен'),'Канал приёма: '+(info.receiver==='leader'?'общий канал активен':info.receiver==='shared'?'вкладка синхронизируется':'ещё нет')+(info.receiveMode?' · '+info.receiveMode:''),'Приём сообщений: '+age(Math.max(info.recv_chat||0,info.recv_all||0)),'Приём звонков: '+age(Math.max(info.recv_call||0,info.recv_all||0))].join('\n')};
  let timer=setInterval(()=>{paint();void stats()},750);paint();void stats();d.querySelector('#arevDiagRetry').onclick=async()=>{try{if(window.AreVRetryConnection)await window.AreVRetryConnection();else await window.AreVOriginalBindings?.transport()?.request('/v6/capabilities');window.AreVWakeDelivery?.()}catch(e){}paint()};d.querySelector('#arevDiagClose').onclick=()=>d.close();d.addEventListener('close',()=>{clearInterval(timer);d.remove();trigger.hidden=false},{once:true});try{d.showModal()}catch(e){d.setAttribute('open','')}};trigger.onclick=open;document.body.append(trigger);setTimeout(open,2600)
 })();
 </script>

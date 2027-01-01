@@ -1646,7 +1646,9 @@ html body #sheetBox .arev-blocked-symbol svg{width:27px;height:27px}
 html[data-theme][data-theme] body #sheetBox .arev-blocked-empty b{font:650 1rem/1.35 system-ui,sans-serif}
 html[data-theme][data-theme] body #sheetBox .arev-blocked-empty small{font:400 .84rem/1.42 system-ui,sans-serif;color:var(--ar-muted,var(--dim));max-width:27em}
 
-html[data-theme][data-theme] body #composer #recVB.arev-record-holding{outline:2px solid var(--ar-accent,var(--a));outline-offset:1px}
+html[data-theme][data-theme] body #composer #recVB:is(.arev-record-holding,:active,:focus:not(:focus-visible)){outline:none!important;box-shadow:none!important;-webkit-tap-highlight-color:transparent}
+html[data-theme][data-theme] body #composer #recVB:is(.arev-record-holding,:active)::before{border-color:var(--ar-line,var(--line))!important}
+html[data-theme][data-theme] body #composer #recVB.arev-record-holding .i{opacity:.72}
 
 /* Chat header capsules, shared theme surface; keep name, avatar and status
    outside the button cluster and keep every original action accessible. */
@@ -1672,3 +1674,25 @@ html[data-theme] body #app #screen.chatv .arev-chat-head-actions>button.ibtn:foc
 html[data-theme] body #app #screen.chatv .arev-chat-head-profile{gap:8px!important;padding-inline:0!important}
 @media(min-width:360px){html[data-theme] body #app #screen.chatv .arev-chat-head-actions>button.ibtn{flex-basis:44px!important;width:44px!important;min-width:44px!important}}
 @media(max-width:342px){html[data-theme] body #app #screen.chatv .arev-chat-head>.bar{gap:3px!important}.arev-chat-head-profile{gap:5px!important}}
+
+/* Bottom attachment tray replaces the keyboard: same chat surface and real actions. */
+html[data-theme] body #app #screen.chatv .arev-chat-head>.bar>button.ibtn[data-act="backChats"]{width:44px!important;height:44px!important;min-width:44px!important;min-height:44px!important;max-width:44px!important;max-height:44px!important;flex:0 0 44px!important;border-radius:50%!important;padding:0!important}
+html[data-theme][data-theme] body #app #pop.arev-attachment-panel{
+ position:relative!important;inset:auto!important;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:start;gap:8px;
+ flex:0 0 auto;box-sizing:border-box;width:100%!important;min-width:0!important;max-width:none!important;margin:0!important;
+ padding:16px 10px max(16px,env(safe-area-inset-bottom))!important;border:0!important;border-top:1px solid var(--ar-line,var(--line))!important;
+ border-radius:24px 24px 0 0!important;box-shadow:none!important;background:var(--ar-card,var(--card))!important;animation:none!important;
+ z-index:4!important;transform:none!important;max-height:34vh;overflow-y:auto;overscroll-behavior:contain
+}
+html[data-theme][data-theme] body #app #pop.arev-attachment-panel .pi{
+ display:flex;flex-direction:column;justify-content:flex-start;align-items:center;gap:8px;min-width:0;min-height:0;
+ padding:3px 1px 5px!important;border-radius:16px!important;background:transparent!important;color:var(--ar-text,var(--text))!important;
+ border:0!important;box-shadow:none!important;text-align:center;white-space:normal;touch-action:manipulation
+}
+html[data-theme][data-theme] body #app #pop.arev-attachment-panel .arev-attachment-icon{
+ display:grid;place-items:center;width:60px;height:60px;border-radius:22px;background:var(--ar-raised,var(--card));border:1px solid var(--ar-line,var(--line));color:var(--ar-accent,var(--a))
+}
+html[data-theme][data-theme] body #app #pop.arev-attachment-panel .arev-attachment-icon .i{width:26px;height:26px}
+html[data-theme][data-theme] body #app #pop.arev-attachment-panel .arev-attachment-label{font-size:12px;line-height:1.25;width:auto;max-width:100%;overflow-wrap:anywhere;min-height:28px;font-weight:650;color:var(--ar-accent,var(--a))}
+html[data-theme][data-theme] body #app #pop.arev-attachment-panel .pi:active .arev-attachment-icon{opacity:.65}
+@media(min-width:650px){html[data-theme][data-theme] body #app #pop.arev-attachment-panel{padding-inline:max(12px,calc((100% - 480px)/2))!important}}
