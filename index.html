@@ -857,12 +857,12 @@ if(typeof window.AndroidHost?.launchShellRendered==='function'){
   <script defer src="js/vivo-device-vault.js?v=275-delivery"></script>
   <script defer src="js/vivo-transport.js?v=275-delivery"></script>
   <script defer src="js/vivo-original-chat.js?v=275-delivery"></script>
-  <script defer src="js/vivo-original-settings.js?v=209-profile-rewards"></script>
+  <script defer src="js/vivo-original-settings.js?v=285-pins"></script>
   <script defer src="js/vivo-original-gifts.js?v=284-mint"></script>
   <script defer src="js/vivo-original-stories.js?v=original-vivo-1"></script>
   <script defer src="js/vivo-original-favorites.js?v=215-local-history"></script>
   <script defer src="js/vivo-tab-sync.js?v=272-messenger"></script>
-  <script defer src="js/vivo-original-bindings.js?v=279-profile"></script>
+  <script defer src="js/vivo-original-bindings.js?v=285-pins"></script>
   <script defer src="js/emoji-picker.js?v=272-messenger"></script>
   <script defer src="js/vivo-original-backup.js?v=212-chat-data"></script>
   <script defer src="js/vivo-original-backup-ui.js?v=231-messenger"></script>
@@ -1391,7 +1391,7 @@ function __drawChatListRaw(){if(pq&&pq.trim()&&view==='chats'){drawPeople();retu
 chatIdx().filter(k=>k.split('::').includes(me)&&(msgs(k).some(x=>!x.del)||sysC(k))&&(window.__arch?isArch(k):!isArch(k))).forEach(k=>{const peer=k.split('::').find(x=>x!==me)||me;if(window.arevAccount.hidden(peer,users()[peer]))return;const m=msgs(k),last=m.slice().reverse().find(x=>!x.del);
 let snip=last?preview(last):'';if(ql){const hit=m.slice().reverse().find(x=>(x.text||'').toLowerCase().includes(ql));const nameHit=peer.includes(ql)||nickOf(peer).toLowerCase().includes(ql);if(!hit&&!nameHit)return;if(hit)snip=hit.text}
 items.push({k,peer,snip,t:last?last.t:0,n:unreadOf(k)})});
-items.sort((a,b)=>(sysC(b.k)-sysC(a.k))||(pinnedC(b.k)-pinnedC(a.k))||(b.t-a.t));
+const pinOrder=new Map(chatPinList().map((k,i)=>[k,i+1]));items.sort((a,b)=>(sysC(b.k)-sysC(a.k))||((pinOrder.get(b.k)||0)-(pinOrder.get(a.k)||0))||(b.t-a.t));
 function chatPinnedIndicator(){const label=({ru:'Закреплённый чат',en:'Pinned chat',hy:'Ամրացված զրույց',el:'Καρφιτσωμένη συνομιλία',ar:'محادثة مثبّتة'})[lang]||'Pinned chat';return `<span class="arev-chat-pin" role="img" aria-label="${esc(label)}" title="${esc(label)}"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M7.5 3.2h9a.8.8 0 0 1 .8.8v1.2h-2.1v5.1l3 3.5v1.9h-5.3v4.6L12 22l-.9-1.7v-4.6H5.8v-1.9l3-3.5V5.2H6.7V4a.8.8 0 0 1 .8-.8Z" transform="rotate(42 12 12)"/></svg></span>`}
 items.forEach(it=>{const html=`${it.peer===me?favAv(46):av(it.peer,46)}<div><b>${it.peer===me?t('favT'):esc(nickOf(it.peer))}${it.peer===me?'':vb(it.peer)}${(it.peer!==me&&muted.has(it.peer))?' <span class="mutei">🔕</span>':''}</b> <span class="sub${it.peer===me||it.peer===SYSU?' subfull':''}">${it.peer===me?t('favSub'):it.peer===SYSU?t('sysSub'):''}</span><small>${(()=>{const dv=drafts[it.k];return dv?'<span class="drfw"><span class="drf">'+esc(AT('Черновик','Draft'))+':</span> '+esc(String(dv).slice(0,40))+'</span>':((it.peer===SYSU&&it.snip===t('sysW'))?'':esc(it.snip))})()}</small></div>${pinnedC(it.k)&&!sysC(it.k)?chatPinnedIndicator():''}${it.n?`<span class="bdg${(it.peer!==me&&muted.has(it.peer))?' mt':''}">${it.n>99?'99+':it.n}</span>`:''}`;rows.push({key:(window.__arch?'archived-chat:':'chat:')+it.k,chat:it.k,cls:'chat'+(it.n?' unr':''),html})});
 if(!ql){const AK=archKeys();
@@ -4233,8 +4233,81 @@ function archMenu(){const n=archKeys().length;openSheet(`<div class="bar" style=
 function archReadAll(){let c=0;archKeys().forEach(k=>{if(unreadOf(k)){c++;const a=msgs(k);a.forEach(m=>{if(m.from!==me)m.s=true});saveMsgs(k,a)}try{markRead(k)}catch(x){}});closeSheet();toast(c?AT('Все чаты в архиве прочитаны','All chats in the archive are read'):AT('В архиве нет непрочитанных чатов','No unread chats in the archive'));try{updateNavBadge()}catch(x){}if(view==='chats')drawChatList()}
 function archHide(){localStorage['psArchHide_'+me]='1';closeSheet();toast(AT('Архив скрыт. Потяните список вниз, чтобы показать его','Archive is hidden. Pull the list down to show it'));if(view==='chats')drawChatList()}
 function archShow(anim){localStorage['psArchHide_'+me]='0';window.__archReveal=!!anim;try{if(navigator.vibrate)navigator.vibrate(10)}catch(x){}if(view==='chats')drawChatList()}
-const pcKey=()=>'psPinC_'+me;const pinnedC=k=>J(pcKey(),[]).includes(k)?1:0;
-async function togglePinC(k){const prefs=window.AreVOriginalBindings?.settings();if(prefs&&peerOf(k)!==me&&peerOf(k)!==SYSU){try{await prefs.chatPref(peerOf(k),'pinned',!pinnedC(k))}catch(e){toast(e.message);return}}const a=J(pcKey(),[]);if(peerOf(k)===SYSU){closeSheet();toast('The ArevChat bot can’t be unpinned');return}const i=a.indexOf(k);if(i>=0)a.splice(i,1);else a.push(k);localStorage[pcKey()]=JSON.stringify(a);closeSheet();if(view==='chats')drawChatList();else if(view==='chat')toast(i>=0?'Chat unpinned':'Chat pinned')}
+const pcKey=()=>'psPinC_'+me;
+const pinIntentKey=()=>vivoAccountStorageKey('pinIntent');
+const chatPinList=()=>{const a=J(pcKey(),[]);return Array.isArray(a)?[...new Set(a.filter(k=>typeof k==='string'&&k.split('::').includes(me)&&!sysC(k)))]:[]};
+const pinnedC=k=>chatPinList().includes(k)?1:0;
+const pinRevision=new Map(),pinFlights=new WeakMap(),pinRetry=new WeakMap();
+const pinRevKey=()=>window.__arevOriginalOwnerId||me;
+function bumpPinRev(){const k=pinRevKey();pinRevision.set(k,(pinRevision.get(k)||0)+1)}
+window.arevPinRevision=()=>pinRevision.get(pinRevKey())||0;
+function pinIntents(){const a=J(pinIntentKey(),[]);return Array.isArray(a)?a.filter(x=>x&&typeof x.k==='string'&&x.k.split('::').includes(me)&&!sysC(x.k)&&typeof x.value==='boolean'&&typeof x.op==='string'):[]}
+function writePinList(a){localStorage.setItem(pcKey(),JSON.stringify(a));bumpPinRev()}
+function applyPinValue(a,k,value,pos=-1){const next=a.filter(x=>x!==k);if(value)next.splice(pos<0?next.length:Math.min(pos,next.length),0,k);return next}
+window.arevMergePinPrefs=(owner,serverPins,revision)=>{
+ if(owner!==me)return;
+ const prior=chatPinList(),fav=ckey(me,me),confirmed=new Set(serverPins);
+ // Existing order is oldest to newest; the last pin always appears first.
+ // A slow hydration must not erase a newer optimistic or acknowledged edit.
+ const desired=revision!==window.arevPinRevision()?new Set(prior):confirmed;
+ if(prior.includes(fav))desired.add(fav);
+ for(const x of pinIntents())x.value?desired.add(x.k):desired.delete(x.k);
+ const next=[...prior.filter(k=>desired.has(k)),...[...desired].filter(k=>!prior.includes(k))];
+ localStorage.setItem(pcKey(),JSON.stringify(next));
+};
+async function flushChatPins(){
+ const prefs=window.AreVOriginalBindings?.settings(),owner=me,key=pinIntentKey();
+ if(!owner||!prefs||window.__arevOriginalOffline||window.__arevOriginalPreview||navigator.onLine===false)return;
+ if(pinFlights.has(prefs))return pinFlights.get(prefs);
+ if(!pinIntents().length||(pinRetry.get(prefs)||0)>Date.now())return;
+ const still=()=>me===owner&&window.AreVOriginalBindings?.settings()===prefs&&pinIntentKey()===key;
+ const drain=async()=>{
+  while(still()){
+   const intent=pinIntents()[0];if(!intent)return;
+   try{
+    await prefs.chatPref(peerOf(intent.k),'pinned',intent.value);
+    if(!still())return;
+    // Do not let an older response undo a newer tap on the same chat.
+    const queued=pinIntents(),current=queued.find(x=>x.k===intent.k);
+    if(current?.op===intent.op)localStorage.setItem(key,JSON.stringify(queued.filter(x=>x.op!==intent.op)));
+    else if(current)localStorage.setItem(key,JSON.stringify(queued.map(x=>x===current?{...x,base:intent.value,basePos:intent.pos}:x)));
+    bumpPinRev();pinRetry.delete(prefs);
+   }catch(e){
+    if(!still())return;
+    const queued=pinIntents(),current=queued.find(x=>x.k===intent.k);
+    const status=Number(e?.httpStatus||/HTTP (\d+)/.exec(e?.message||'')?.[1]||0);
+    if([400,404,409].includes(status)&&current?.op===intent.op){
+     localStorage.setItem(key,JSON.stringify(queued.filter(x=>x.op!==intent.op)));
+     writePinList(applyPinValue(chatPinList(),intent.k,intent.base,intent.basePos));
+     if(view==='chats')drawChatList();
+     toast(AT('Не удалось сохранить закрепление','Could not save chat pin'));continue;
+    }
+    pinRetry.set(prefs,Date.now()+5000);return;
+   }
+  }
+ };
+ const run=Promise.resolve().then(()=>window.AreVTabSync?.locked?window.AreVTabSync.locked(key,drain):drain()).catch(()=>{if(still())pinRetry.set(prefs,Date.now()+5000)});
+ pinFlights.set(prefs,run);try{await run}finally{if(pinFlights.get(prefs)===run)pinFlights.delete(prefs)}
+}
+window.arevFlushChatPins=flushChatPins;
+setInterval(()=>{if(!document.hidden)void flushChatPins()},2000);
+window.addEventListener('online',()=>void flushChatPins());
+window.addEventListener('storage',e=>{if(me&&e.key===pcKey()){bumpPinRev();if(view==='chats')drawChatList()}if(me&&e.key===pinIntentKey())void flushChatPins()});
+async function togglePinC(k){
+ if(!me||!k||!k.split('::').includes(me))return;
+ if(sysC(k)){closeSheet();toast('The ArevChat bot can’t be unpinned');return}
+ if(window.__arevOriginalPreview)return;
+ const prefs=window.AreVOriginalBindings?.settings(),before=chatPinList(),pos=before.indexOf(k),value=pos<0,next=applyPinValue(before,k,value);
+ // Persist the desired server state before painting it; the server always
+ // receives an explicit boolean, never a toggle that could be replayed twice.
+ if(prefs&&peerOf(k)!==me){
+  const queued=pinIntents(),prior=queued.find(x=>x.k===k),row={k,value,op:crypto.randomUUID(),base:prior?.base??!value,basePos:prior?.basePos??pos,pos:next.indexOf(k)};
+  localStorage.setItem(pinIntentKey(),JSON.stringify([...queued.filter(x=>x.k!==k),row]));pinRetry.delete(prefs);
+ }
+ writePinList(next);window.__swp=false;closeSheet();
+ if(view==='chats')drawChatList();else if(view==='chat')toast(value?t('pin'):t('unpin'));
+ if(prefs&&peerOf(k)!==me)await flushChatPins();
+}
 const blkList=()=>J('psBlk_'+me,[]);const isBlocked=u=>blkList().includes(u);
 async function blockUser(u){const prefs=window.AreVOriginalBindings?.settings();if(prefs&&u!==SYSU){try{await prefs.block(u,true)}catch(e){toast(e.message);return}}if(u===SYSU){closeSheet();toast('The ArevChat bot can’t be blocked');return}const a=blkList();if(!a.includes(u)){a.push(u);localStorage['psBlk_'+me]=JSON.stringify(a)}try{pub(helloObj()).catch(()=>{})}catch(e){}closeSheet();toast('Blocked. Their messages won’t be delivered');if(view==='chat')chatState();else if(view==='chats')drawChatList()}
 async function unblockUser(u){const prefs=window.AreVOriginalBindings?.settings();if(prefs){try{await prefs.block(u,false)}catch(e){toast(e.message);return}}localStorage['psBlk_'+me]=JSON.stringify(blkList().filter(x=>x!==u));try{pub(helloObj()).catch(()=>{})}catch(e){}closeSheet();toast('Unblocked');if(view==='chat')chatState()}
@@ -8062,7 +8135,7 @@ html body #auth:has(>#pageLogin.vivo-flat-login:not(.hidden):not([hidden])){padd
 (()=>{if(new URLSearchParams(location.search).get('diag')!=='1')return;
  const trigger=document.createElement('button');trigger.id='arevDiagTrigger';trigger.type='button';trigger.textContent='Связь';trigger.setAttribute('aria-label','Проверка связи');trigger.style.cssText='position:fixed;z-index:2147483644;inset:10px 10px auto auto;padding:8px 13px;border-radius:20px;background:var(--card);color:var(--text);border:1px solid var(--line);font:inherit;box-shadow:0 2px 12px #0005';
  const open=()=>{if(document.getElementById('arevDiag'))return;trigger.hidden=true;const d=document.createElement('dialog');d.id='arevDiag';d.style.cssText='position:fixed;inset:0;margin:auto;width:min(400px,calc(100% - 24px));max-height:85dvh;overflow:auto;border-radius:20px;border:1px solid var(--line);background:var(--card);color:var(--text);padding:22px;font:inherit';d.innerHTML='<h2 style="margin:0 0 14px">Проверка связи</h2><p class="sub">Сверните окно, отправьте сообщение или позвоните, затем нажмите «Связь» для просмотра результата.</p><div id="arevDiagBody" style="line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere"></div><button type="button" class="btn" id="arevDiagRetry">Повторить подключение</button><button type="button" class="btn ghost" id="arevDiagClose">Свернуть и проверить сообщение</button>';
- document.body.append(d);let rtcStatsText='',rtcStatsBusy=false;const stats=async()=>{const pc=call?.pc;if(!pc||rtcStatsBusy){if(!pc)rtcStatsText='';return}rtcStatsBusy=true;try{const rows=[...(await pc.getStats()).values()];if(call?.pc!==pc)return;const types=kind=>['host','srflx','prflx','relay'].map(t=>t+':'+rows.filter(r=>r.type===kind&&r.candidateType===t).length).join(' ');const good=rows.filter(r=>r.type==='candidate-pair'&&r.state==='succeeded').length,packets=rows.filter(r=>r.type==='inbound-rtp').reduce((n,r)=>n+(Number(r.packetsReceived)||0),0);rtcStatsText='Локальные: '+types('local-candidate')+'; удалённые: '+types('remote-candidate')+'; рабочие пары: '+good+'; медиапакеты: '+packets;const v=call?.videoLinkStats;if(v){const fmt=(n,unit)=>Number.isFinite(n)?n+' '+unit:'нет данных';rtcStatsText+='; очередь отправки видео: '+fmt(v.queueMs,'мс')+'; видеобуфер приёма: '+fmt(v.bufferMs,'мс')+'; RTT: '+fmt(v.rtt,'мс')+'; доступно на исходящий поток: '+fmt(v.rate,'кбит/с')}}catch(e){}finally{rtcStatsBusy=false}};const age=t=>t?Math.max(0,Math.round((Date.now()-t)/1000))+' с назад':'ещё нет';const paint=()=>{const info=window.AreVConnectionInfo||{},phase=window.AreVOriginalBindings?.active()?(window.__arevOriginalOffline?'Локально: подключение':'Устройство проверено'):'Сессия не активна';const prior=window.AreVReadDiagnostic?.()||{};d.querySelector('#arevDiagBody').textContent=['Версия 284','Аккаунт: '+(typeof me==='string'&&me?'@'+me:'нет')+' · '+phase,'Сеть браузера: '+(navigator.onLine?'доступна':'нет сети'),'Последний ответ API: '+age(info.lastOk),'Проверка: '+(info.phase||'загрузка'),'Ошибка API: '+(info.error||'нет')+(info.path?' · '+info.path:''),...(info.verifySteps?['Проверка входа: '+Object.entries(info.verifySteps).map(([k,v])=>k.replace('/v6/','')+' '+v).join(' · ')]:[]),'Кнопка отправки: '+(info.composerGesture||'касание ещё не получено'),'Отправка: '+(info.send||prior.send||'ещё нет')+' ('+age(info.sendAt||prior.sendAt)+')','Звонок: '+(info.call||prior.call||'ещё нет')+' ('+age(info.callAt||prior.callAt)+')','Сервер событий: '+(info.eventStatus===true?'подключён':info.eventStatus===false?'требуется обновление':'проверяется'),'WebRTC: '+(call?.pc?call.pc.connectionState+' / '+call.pc.iceConnectionState+' · ICE '+(call.iceOutSeen?.size||0)+' собрано / '+(call.iceAcked?.size||0)+' принято сервером / '+(call.iceSeen?.size||0)+' принято устройством / '+(call.iceRejected||0)+' ошибок':'нет активного звонка'),...(rtcStatsText?[rtcStatsText]:[]),'Ретранслятор звонка (TURN): '+(Array.isArray(window.__arevOriginalIce)?(window.__arevOriginalIce.some(x=>[x.urls].flat().some(u=>/^turns?:/.test(u)))?'настроен':'не настроен'):'не проверен'),'Канал приёма: '+(info.receiver==='leader'?'общий канал активен':info.receiver==='shared'?'вкладка синхронизируется':'ещё нет')+(info.receiveMode?' · '+info.receiveMode:''),'Приём сообщений: '+age(Math.max(info.recv_chat||0,info.recv_all||0)),'Приём звонков: '+age(Math.max(info.recv_call||0,info.recv_all||0))].join('\n')};
+ document.body.append(d);let rtcStatsText='',rtcStatsBusy=false;const stats=async()=>{const pc=call?.pc;if(!pc||rtcStatsBusy){if(!pc)rtcStatsText='';return}rtcStatsBusy=true;try{const rows=[...(await pc.getStats()).values()];if(call?.pc!==pc)return;const types=kind=>['host','srflx','prflx','relay'].map(t=>t+':'+rows.filter(r=>r.type===kind&&r.candidateType===t).length).join(' ');const good=rows.filter(r=>r.type==='candidate-pair'&&r.state==='succeeded').length,packets=rows.filter(r=>r.type==='inbound-rtp').reduce((n,r)=>n+(Number(r.packetsReceived)||0),0);rtcStatsText='Локальные: '+types('local-candidate')+'; удалённые: '+types('remote-candidate')+'; рабочие пары: '+good+'; медиапакеты: '+packets;const v=call?.videoLinkStats;if(v){const fmt=(n,unit)=>Number.isFinite(n)?n+' '+unit:'нет данных';rtcStatsText+='; очередь отправки видео: '+fmt(v.queueMs,'мс')+'; видеобуфер приёма: '+fmt(v.bufferMs,'мс')+'; RTT: '+fmt(v.rtt,'мс')+'; доступно на исходящий поток: '+fmt(v.rate,'кбит/с')}}catch(e){}finally{rtcStatsBusy=false}};const age=t=>t?Math.max(0,Math.round((Date.now()-t)/1000))+' с назад':'ещё нет';const paint=()=>{const info=window.AreVConnectionInfo||{},phase=window.AreVOriginalBindings?.active()?(window.__arevOriginalOffline?'Локально: подключение':'Устройство проверено'):'Сессия не активна';const prior=window.AreVReadDiagnostic?.()||{};d.querySelector('#arevDiagBody').textContent=['Версия 285','Аккаунт: '+(typeof me==='string'&&me?'@'+me:'нет')+' · '+phase,'Сеть браузера: '+(navigator.onLine?'доступна':'нет сети'),'Последний ответ API: '+age(info.lastOk),'Проверка: '+(info.phase||'загрузка'),'Ошибка API: '+(info.error||'нет')+(info.path?' · '+info.path:''),...(info.verifySteps?['Проверка входа: '+Object.entries(info.verifySteps).map(([k,v])=>k.replace('/v6/','')+' '+v).join(' · ')]:[]),'Кнопка отправки: '+(info.composerGesture||'касание ещё не получено'),'Отправка: '+(info.send||prior.send||'ещё нет')+' ('+age(info.sendAt||prior.sendAt)+')','Звонок: '+(info.call||prior.call||'ещё нет')+' ('+age(info.callAt||prior.callAt)+')','Сервер событий: '+(info.eventStatus===true?'подключён':info.eventStatus===false?'требуется обновление':'проверяется'),'WebRTC: '+(call?.pc?call.pc.connectionState+' / '+call.pc.iceConnectionState+' · ICE '+(call.iceOutSeen?.size||0)+' собрано / '+(call.iceAcked?.size||0)+' принято сервером / '+(call.iceSeen?.size||0)+' принято устройством / '+(call.iceRejected||0)+' ошибок':'нет активного звонка'),...(rtcStatsText?[rtcStatsText]:[]),'Ретранслятор звонка (TURN): '+(Array.isArray(window.__arevOriginalIce)?(window.__arevOriginalIce.some(x=>[x.urls].flat().some(u=>/^turns?:/.test(u)))?'настроен':'не настроен'):'не проверен'),'Канал приёма: '+(info.receiver==='leader'?'общий канал активен':info.receiver==='shared'?'вкладка синхронизируется':'ещё нет')+(info.receiveMode?' · '+info.receiveMode:''),'Приём сообщений: '+age(Math.max(info.recv_chat||0,info.recv_all||0)),'Приём звонков: '+age(Math.max(info.recv_call||0,info.recv_all||0))].join('\n')};
  let timer=setInterval(()=>{paint();void stats()},750);paint();void stats();d.querySelector('#arevDiagRetry').onclick=async()=>{try{if(window.AreVRetryConnection)await window.AreVRetryConnection();else await window.AreVOriginalBindings?.transport()?.request('/v6/capabilities');window.AreVWakeDelivery?.()}catch(e){}paint()};d.querySelector('#arevDiagClose').onclick=()=>d.close();d.addEventListener('close',()=>{clearInterval(timer);d.remove();trigger.hidden=false},{once:true});try{d.showModal()}catch(e){d.setAttribute('open','')}};trigger.onclick=open;document.body.append(trigger);setTimeout(open,2600)
 })();
 </script>
