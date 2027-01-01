@@ -9,6 +9,16 @@ await a.locator('#cIn').fill('First quick');await a.locator('#sendB').tap();awai
 await b.waitForFunction(()=>msgs(chat).some(m=>m.text==='First quick')&&msgs(chat).some(m=>m.text==='Second quick'),{},{timeout:10000});
 assert.equal(await b.evaluate(()=>msgs(chat).filter(m=>['First quick','Second quick'].includes(m.text)).length),2);
 await a.evaluate(()=>localStorage.psEnterOn='0');await a.locator('#cIn').fill('Line one');await a.locator('#cIn').press('Enter');assert.equal(await a.locator('#cIn').inputValue(),'Line one\n');await a.locator('#cIn').press('End');await a.locator('#cIn').press('L');await a.evaluate(()=>localStorage.psEnterOn='1');await a.locator('#cIn').press('Enter');await b.waitForFunction(()=>msgs(chat).some(m=>m.text==='Line one\nL'),{},{timeout:10000});
+// iPad's software keyboard can repaint the composer during an encrypted
+// write. A captured draft must never reappear before network confirmation.
+await a.evaluate(()=>{window.heldJournalOriginal=saveMessageJournal;window.heldJournalWaiting=false;saveMessageJournal=async(k,row)=>{if(row.text==='Held iPad draft'&&!window.heldJournalWaiting){window.heldJournalWaiting=true;await new Promise(r=>window.releaseHeldJournal=r)}return window.heldJournalOriginal(k,row)}});
+await a.locator('#cIn').fill('Held iPad draft');await a.locator('#sendB').tap();await a.waitForFunction(()=>window.heldJournalWaiting);
+assert.equal(await a.locator('#cIn').inputValue(),'');
+await a.evaluate(()=>{drfSet(chat);drfSave();drfSet(chat)});assert.equal(await a.locator('#cIn').inputValue(),'');
+assert.equal(await a.evaluate(()=>drfAll()[chat]),'Held iPad draft');
+await a.locator('#cIn').fill('My new draft');await a.evaluate(()=>window.releaseHeldJournal());
+await b.waitForFunction(()=>msgs(chat).some(m=>m.text==='Held iPad draft'),{},{timeout:10000});assert.equal(await a.locator('#cIn').inputValue(),'My new draft');assert.equal(await a.evaluate(()=>drfAll()[chat]),'My new draft');
+await a.locator('#cIn').fill('');await a.evaluate(()=>{saveMessageJournal=window.heldJournalOriginal});
 const beforeFailure=sentRequests;await a.evaluate(()=>{window.originalPersistMsgs=persistMsgs;window.originalSaveJournal=saveMessageJournal;persistMsgs=async()=>false;saveMessageJournal=async()=>{throw Error('Vault write failed')}});await a.locator('#cIn').fill('Keep this draft');await a.locator('#sendB').tap();await a.waitForFunction(()=>!msgs(chat).some(m=>m.text==='Keep this draft'));assert.equal(await a.locator('#cIn').inputValue(),'Keep this draft');assert.equal(sentRequests,beforeFailure);
 await a.evaluate(()=>{persistMsgs=window.originalPersistMsgs;saveMessageJournal=window.originalSaveJournal});await a.locator('#sendB').tap();await b.waitForFunction(()=>msgs(chat).some(m=>m.text==='Keep this draft'),{},{timeout:10000});assert.equal(await b.evaluate(()=>msgs(chat).filter(m=>m.text==='Keep this draft').length),1);
 // Hold both full-history locks; encrypted small-record journal keeps delivery
@@ -31,7 +41,7 @@ assert(await a.evaluate(()=>Number.isFinite(users().bobby.vivoSeen)));
 // During an account reconnect show the verified last-active timestamp at once,
 // never overwrite the contact's presence with our own "Connecting..." status.
 const cached=await a.evaluate(()=>{const prior=users().bobby.vivoSeen,explicit=users().bobby.vivoOnline;window.__arevOriginalOffline=true;chatState();const value=$('#onl').textContent;window.__arevOriginalOffline=false;chatState();return {prior,value,explicit,online:seenText('bobby')}});
-assert(Number.isFinite(cached.prior)&&cached.value&&cached.value!=='Подключение…'&&(cached.explicit===true?cached.value.startsWith('●'):!cached.value.startsWith('●'))&&cached.online.startsWith('●'),JSON.stringify(cached));
+assert(Number.isFinite(cached.prior)&&cached.value&&cached.value!=='Подключение…'&&!cached.value.startsWith('●')&&cached.online.startsWith('●'),JSON.stringify(cached));
 
 // Old-but-verified status stays visible immediately and is never called online.
 const presencePaint=await a.evaluate(()=>{const db=users(),prior={...db.bobby};db.bobby.vivoOnline=true;db.bobby.vivoSeenChecked=Date.now()-35000;saveUsers(db);const k=chat;go('chats');const dot=!!document.querySelector('#clist .chat[data-chat="alice::bobby"] .odot');openChat(k);const text=$('#onl').textContent,header=!!document.querySelector('.arev-chat-head-profile .odot');const next=users();next.bobby=prior;saveUsers(next);chatState();return {dot,text,header}});

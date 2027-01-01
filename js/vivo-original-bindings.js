@@ -16,7 +16,7 @@
  function attach({profile,transport,store,deferSync=false}){
   if(!profile?.id||profile.username!==me||!store?.get||!store?.put||!transport||users()[me]?.ruid!==profile.id)throw Error('Verified original account context required');disconnect();const version=epoch,owner=me;if(root.AreVConnectionInfo){for(const k of ['send','sendAt','call','callAt','recv_chat','recv_call','recv_all'])delete root.AreVConnectionInfo[k];Object.assign(root.AreVConnectionInfo,root.AreVReadDiagnostic?.()||{})}
   const assertActive=()=>{if(version!==epoch||owner!==me||users()[me]?.ruid!==profile.id)throw Error('Account changed')};
-  const peerCache=new Map(),receiptCache=new Map(),receiptJobs=new Set();let noticeAt=0,tabSync=null,roleController=null;
+  const peerCache=new Map(),receiptCache=new Map(),receiptJobs=new Set();let noticeAt=0,receiveFailureSince=0,tabSync=null,roleController=null;
   // A receipt can arrive while the original send response is still in flight.
   // Keep the authenticated status briefly and apply it after the message's
   // durable local ID is available; never replace read with delivered.
@@ -35,7 +35,7 @@
   function applyPresence(p){if(!p?.id||!Object.hasOwn(p,'lastSeen'))return;const db=users(),name=Object.keys(db).find(n=>n!==owner&&db[n]?.publicId===p.id);if(!name)return;Object.assign(db[name],presenceFields(p,db[name]));saveUsers(db);if(view==='chat'&&chat&&peerOf(chat)===name)chatState();else if(view==='chats')arevPaintListPresence()}
   root.AreVCachePeerPresence=p=>{if(active())applyPresence(p)};
   const host={
-   incomingFailure:pending=>{assertActive();if(!pending){noticeAt=0;return}if(!document.hidden&&Date.now()-noticeAt>=60000){noticeAt=Date.now();toast(({ru:'Некоторые сообщения пока не удалось получить. Повторяем попытки.',hy:'Որոշ հաղորդագրություններ դեռ չեն ստացվել։ Կրկին փորձում ենք։',el:'Ορισμένα μηνύματα δεν έχουν ληφθεί ακόμη. Γίνεται νέα προσπάθεια.',ar:'تعذّر استلام بعض الرسائل حتى الآن. تجري إعادة المحاولة.'})[lang]||'Some messages could not be received yet. Retrying.')}},
+   incomingFailure:pending=>{assertActive();if(!pending){noticeAt=0;receiveFailureSince=0;return}const now=Date.now();if(!receiveFailureSince)receiveFailureSince=now;if(!document.hidden&&now-receiveFailureSince>=12000&&now-noticeAt>=60000){noticeAt=now;toast(({ru:'Некоторые сообщения пока не удалось получить. Повторяем попытки.',hy:'Որոշ հաղորդագրություններ դեռ չեն ստացվել։ Կրկին փորձում ենք։',el:'Ορισμένα μηνύματα δεν έχουν ληφθεί ακόμη. Γίνεται νέα προσπάθεια.',ar:'تعذّر استلام بعض الرسائل حتى الآن. تجري إعادة المحاولة.'})[lang]||'Some messages could not be received yet. Retrying.')}},
    read:async k=>{assertActive();return structuredClone(msgs(k))},
    write:async(k,rows)=>{assertActive();if(!k.split('::').includes(owner))throw Error('Wrong account');const i=chatIdx();if(!i.includes(k)){i.push(k);saveIdx(i)}saveMsgs(k,rows);clearTimeout(MSGQ[k]);delete MSGQ[k];if(!await persistMsgs(k))throw Error('Message was not saved');assertActive()},
    // A new/confirmed simple text is durable in the encrypted account vault.
@@ -81,13 +81,13 @@
         if(!live())return;
         let cooldown=20000;
         if(supported){if(root.AreVConnectionInfo)root.AreVConnectionInfo.receiveMode='wait';waitingMode=true;const laneController=new AbortController(),abort=()=>laneController.abort();signal.addEventListener('abort',abort,{once:true});
-          const lane=async kind=>{while(live()&&!laneController.signal.aborted){const before=Date.now();const count=await bridge.poll({lane:kind,signal:laneController.signal,onMeta:meta});if(root.AreVConnectionInfo)root.AreVConnectionInfo['recv_'+kind]=Date.now();if(!count&&Date.now()-before<150)await new Promise(r=>setTimeout(r,150))}};
+          const lane=async kind=>{while(live()&&!laneController.signal.aborted){const before=Date.now();const count=await bridge.poll({lane:kind,signal:laneController.signal,onMeta:meta,backgroundAcks:true,onAckError:handleDenial});if(root.AreVConnectionInfo)root.AreVConnectionInfo['recv_'+kind]=Date.now();if(!count&&Date.now()-before<350)await new Promise(r=>setTimeout(r,350))}};
           const tasks=['call','chat'].map(kind=>lane(kind).catch(async e=>{if(!laneController.signal.aborted){if(e?.httpStatus===429||e?.status===429||e?.code==='realtime_busy')cooldown=30000;laneController.abort();if(live())await handleDenial(e)}}));
           await Promise.allSettled(tasks);signal.removeEventListener('abort',abort);waitingMode=false;if(!live())return;
         }
         retryAt=Date.now()+cooldown;
       }
-      try{if(root.AreVConnectionInfo)root.AreVConnectionInfo.receiveMode=callTraffic()?'call-poll':'fallback-poll';await bridge.poll({signal,onMeta:meta});if(root.AreVConnectionInfo)root.AreVConnectionInfo.recv_all=Date.now();backoff=0}catch(e){if(!live())return;await handleDenial(e);backoff=Math.min(30000,Math.max(callTraffic()?400:1000,backoff*2))}
+      try{if(root.AreVConnectionInfo)root.AreVConnectionInfo.receiveMode=callTraffic()?'call-poll':'fallback-poll';await bridge.poll({signal,onMeta:meta,backgroundAcks:true,onAckError:handleDenial});if(root.AreVConnectionInfo)root.AreVConnectionInfo.recv_all=Date.now();backoff=0}catch(e){if(!live())return;await handleDenial(e);backoff=Math.min(30000,Math.max(callTraffic()?400:1000,backoff*2))}
       if(live())await pause(Math.max(backoff,callTraffic()?500:document.hidden?6000:view==='chat'?350:1000));
     }
   };

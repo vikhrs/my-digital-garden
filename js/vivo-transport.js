@@ -68,27 +68,43 @@
   // The delivery queue may contain an expired peer, an unreadable envelope,
   // or a local write failure. None of those should stop delivery of unrelated
   // messages. Never ACK failed/unverified envelopes; retry them separately.
-  const failedIncomingLanes=new Map();
+  const failedIncomingLanes=new Map(),receiptQueue=new Map(),receiptDone=new Map();let receiptTimer=null,receiptActive=0;
+  const receiptAuthDenied=e=>['device_revoked_or_invalid','device_required','account_suspended','persistent_session_revoked'].includes(e?.code)||e?.httpStatus===401||e?.status===401||e?.message==='API: HTTP 401';
+  // Delivery receipts are retried separately after the encrypted message has
+  // durably committed. A slow receipt must not stop the next inbox wait or
+  // report a message already on screen as an incoming failure.
+  function pumpReceipts(){
+   if(closed)return;clearTimeout(receiptTimer);receiptTimer=null;
+   const now=Date.now();for(const [id,at] of receiptDone)if(now-at>60000)receiptDone.delete(id);
+   for(const item of receiptQueue.values()){
+    if(receiptActive>=4)break;if(item.running||item.retryAt>now)continue;
+    item.running=true;receiptActive++;
+    void req('/v6/messages/ack',{id:item.id,localStored:true}).then(()=>{if(closed)return;receiptQueue.delete(item.id);receiptDone.set(item.id,Date.now());while(receiptDone.size>512)receiptDone.delete(receiptDone.keys().next().value)},e=>{if(closed)return;if(receiptAuthDenied(e)){receiptQueue.delete(item.id);void Promise.resolve().then(()=>item.onError?.(e)).catch(()=>{});return}if(e?.httpStatus===404||e?.status===404){receiptQueue.delete(item.id);return}item.attempts++;item.retryAt=Date.now()+Math.min(30000,1000*2**Math.min(item.attempts-1,5))}).finally(()=>{item.running=false;receiptActive--;if(!closed)pumpReceipts()});
+   }
+   if(receiptActive<4){const waiting=[...receiptQueue.values()].filter(item=>!item.running);if(waiting.length)receiptTimer=setTimeout(pumpReceipts,Math.max(25,Math.min(...waiting.map(item=>item.retryAt))-Date.now()))}
+  }
+  function queueReceipt(id,onError){if(receiptDone.has(id)||receiptQueue.has(id))return true;if(receiptQueue.size>=256)return false;receiptQueue.set(id,{id,onError,attempts:0,retryAt:Date.now(),running:false});pumpReceipts();return true}
   async function poll(onMessage,onFailure,options={}){
    if(typeof onMessage!=='function')throw Error('A durable incoming message handler is required');
    const lane=options.lane||'all',path=lane==='call'?'/v6/messages/wait-call':lane==='chat'?'/v6/messages/wait-chat':'/v6/messages/poll';let failedIncoming=failedIncomingLanes.get(lane);if(!failedIncoming){failedIncoming=new Map();failedIncomingLanes.set(lane,failedIncoming)}
    const r=await req(path,undefined,{signal:options.signal});if(!Array.isArray(r.messages))throw Error('Invalid message response');if(typeof options.onMeta==='function')void Promise.resolve(options.onMeta(r)).catch(()=>{});
-   const reporting=typeof onFailure==='function',seen=new Set(r.messages.map(m=>m?.id));for(const key of failedIncoming.keys())if(!seen.has(key))failedIncoming.delete(key);
+   const reporting=typeof onFailure==='function',background=options.backgroundAcks===true,seen=new Set(r.messages.map(m=>m?.id));for(const key of failedIncoming.keys())if(!seen.has(key))failedIncoming.delete(key);
    let count=0,pending=0,firstError,denial;const acks=[];
    const failed=(e,key,previous)=>{assertActive();if(['device_revoked_or_invalid','device_required','account_suspended','persistent_session_revoked'].includes(e?.code)||e?.httpStatus===401||e?.status===401||e?.message==='API: HTTP 401'){denial=e;return}pending++;if(!firstError)firstError=e;if(reporting&&typeof key==='string'){const attempts=(previous?.attempts||0)+1;failedIncoming.set(key,{attempts,retryAt:Date.now()+Math.min(30000,1000*2**Math.min(5,attempts-1))})}};
    const flushAcks=async()=>{await Promise.allSettled(acks.splice(0));if(denial)throw denial};
    const batch=lane==='all'?[...r.messages].sort((a,b)=>Number(['invite','signal'].includes(b.kind))-Number(['invite','signal'].includes(a.kind))):r.messages;
    for(const m of batch){
     assertActive();const key=m?.id,previous=failedIncoming.get(key);
-    if(reporting&&previous?.retryAt>Date.now()){pending++;continue}
+    if(background&&(receiptQueue.has(key)||receiptDone.has(key))){failedIncoming.delete(key);continue}if(reporting&&previous?.retryAt>Date.now()){pending++;continue}
     try{
      if(!m?.id||!m.clientId||!m.from||m.to!==id||m.from===id)throw Error('Unrelated message rejected');
      const inline=r.peers&&Object.hasOwn(r.peers,m.from)?r.peers[m.from]:null;if(inline&&inline.id!==m.from)throw Error('Unexpected profile identity');const p=inline?await peer(inline,true):await byId(m.from),text=await decrypt(await keyFor(p),m);assertActive();
      await onMessage({...m,peer:p,text});assertActive();
-     // The call UI has already consumed the authenticated signal. Do not hold
-     // the following hangup/answer behind an earlier ICE acknowledgement.
-     const ack=()=>req('/v6/messages/ack',{id:m.id,localStored:true}).then(()=>{failedIncoming.delete(key);count++},e=>failed(e,key,previous));
-     if(lane==='call'||lane==='all'&&['invite','signal'].includes(m.kind)){acks.push(ack());if(acks.length>=4)await flushAcks()}else {await ack();if(denial)throw denial}
+     if(background&&queueReceipt(m.id,options.onAckError)){failedIncoming.delete(key);count++;continue}
+     // The default API still waits for confirmed ACKs. Even in this mode,
+     // acknowledge a bounded batch concurrently, after local storage.
+     const ack=()=>req('/v6/messages/ack',{id:m.id,localStored:true}).then(()=>{failedIncoming.delete(key);count++},e=>{if(background&&!receiptAuthDenied(e))return;failed(e,key,previous)});
+     acks.push(ack());if(acks.length>=4)await flushAcks()
     }catch(e){failed(e,key,previous);if(denial){await Promise.allSettled(acks);throw denial}}
    }
    await flushAcks();
@@ -97,7 +113,7 @@
   }
   async function favoritesKey(){assertActive();const pub=await crypto.subtle.importKey('jwk',publicKey(identity.publicKey||profile.publicKey||{}),{name:'ECDH',namedCurve:'P-256'},false,[]),raw=await crypto.subtle.deriveBits({name:'ECDH',public:pub},identity.privateKey,256),material=await crypto.subtle.importKey('raw',raw,'HKDF',false,['deriveKey']);return crypto.subtle.deriveKey({name:'HKDF',hash:'SHA-256',salt:te.encode('arevchat-favorites-f1'),info:te.encode(id)},material,{name:'AES-GCM',length:256},false,['encrypt','decrypt'])}
   async function storyWrapKey(peerId){const key=peerId===id?await favoritesKey():await keyFor(await byId(peerId));return key}
-  return Object.freeze({setCapabilities(c){fastPeer=c?.recipientKeyCheck===true&&c?.inlinePeer===true},recipient,prepareControl,favoritesKey,storyWrapKey,safetyNumber,verifySafetyNumber,profile:Object.freeze({id:profile.id,username:profile.username,name:profile.name||profile.username,createdAt:profile.created_at||null}),lookup,search,byId,clientId,deliver,poll,uploadMedia,downloadMedia,request:req,close(){closed=true;cache.clear();flights.clear();failedIncomingLanes.clear()}})
+  return Object.freeze({setCapabilities(c){fastPeer=c?.recipientKeyCheck===true&&c?.inlinePeer===true},recipient,prepareControl,favoritesKey,storyWrapKey,safetyNumber,verifySafetyNumber,profile:Object.freeze({id:profile.id,username:profile.username,name:profile.name||profile.username,createdAt:profile.created_at||null}),lookup,search,byId,clientId,deliver,poll,uploadMedia,downloadMedia,request:req,close(){closed=true;clearTimeout(receiptTimer);receiptQueue.clear();receiptDone.clear();cache.clear();flights.clear();failedIncomingLanes.clear()}})
  }
  let current=null,connectionGeneration=0;
  function disconnect(){connectionGeneration++;current?.close();current=null}
