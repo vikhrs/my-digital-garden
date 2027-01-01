@@ -1674,6 +1674,11 @@ html[data-theme] body #app #screen.chatv .arev-chat-head-actions>button.ibtn:foc
 html[data-theme] body #app #screen.chatv .arev-chat-head-profile{gap:8px!important;padding-inline:0!important}
 @media(min-width:360px){html[data-theme] body #app #screen.chatv .arev-chat-head-actions>button.ibtn{flex-basis:44px!important;width:44px!important;min-width:44px!important}}
 @media(max-width:342px){html[data-theme] body #app #screen.chatv .arev-chat-head>.bar{gap:3px!important}.arev-chat-head-profile{gap:5px!important}}
+/* A one-action system header keeps the same horizontal capsule as a peer
+   chat, without rendering empty call slots or shrinking the touch target. */
+html[data-theme] body #app #screen.chatv .arev-chat-head-actions.is-special>button.ibtn[data-act="chatMenu"]{flex:0 0 68px!important;width:68px!important;min-width:68px!important;max-width:68px!important}
+@media(max-width:342px){html[data-theme] body #app #screen.chatv .arev-chat-head-actions.is-special>button.ibtn[data-act="chatMenu"]{flex:0 0 60px!important;width:60px!important;min-width:60px!important;max-width:60px!important}}
+
 
 /* Bottom attachment tray replaces the keyboard: same chat surface and real actions. */
 html[data-theme] body #app #screen.chatv .arev-chat-head>.bar>button.ibtn[data-act="backChats"]{width:44px!important;height:44px!important;min-width:44px!important;min-height:44px!important;max-width:44px!important;max-height:44px!important;flex:0 0 44px!important;border-radius:50%!important;padding:0!important}
