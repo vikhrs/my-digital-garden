@@ -8,7 +8,7 @@ await a.evaluate(async()=>{
  db.bobby={peer:true,hash:'peer:',publicId:p.id,publicName:'bobby',nick:'Very long profile name that should truncate its own text, not the avatar or controls',t:Date.now()};saveUsers(db);
  localStorage['psLS_'+me]=JSON.stringify({bobby:Date.now()-3*3600000});
 });
-const themes=['winter','graphite','ocean','violet','sand','ruby'],entries=['bobby','system','favorites'];let count=0;
+const themes=['winter','red','blue','cyan','pink','yellow','green','purple'],entries=['bobby','system','favorites'];let count=0;
 for(const width of [320,390]){
  await a.setViewportSize({width,height:844});
  for(const mode of ['dark','light'])for(const appearance of themes){
@@ -18,13 +18,13 @@ for(const width of [320,390]){
    for(const kind of ['bobby','system','favorites']){
     const who=kind==='system'?SYSU:kind==='favorites'?me:'bobby';
     openChat(ckey(me,who));const head=$('#screen .arev-chat-head'),bar=head.querySelector('.bar'),profile=head.querySelector('.arev-chat-head-profile'),copy=head.querySelector('.arev-chat-head-copy'),name=head.querySelector('#chatHeadName'),status=head.querySelector('#onl'),av=profile.querySelector('.av'),badge=profile.querySelector('.vb'),buttons=[...bar.querySelectorAll('button')],visible=buttons.filter(b=>getComputedStyle(b).display!=='none'),r=x=>x.getBoundingClientRect();
-    const expected=who===SYSU?t('sysSub'):who===me?t('favSub'):seenText(who);
-    out.push({kind,visible:visible.map(b=>b.dataset.act),labels:visible.map(b=>b.getAttribute('aria-label')),bounds:[...visible,profile,copy,av,...(badge?[badge]:[])].every(x=>r(x).left>=r(bar).left-1&&r(x).right<=r(bar).right+1),copyFits:r(copy).right<=r(profile).right+1,validName:name.textContent===(who===me?t('favT'):nickOf(who)),nameTitle:name.title===(who===me?t('favT'):nickOf(who)),status:status.textContent,expected,statusTitle:status.title,badge:who!==SYSU||!!badge,role:profile.getAttribute('role'),height:r(head).height,edge:getComputedStyle(head).borderBottomWidth,shadow:getComputedStyle(head).boxShadow,overflow:document.documentElement.scrollWidth>document.documentElement.clientWidth+1});
+    const actions=head.querySelector('.arev-chat-head-actions'),back=head.querySelector('[data-act=backChats]');const expected=who===SYSU?t('sysSub'):who===me?t('favSub'):(seenText(who)||(!users()[who]?.vivoSeenChecked&&window.AreVOriginalBindings?.active()?arevStatusUnknown():''));
+    out.push({kind,pills:!!actions&&getComputedStyle(actions).borderRadius==='999px'&&getComputedStyle(back).borderRadius==='999px'&&r(actions).width>0&&visible.filter(x=>x!==back).every(x=>r(x).left>=r(actions).left-1&&r(x).right<=r(actions).right+1),visible:visible.map(b=>b.dataset.act),labels:visible.map(b=>b.getAttribute('aria-label')),bounds:[...visible,profile,copy,av,...(badge?[badge]:[])].every(x=>r(x).left>=r(bar).left-1&&r(x).right<=r(bar).right+1),copyFits:r(copy).right<=r(profile).right+1,validName:name.textContent===(who===me?t('favT'):nickOf(who)),nameTitle:name.title===(who===me?t('favT'):nickOf(who)),status:status.textContent,expected,statusTitle:status.title,badge:who!==SYSU||!!badge,role:profile.getAttribute('role'),height:r(head).height,edge:getComputedStyle(head).borderBottomWidth,shadow:getComputedStyle(head).boxShadow,overflow:document.documentElement.scrollWidth>document.documentElement.clientWidth+1});
    }
    return out;
   },{mode,appearance});
   for(const x of checks){
-   assert(x.bounds&&x.copyFits&&!x.overflow,JSON.stringify({width,mode,appearance,x}));
+   assert(x.pills&&x.bounds&&x.copyFits&&!x.overflow,JSON.stringify({width,mode,appearance,x}));
    assert(x.validName&&x.nameTitle&&x.badge);assert.equal(x.status,x.expected);assert.equal(x.statusTitle,x.expected);
    assert(x.labels.every(Boolean));assert.deepEqual(x.visible,x.kind==='bobby'?['backChats','callA','callV','chatMenu']:['backChats','chatMenu']);assert.equal(x.role,x.kind==='bobby'?'button':null);
    assert.equal(x.edge,'0px','No hard header divider');assert.notEqual(x.shadow,'none','Soft depth edge');assert(x.height<=78,'unexpectedly tall header '+JSON.stringify(x));count++;

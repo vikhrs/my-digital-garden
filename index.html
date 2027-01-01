@@ -3,8 +3,8 @@
 <head>
 <script>
 // Set the actual appearance before any legacy styles or markup can be painted.
-(()=>{const root=document.documentElement,native=typeof window.AndroidHost?.launchShellRendered==='function';let appearance='green',mode='dark';
- try{const saved=localStorage.getItem('arevAppearance'),retired={"winter":"green","ruby":"pink","aurora":"cyan","sunset":"yellow","lagoon":"green","nebula":"purple","graphite":"blue","ocean":"blue","violet":"purple","sand":"yellow"};if(["red","blue","cyan","pink","yellow","green","purple"].includes(saved))appearance=saved;else if(Object.hasOwn(retired,saved)){appearance=retired[saved];localStorage.setItem('arevAppearance',appearance)}
+(()=>{const root=document.documentElement,native=typeof window.AndroidHost?.launchShellRendered==='function';let appearance='winter',mode='dark';
+ try{const saved=localStorage.getItem('arevAppearance'),retired={"ruby":"pink","aurora":"cyan","sunset":"yellow","lagoon":"green","nebula":"purple","graphite":"blue","ocean":"blue","violet":"purple","sand":"yellow"};if(["winter","red","blue","cyan","pink","yellow","green","purple"].includes(saved))appearance=saved;else if(Object.hasOwn(retired,saved)){appearance=retired[saved];localStorage.setItem('arevAppearance',appearance)}
   const savedMode=localStorage.getItem('psTheme');if(!native&&['dark','light'].includes(savedMode))mode=savedMode;
  }catch(e){}
  root.dataset.appearance=appearance;root.dataset.theme=mode;window.__arevInitialTheme=mode;
@@ -28,6 +28,8 @@
 </script>
 <style id="arevFirstPaint">
 /* Critical palette, kept in sync with aurora.css. No web splash artwork. */
+html.arev-theme-pending[data-theme="dark"][data-appearance="winter"]{--arev-first-bg:#06110e;--arev-first-wash:#1d523b;--arev-first-text:#fff7e6}
+html.arev-theme-pending[data-theme="light"][data-appearance="winter"]{--arev-first-bg:#f8f3e7;--arev-first-wash:#dbe9d8;--arev-first-text:#18352a}
 html.arev-theme-pending[data-theme="dark"][data-appearance="red"]{--arev-first-bg:#100708;--arev-first-wash:#4a1015;--arev-first-text:#fff0ef;--arev-first-wash2:#290f28}
 html.arev-theme-pending[data-theme="light"][data-appearance="red"]{--arev-first-bg:#fff5f4;--arev-first-wash:#f8d5d1;--arev-first-text:#4a1f22;--arev-first-wash2:#f6e2eb}
 html.arev-theme-pending[data-theme="dark"][data-appearance="blue"]{--arev-first-bg:#07121e;--arev-first-wash:#174472;--arev-first-text:#eff8ff;--arev-first-wash2:#101b40}
@@ -49,7 +51,7 @@ html.arev-web.arev-theme-pending body > :not(#arevThemeRetry):not(script):not(st
 html.arev-web.arev-theme-pending #auth,html.arev-web.arev-theme-pending #app,html.arev-web.arev-theme-pending #auth *,html.arev-web.arev-theme-pending #app * {visibility:hidden!important}
 #arevThemeRetry {position:fixed;inset:auto 16px 24px;z-index:2147483647;min-height:44px;background:var(--arev-first-bg);color:var(--arev-first-text);border:1px solid currentColor;border-radius:22px;padding:12px;font:500 14px system-ui;cursor:pointer}
 </style>
-<link rel="preload" as="style" href="js/aurora.css?v=260-messenger">
+<link rel="preload" as="style" href="js/aurora.css?v=261-messenger">
 <script>
 if(location.protocol==='http:'&&location.hostname==='web.arevchat.com'){
  document.documentElement.style.display='none';
@@ -500,8 +502,8 @@ html body .bubble.me:not(.sysm):not([data-mid]){background:linear-gradient(180de
 #composer textarea#cIn{flex:1;min-width:0;margin:0;resize:none;overflow-y:auto;height:44px;min-height:44px;max-height:128px;line-height:20px;padding:12px 14px;box-sizing:border-box;font:inherit;font-size:16px;color:var(--text);background:transparent!important;border:0!important;border-radius:22px!important;outline:0!important;box-shadow:none!important;-webkit-appearance:none;appearance:none;scrollbar-width:none}
 #composer textarea#cIn::-webkit-scrollbar{display:none}
 
-#composer #recCB{touch-action:manipulation}
-#composer.hasT #recCB,#composer.hasT #recVB{display:none!important}
+#composer #recVB{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#composer.hasT #recVB{display:none!important}
 #composer:not(.hasT) #sendB{display:none!important}
 .mtx{white-space:pre-wrap}
 </style>
@@ -849,19 +851,19 @@ if(typeof window.AndroidHost?.launchShellRendered==='function'){
   </div>
   </section>
   <script defer src="js/vivo-device-vault.js?v=230-messenger"></script>
-  <script defer src="js/vivo-transport.js?v=260-messenger"></script>
-  <script defer src="js/vivo-original-chat.js?v=260-messenger"></script>
+  <script defer src="js/vivo-transport.js?v=261-messenger"></script>
+  <script defer src="js/vivo-original-chat.js?v=261-messenger"></script>
   <script defer src="js/vivo-original-settings.js?v=209-profile-rewards"></script>
   <script defer src="js/vivo-original-gifts.js?v=210-ticket-confirmation"></script>
   <script defer src="js/vivo-original-stories.js?v=original-vivo-1"></script>
   <script defer src="js/vivo-original-favorites.js?v=215-local-history"></script>
   <script defer src="js/vivo-tab-sync.js?v=241-messenger"></script>
-  <script defer src="js/vivo-original-bindings.js?v=260-messenger"></script>
+  <script defer src="js/vivo-original-bindings.js?v=261-messenger"></script>
   <script defer src="js/vivo-original-backup.js?v=212-chat-data"></script>
   <script defer src="js/vivo-original-backup-ui.js?v=231-messenger"></script>
   <script defer src="js/vivo-original-push.js?v=original-vivo-1"></script>
   <script defer src="js/vivo-persistent-session.js?v=207-persistent-session"></script>
-  <script defer src="js/vivo-auth.js?v=260-messenger"></script>
+  <script defer src="js/vivo-auth.js?v=261-messenger"></script>
 </div>
 <div class="card hidden" id="pageReg" inert style="display:none!important">
   <div class="logo">ArevChat</div><div class="sub" data-t="register"></div>
@@ -881,7 +883,7 @@ if(typeof window.AndroidHost?.launchShellRendered==='function'){
   <header><div class="logo" id="arevSectionTitle" data-nt>Chat</div><button id="backupChatMenu" class="ibtn" type="button" aria-label="Menu" data-act="backupMenu" style="margin-left:auto;display:none"><svg class="i" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="12" cy="19" r="1.7"/></svg></button><div id="meAv"></div></header>
   <div id="screen"></div>
   <div id="rpBar" style="display:none"><div class="rpq"><b id="rpN"></b><span id="rpX"></span></div><button class="ibtn" data-act="rpCancel">✕</button></div>
-  <div id="composer"><button type="button" class="ibtn" data-act="attach" id="attB" aria-haspopup="true"><span id="attIc"></span></button><input type="file" id="attIn" accept="image/*,video/*" style="display:none"><textarea id="cIn" data-p="message" maxlength="1500" rows="1" enterkeyhint="enter" autocapitalize="sentences"></textarea><button class="ibtn" data-act="sched" id="schedB" title="Scheduled send"></button><button class="ibtn" data-act="recCircle" id="recCB"></button><button class="ibtn" data-act="recVoice" id="recVB"></button><button type="button" class="ibtn accent" data-act="send" id="sendB"></button></div>
+  <div id="composer"><button type="button" class="ibtn" data-act="attach" id="attB" aria-haspopup="true"><span id="attIc"></span></button><input type="file" id="attIn" accept="image/*,video/*" style="display:none"><textarea id="cIn" data-p="message" maxlength="1500" rows="1" enterkeyhint="enter" autocapitalize="sentences"></textarea><button type="button" class="ibtn" id="recVB" data-record-mode="voice"></button><button type="button" class="ibtn accent" data-act="send" id="sendB"></button></div>
   <nav>
     <button class="nb" data-view="chats"></button>
     <button class="nb" data-view="profile"></button>
@@ -1136,7 +1138,7 @@ function syncWorkerLocale(){try{const sw=navigator.serviceWorker;if(!sw)return;c
 function applyAll(){syncWorkerLocale();updateSectionTitle();try{fixSysLang()}catch(e){}document.documentElement.dataset.theme=theme;(function(){var f=appFont,id='gf_'+f.replace(/\W/g,'');if(!document.getElementById(id)){var l=document.createElement('link');l.id=id;l.rel='stylesheet';l.href='https://fonts.googleapis.com/css2?family='+encodeURIComponent(f).replace(/%20/g,'+')+':wght@400;500;600;700;800&display=swap';document.head.appendChild(l)}document.documentElement.style.setProperty('--font',"'"+f+"','Noto Sans Armenian','Noto Sans Arabic',system-ui,sans-serif")})();applyCustom();document.documentElement.lang=lang;document.documentElement.dir=RTL.includes(lang)?'rtl':'ltr';window.AreVAuthLanguageChanged?.();
 $$('[data-t]').forEach(e=>e.textContent=t(e.dataset.t));$$('[data-p]').forEach(e=>e.placeholder=t(e.dataset.p));
 $$('.nb').forEach(b=>b.innerHTML=ic({chats:'chat',mesh:'mesh',profile:'user',settings:'gear'}[b.dataset.view]));
-$('#sendB').innerHTML=ic('send');if($('#schedB'))$('#schedB').innerHTML=ic('clock');if($('#attIc'))$('#attIc').innerHTML=ic('clip');$('#attB').setAttribute('aria-label',X('Attach'));$('#recVB').innerHTML=ic('mic');$('#recCB').innerHTML=ic('cam');$('#recX').innerHTML=ic('close');$('#recS').innerHTML=ic('send');}
+$('#sendB').innerHTML=ic('send');if($('#schedB'))$('#schedB').innerHTML=ic('clock');if($('#attIc'))$('#attIc').innerHTML=ic('plus');$('#attB').setAttribute('aria-label',X('Attach'));paintRecordButton();$('#recX').innerHTML=ic('close');$('#recS').innerHTML=ic('send');}
 
 let supabaseClient=null;
 function getSupabase(){throw Error('Legacy server is disabled during Vivo migration')}
@@ -1244,7 +1246,7 @@ function goRestore(){let v='chats',c='',scroll=null;try{const key=arevRouteKey()
 document.addEventListener('scroll',e=>{if(e.target!==$('#screen')&&e.target!==$('#ml'))return;if(arevRestoringView||window.__arevOriginalPreview)return;clearTimeout(arevRouteScrollTimer);arevRouteScrollTimer=setTimeout(saveArevRoute,150)},{capture:true,passive:true});window.addEventListener('pagehide',saveArevRoute);
 // The four nav views share #screen. Reset its scroll only on explicit navigation, not on live redraws.
 function resetSectionScroll(){const sc=$('#screen');if(!sc)return;try{sc.scrollTo({top:0,left:0,behavior:'instant'})}catch(_){}if(sc.scrollTop)sc.scrollTop=0;if(sc.scrollLeft)sc.scrollLeft=0}
-function go(v){arevResetBack();if(view==='chat')cancelCircleRequest();closeScheduledCapture();try{drfSave()}catch(e){}try{localStorage.gView=v;localStorage.removeItem('gChat')}catch(e){}resetSectionScroll();view=v;chat=null;resetChatUI();$$('.nb').forEach(b=>b.classList.toggle('on',b.dataset.view===v));try{window.__navSync&&window.__navSync()}catch(e){}render();resetSectionScroll();saveArevRoute();requestAnimationFrame(()=>{if(view!==v)return;try{window.__navSync?.()}catch(e){}if(v!=='chats')try{drfPaint()}catch(e){} })}
+function go(v){window.arevCancelRecordGesture?.();arevResetBack();if(view==='chat')cancelCircleRequest();closeScheduledCapture();try{drfSave()}catch(e){}try{localStorage.gView=v;localStorage.removeItem('gChat')}catch(e){}resetSectionScroll();view=v;chat=null;resetChatUI();$$('.nb').forEach(b=>b.classList.toggle('on',b.dataset.view===v));try{window.__navSync&&window.__navSync()}catch(e){}render();resetSectionScroll();saveArevRoute();requestAnimationFrame(()=>{if(view!==v)return;try{window.__navSync?.()}catch(e){}if(v!=='chats')try{drfPaint()}catch(e){} })}
 const grads=['#ff6b6b,#7c5cff','#00e5ff,#2b5cff','#ffb347,#ff5d7a','#7cf29a,#0ea5a5','#b06bff,#ff5da2','#37c8ff,#1c2b7a'];
 const gr=id=>grads[[...String(id)].reduce((a,c)=>a+c.charCodeAt(0),0)%grads.length];
 const avg=p=>{const v=Object.values(p.ratings||{});return v.length?(v.reduce((a,b)=>a+b,0)/v.length):0};
@@ -1351,7 +1353,7 @@ function drfWrite(k,v){const p=drfPrefix();if(!arevGenerationSince()){const o=dr
 function drfSave(){try{if(!chat||view!=='chat'||window.__arevOriginalPreview||arevRestoringView)return;drfWrite(chat,$('#cIn')?.value||'')}catch(e){}}
 function drfPaint(){try{const all=drfAll();document.querySelectorAll('#clist .chat[data-chat]').forEach(d=>{const k=d.dataset.chat,sm=d.querySelector('small');if(!sm)return;if(sm.dataset.snip===undefined)sm.dataset.snip=sm.innerHTML;const dv=all[k];if(dv&&String(dv).trim()){sm.innerHTML='<span class="drfw"><span class="drf">'+esc(AT('Черновик','Draft'))+':</span> '+esc(String(dv).slice(0,40))+'</span>'}else if(sm.dataset.snip!==undefined){sm.innerHTML=sm.dataset.snip}})}catch(e){}}
 function drfSet(k){try{const el=$('#cIn');if(!el||view!=='chat'||chat!==k)return;const v=drfAll()[k]||'';el.value=v;if(v){try{el.setSelectionRange(v.length,v.length)}catch(e){}}window.arevComposerResize?.()}catch(e){}}
-function openChat(k){if(!me||!k||window.arevAccount.hidden(peerOf(k),users()[peerOf(k)]))return;arevResetBack();if(k!==chat){cancelCircleRequest();closeScheduledCapture()}try{drfSave()}catch(e){}
+function openChat(k){if(!me||!k||window.arevAccount.hidden(peerOf(k),users()[peerOf(k)]))return;arevResetBack();if(k!==chat){window.arevCancelRecordGesture?.();cancelCircleRequest();closeScheduledCapture()}try{drfSave()}catch(e){}
 try{setReply(null)}catch(e){}try{localStorage.gChat=k;localStorage.gChatMe=me}catch(e){}resetSectionScroll();chat=k;view='chat';render();resetSectionScroll();saveArevRoute();drfSet(k)}
 function peerOf(k){return k.split('::').find(x=>x!==me)||me}
 function isOnline(u){return !!(conns[u]&&conns[u].open)}
@@ -1361,7 +1363,7 @@ function preview(m){if(m.kind==='call'){const o=m.dir==='out';return '📞 '+(o?
 if(m.mid)return {voice:t('lblVoice'),circle:t('lblCircle'),video:t('lblVideo')}[m.kind]||(m.kind==='file'?'📎 '+(m.name||X('File')):t('lblPhoto'));return m.text||''}
 function chatHeaderTitle(peer){const name=peer===me?t('favT'):nickOf(peer);return `<span id="chatHeadName" class="arev-chat-head-name" title="${esc(name)}"><bdi>${esc(name)}</bdi></span>${peer===me?'':vb(peer)}`}
 function renderChat(){window.__cq='';try{fixSysLang()}catch(e){}const s=$('#screen'),peer=peerOf(chat),special=peer===SYSU||peer===me,backLabel=({ru:'Назад',hy:'Հետ',el:'Πίσω',ar:'رجوع'})[lang]||'Back',menuLabel=({ru:'Меню чата',hy:'Զրույցի ընտրացանկ',el:'Μενού συνομιλίας',ar:'قائمة الدردشة'})[lang]||'Chat menu';s.className='chatv';
-s.innerHTML=`<div class="chead arev-chat-head"><div class="bar"><button type="button" class="ibtn" data-act="backChats" aria-label="${esc(backLabel)}" title="${esc(backLabel)}">${ic('back')}</button><div class="arev-chat-head-profile"${special?'':' role="button" tabindex="0" data-act="contact" data-id="'+esc(peer)+'" aria-labelledby="chatHeadName" aria-describedby="onl"'}>${peer===me?favAv(38):av(peer,38)}<div class="arev-chat-head-copy"><b>${chatHeaderTitle(peer)}</b><div class="sub" id="onl">${esc(seenText(peer))}</div></div></div><button type="button" class="ibtn" data-act="callA" aria-label="${esc(t('callAud'))}" title="${esc(t('callAud'))}"${special?' style="display:none"':''}>${ic('phone')}</button><button type="button" class="ibtn" data-act="callV" aria-label="${esc(t('callVid'))}" title="${esc(t('callVid'))}"${special?' style="display:none"':''}>${ic('cam')}</button><button type="button" class="ibtn" data-act="chatMenu" data-id="${esc(chat)}" aria-label="${esc(menuLabel)}" title="${esc(menuLabel)}"><span aria-hidden="true">⋮</span></button></div><div id="pinbar"></div></div><div id="ml"></div><div id="restr" class="restr"></div>`;
+s.innerHTML=`<div class="chead arev-chat-head"><div class="bar"><button type="button" class="ibtn" data-act="backChats" aria-label="${esc(backLabel)}" title="${esc(backLabel)}">${ic('back')}</button><div class="arev-chat-head-profile"${special?'':' role="button" tabindex="0" data-act="contact" data-id="'+esc(peer)+'" aria-labelledby="chatHeadName" aria-describedby="onl"'}>${peer===me?favAv(38):av(peer,38)}<div class="arev-chat-head-copy"><b>${chatHeaderTitle(peer)}</b><div class="sub" id="onl">${esc(seenText(peer))}</div></div></div><span class="arev-chat-head-actions${special?' is-special':''}"><button type="button" class="ibtn" data-act="callA" aria-label="${esc(t('callAud'))}" title="${esc(t('callAud'))}"${special?' style="display:none"':''}>${ic('phone')}</button><button type="button" class="ibtn" data-act="callV" aria-label="${esc(t('callVid'))}" title="${esc(t('callVid'))}"${special?' style="display:none"':''}>${ic('cam')}</button><button type="button" class="ibtn" data-act="chatMenu" data-id="${esc(chat)}" aria-label="${esc(menuLabel)}" title="${esc(menuLabel)}"><span aria-hidden="true">⋮</span></button></span></div><div id="pinbar"></div></div><div id="ml"></div><div id="restr" class="restr"></div>`;
 const profile=s.querySelector('.arev-chat-head-profile[data-act="contact"]');if(profile)profile.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();profile.click()}});
 drawMsgs();markRead(chat);chatState();window.AreVWakeDelivery?.();if(peer!==SYSU&&peer!==me&&window.AreVOriginalBindings?.active())void ensureRtcConfig();try{if(peer!==SYSU&&peer!==me){pubX({t:'lsreq',from:me,to:peer},peer);pull()}}catch(e){}}
 function lkF(s){return String(s).split(/(<[^>]*>)/).map(p=>p.charAt(0)==='<'?p:p.replace(/\bhttps?:\/\/[^\s<]+[^\s<.,;:!?)\]]/gi,u=>'<a class="mlink" href="'+u+'" data-u="'+u+'">'+u+'</a>')).join('')}
@@ -2893,10 +2895,16 @@ if(view==='chat'&&chat===k&&!document.hidden){drawMsgs();markRead(k)}else{if(!ol
   void notifyPrivatePhoto(nickOf(u),preview({kind:o.kind,mid:1}),msgNotificationTag(u,o.id),new Blob([pt],{type:o.mime}));
 }else notifyLocal(nickOf(u),preview({kind:o.kind,mid:1}),msgNotificationTag(u,o.id))}if(view==='chats')drawChatList();updateNavBadge()}}}catch(e){if(evId)delete seen[evId];if(!String(url).startsWith('rtc:')&&owner===me&&relay===fam&&attempt<3&&mediaReadRetries<12){mediaReadRetries++;setTimeout(()=>{mediaReadRetries--;if(owner===me&&relay===fam)void recvMedia(o,url,evId,old,arrival,attempt+1,peerIdentity)},[900,2400,6000][attempt])}}finally{mediaReceiving.delete(incomingKey)}}
 /* ---- voice messages & video circles ---- */
-let rec=null,recPending=null;
+let rec=null,recPending=null;let arevRecordMode='voice';
+function paintRecordButton(){
+ const b=$('#recVB');if(!b)return;const circle=arevRecordMode==='circle',labels=({ru:['Голосовое сообщение','Кружок','Нажмите для переключения, удерживайте для записи'],en:['Voice message','Video message','Tap to switch, hold to record'],hy:['Ձայնային հաղորդագրություն','Տեսահաղորդագրություն','Հպեք փոխելու, պահեք ձայնագրելու համար'],el:['Φωνητικό μήνυμα','Βιντεομήνυμα','Πατήστε για αλλαγή, κρατήστε για εγγραφή'],ar:['رسالة صوتية','رسالة فيديو','اضغط للتبديل واستمر للتسجيل']})[lang]||['Voice message','Video message','Tap to switch, hold to record'];
+ const label=labels[circle?1:0]+' · '+labels[2];b.dataset.recordMode=arevRecordMode;b.title=label;b.setAttribute('aria-label',label);
+ b.innerHTML=circle?'<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><rect x="7" y="9" width="7" height="6" rx="1.5"/><path d="m14 11 3-2v6l-3-2"/></svg>':ic('mic');
+}
 function recCircleRequest(on){
- const button=$('#recCB');if(!button)return;
+ const button=$('#recVB')||$('#recCB');if(!button)return;
  if(on)button.setAttribute('aria-busy','true');else button.removeAttribute('aria-busy');
+ button.classList?.toggle('rec-requested',!!on);
 }
 function cancelCircleRequest(){
  const pending=recPending;if(!pending?.circle)return;
@@ -2947,6 +2955,42 @@ function recStop(send){
 async function sendRec(d,kind,blob,dur,prev=''){return mediaCommit(d,blob,{kind,dur,prev})}
 
 const TH=[['bg','cBg'],['card','cCard'],['text','cText'],['a','cA'],['a2','cA2']];
+(function(){
+ const b=$('#recVB');if(!b)return;let g=null,handledAt=0;
+ const valid=g=>g&&view==='chat'&&chat===g.chat&&me===g.owner&&!$('#composer').classList.contains('hasT')&&mediaAllowed(g.target,true);
+ const rotate=()=>{if(rec||recPending||!me||view!=='chat'||!chat||$('#composer').classList.contains('hasT'))return;arevRecordMode=arevRecordMode==='voice'?'circle':'voice';paintRecordButton()};
+ const stopGesture=(send,toggle=false)=>{const a=g;if(!a)return;g=null;clearTimeout(a.timer);handledAt=Date.now();b.classList.remove('arev-record-holding');
+  if(a.started){if(rec&&rec.target?.k===a.chat&&rec.target?.owner===a.owner)recStop(send&&valid(a));else if(recPending)recStop(false)}
+  else if(toggle&&valid(a))rotate()
+ };
+ const begin=(e,source,id,point)=>{
+  if(g||rec||recPending||!me||view!=='chat'||!chat||$('#composer').classList.contains('hasT'))return;
+  const target=mediaTarget();if(!mediaAllowed(target,true))return;
+  const a=g={source,id,touchId:null,mode:arevRecordMode,chat,owner:me,target,x:point?.clientX||0,y:point?.clientY||0,started:false};
+  b.classList.add('arev-record-holding');
+  a.timer=setTimeout(()=>{if(g!==a||!valid(a)||rec||recPending)return stopGesture(false);a.started=true;try{$('#cIn').blur()}catch(_){};void recStart(a.mode).catch(()=>stopGesture(false))},350);
+ };
+ const move=point=>{if(!g||!point)return;const dx=point.clientX-g.x,dy=point.clientY-g.y;if((!g.started&&Math.hypot(dx,dy)>20)||(g.started&&dx < -80))stopGesture(false)};
+ const prevent=e=>{if(e.cancelable)e.preventDefault()};
+ b.addEventListener('pointerdown',e=>{if(e.isPrimary===false||e.button!==0)return;prevent(e);begin(e,'pointer',e.pointerId,e);try{b.setPointerCapture(e.pointerId)}catch(_){}},{passive:false});
+ document.addEventListener('pointermove',e=>{if(g?.source==='pointer'&&g.id===e.pointerId)move(e)},true);
+ document.addEventListener('pointerup',e=>{if(g?.source==='pointer'&&g.id===e.pointerId){prevent(e);stopGesture(true,true)}},true);
+ document.addEventListener('pointercancel',e=>{if(g?.source==='pointer'&&g.id===e.pointerId&&g.touchId===null)stopGesture(false)},true);
+ b.addEventListener('touchstart',e=>{if(e.touches.length!==1){stopGesture(false);return}prevent(e);const t=e.changedTouches[0];if(!g)begin(e,'touch',t.identifier,t);if(g)g.touchId=t.identifier},{passive:false});
+ document.addEventListener('touchmove',e=>{if(g?.touchId!=null)move(Array.from(e.changedTouches).find(t=>t.identifier===g.touchId))},{capture:true,passive:true});
+ document.addEventListener('touchend',e=>{if(g?.touchId!=null&&Array.from(e.changedTouches).some(t=>t.identifier===g.touchId)){prevent(e);stopGesture(true,true)}},{capture:true,passive:false});
+ document.addEventListener('touchcancel',e=>{if(g?.touchId!=null&&Array.from(e.changedTouches).some(t=>t.identifier===g.touchId))stopGesture(false)},{capture:true,passive:true});
+ b.addEventListener('mousedown',prevent);
+ b.addEventListener('contextmenu',prevent);
+ b.addEventListener('click',e=>{prevent(e);e.stopImmediatePropagation();if(Date.now()-handledAt>750&&!g)rotate()},true);
+ b.addEventListener('keydown',e=>{if(!['Enter',' '].includes(e.key))return;prevent(e);if(!e.repeat&&!g)begin(e,'key',e.key,null)});
+ b.addEventListener('keyup',e=>{if(g?.source==='key'&&e.key===g.id){prevent(e);stopGesture(true,true)}});
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)stopGesture(false)});
+ window.addEventListener('pagehide',()=>stopGesture(false));
+ document.addEventListener('input',e=>{if(e.target.id==='cIn'&&e.target.value.trim()&&g)stopGesture(false)},true);
+ window.arevCancelRecordGesture=()=>stopGesture(false);
+})();
+
 function themeSheet(){const c=customTheme();openSheet(`<div class="bar" style="justify-content:space-between"><b>${t('editTheme')}</b><button class="ibtn" data-act="close">${ic('close')}</button></div>
 <div id="thPrev" style="border-radius:16px;padding:14px;margin-bottom:10px;border:1px solid var(--line);background:${c.bg};color:${c.text}"><div style="background:${c.card};border-radius:12px;padding:10px;margin-bottom:8px">${t('cCard')}</div><span style="display:inline-block;background:linear-gradient(135deg,${c.a},${c.a2});color:#04021a;border-radius:14px;padding:8px 14px;font-weight:700">${t('cA')}</span></div>
 <div class="cpick"><b>Font</b></div><div class="grp">${FONTS.map(f=>`<div class="r2" data-act="setFont" data-v="${f}" style="font-family:'${f}',sans-serif"><div class="grow"><b>${f}</b><small>Tap to choose</small></div>${appFont===f?'<span>✓</span>':''}</div>`).join('')}</div>
@@ -4075,7 +4119,7 @@ document.addEventListener('click',e=>{if(Date.now()-(window.__sw||0)<400&&e.targ
 /* decor */
 const DK={snow:'psSnow',palm:'psPalm',garl:'psGarl',spark:'psSpark'};
 const decSet=k=>k==='snow'?localStorage.psSnow!=='0':localStorage[DK[k]]==='1';
-var DEC_GONE=['palm','garl','bubble','lights','tree','gifts','icicle','aurora','fog','cloud','wave'];const decOn=k=>DEC_GONE.indexOf(k)<0&&localStorage.psDecorOff!=='1'&&decSet(k)&&(document.documentElement.dataset.appearance==='green'||!['spark','garl'].includes(k));
+var DEC_GONE=['palm','garl','bubble','lights','tree','gifts','icicle','aurora','fog','cloud','wave'];const decOn=k=>DEC_GONE.indexOf(k)<0&&localStorage.psDecorOff!=='1'&&decSet(k)&&(document.documentElement.dataset.appearance==='winter'||!['spark','garl'].includes(k));
 const decZ={snow:1,palm:1,garl:1,spark:1};const decSz=k=>{const v=parseFloat(localStorage['psSz_'+k]);return v>=.4&&v<=2.6?v:1};const decSzLoad=()=>{Object.keys(decZ).forEach(k=>decZ[k]=decSz(k))};decSzLoad();
 let decC=null,decRAF=0,decFl=[],decSp=[],decSpr=[],decF={snow:false,spark:false};
 function mkFlake(sz,seed){const c=document.createElement('canvas');c.width=c.height=sz;const x=c.getContext('2d');let s=seed;const rnd=()=>{s=(s*9301+49297)%233280;return s/233280};
@@ -5100,14 +5144,15 @@ function attachSheet(){
  const a=document.getElementById('attB');if(!a)return;
  const p=popShow(
   '<button type="button" class="pi" data-act="popAtt" data-v="gallery">'+ic('image')+esc(arevDownloadWord('Галерея','Gallery'))+'</button>'+
-  '<button type="button" class="pi" data-act="popAtt" data-v="file">'+ic('folder')+esc(X('Files'))+'</button>','arev-attachments',false);
+  '<button type="button" class="pi" data-act="popAtt" data-v="file">'+ic('folder')+esc(X('Files'))+'</button>'+
+  '<button type="button" class="pi" data-act="popAtt" data-v="schedule">'+ic('clock')+esc(({ru:'Отложенная отправка',hy:'Հետաձգված ուղարկում',el:'Προγραμματισμένη αποστολή',ar:'إرسال مجدول'})[lang]||'Scheduled send')+'</button>','arev-attachments',false);
  mediaMenus.set(p,mediaTarget());
  const r=a.getBoundingClientRect();
  popClamp(p,r.left,r.top-p.offsetHeight-10);
 }
 function scheduleSheet(){
  if(!chat)return;popInputs();
- const a=document.getElementById('schedB');if(!a)return;
+ const a=document.getElementById('attB');if(!a)return;
  const p=popShow(
   '<div class="ph">'+esc(X('Scheduled send'))+'</div>'+
   SCH_OPTIONS.map(k=>'<button type="button" class="pi" data-act="popSched" data-v="'+k+'">'+ic(schIcon[k])+esc(schLabel(k))+'</button>').join(''),'arev-attachments arev-sched-pop',false);
@@ -5243,6 +5288,7 @@ document.addEventListener('click',function(e){
  const a=it.dataset.act,v=it.dataset.v;
  if(a==='popAtt'){
   e.stopPropagation();e.preventDefault();const d=mediaMenus.get(it.closest('#pop'));closePop();popInputs();
+  if(v==='schedule'){if(!d||!mediaAllowed(d,true)){mediaCancelled(d);return}scheduleSheet();return}
   const inp=document.getElementById(v==='gallery'?'attGallery':v==='file'?'attF':'');
   if(inp)mediaPicker(inp,d)
   return;
@@ -7723,7 +7769,7 @@ document.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest
 const b=e.target.closest&&e.target.closest('[data-ib]');if(b){e.preventDefault();const o=document.getElementById('ibr');if(b.dataset.ib==='x')close();else if(o)window.open(o.dataset.u,'_blank','noopener')}},true);
 })();
 </script>
-<link id="arevAppearanceStyles" rel="stylesheet" href="js/aurora.css?v=260-messenger">
+<link id="arevAppearanceStyles" rel="stylesheet" href="js/aurora.css?v=261-messenger">
 <style id="vivoFlatLoginCss">
 html body #auth #pageLogin.vivo-flat-login {position:relative;width:min(100%,436px);height:100%;min-height:360px;align-self:stretch;display:grid;grid-template-rows:minmax(0,1.1fr) auto minmax(0,.64fr) auto;grid-template-columns:100%;padding:12px 10px max(16px,env(safe-area-inset-bottom));margin:0;background:transparent!important;border:0!important;box-shadow:none!important;border-radius:0!important}
 html body #auth #pageLogin[hidden],html body #auth #pageLogin.hidden{display:none!important}
@@ -7786,7 +7832,7 @@ html body #auth:has(>#pageLogin.vivo-flat-login:not(.hidden):not([hidden])){padd
 (()=>{if(new URLSearchParams(location.search).get('diag')!=='1')return;
  const trigger=document.createElement('button');trigger.id='arevDiagTrigger';trigger.type='button';trigger.textContent='Связь';trigger.setAttribute('aria-label','Проверка связи');trigger.style.cssText='position:fixed;z-index:2147483644;inset:10px 10px auto auto;padding:8px 13px;border-radius:20px;background:var(--card);color:var(--text);border:1px solid var(--line);font:inherit;box-shadow:0 2px 12px #0005';
  const open=()=>{if(document.getElementById('arevDiag'))return;trigger.hidden=true;const d=document.createElement('dialog');d.id='arevDiag';d.style.cssText='position:fixed;inset:0;margin:auto;width:min(400px,calc(100% - 24px));max-height:85dvh;overflow:auto;border-radius:20px;border:1px solid var(--line);background:var(--card);color:var(--text);padding:22px;font:inherit';d.innerHTML='<h2 style="margin:0 0 14px">Проверка связи</h2><p class="sub">Сверните окно, отправьте сообщение или позвоните, затем нажмите «Связь» для просмотра результата.</p><div id="arevDiagBody" style="line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere"></div><button type="button" class="btn" id="arevDiagRetry">Повторить подключение</button><button type="button" class="btn ghost" id="arevDiagClose">Свернуть и проверить сообщение</button>';
- document.body.append(d);let rtcStatsText='',rtcStatsBusy=false;const stats=async()=>{const pc=call?.pc;if(!pc||rtcStatsBusy){if(!pc)rtcStatsText='';return}rtcStatsBusy=true;try{const rows=[...(await pc.getStats()).values()];if(call?.pc!==pc)return;const types=kind=>['host','srflx','prflx','relay'].map(t=>t+':'+rows.filter(r=>r.type===kind&&r.candidateType===t).length).join(' ');const good=rows.filter(r=>r.type==='candidate-pair'&&r.state==='succeeded').length,packets=rows.filter(r=>r.type==='inbound-rtp').reduce((n,r)=>n+(Number(r.packetsReceived)||0),0);rtcStatsText='Локальные: '+types('local-candidate')+'; удалённые: '+types('remote-candidate')+'; рабочие пары: '+good+'; медиапакеты: '+packets}catch(e){}finally{rtcStatsBusy=false}};const age=t=>t?Math.max(0,Math.round((Date.now()-t)/1000))+' с назад':'ещё нет';const paint=()=>{const info=window.AreVConnectionInfo||{},phase=window.AreVOriginalBindings?.active()?(window.__arevOriginalOffline?'Локально: подключение':'Устройство проверено'):'Сессия не активна';const prior=window.AreVReadDiagnostic?.()||{};d.querySelector('#arevDiagBody').textContent=['Версия 260','Аккаунт: '+(typeof me==='string'&&me?'@'+me:'нет')+' · '+phase,'Сеть браузера: '+(navigator.onLine?'доступна':'нет сети'),'Последний ответ API: '+age(info.lastOk),'Проверка: '+(info.phase||'загрузка'),'Ошибка API: '+(info.error||'нет')+(info.path?' · '+info.path:''),...(info.verifySteps?['Проверка входа: '+Object.entries(info.verifySteps).map(([k,v])=>k.replace('/v6/','')+' '+v).join(' · ')]:[]),'Кнопка отправки: '+(info.composerGesture||'касание ещё не получено'),'Отправка: '+(info.send||prior.send||'ещё нет')+' ('+age(info.sendAt||prior.sendAt)+')','Звонок: '+(info.call||prior.call||'ещё нет')+' ('+age(info.callAt||prior.callAt)+')','Сервер событий: '+(info.eventStatus===true?'подключён':info.eventStatus===false?'требуется обновление':'проверяется'),'WebRTC: '+(call?.pc?call.pc.connectionState+' / '+call.pc.iceConnectionState+' · ICE '+(call.iceOutSeen?.size||0)+' собрано / '+(call.iceAcked?.size||0)+' принято сервером / '+(call.iceSeen?.size||0)+' принято устройством / '+(call.iceRejected||0)+' ошибок':'нет активного звонка'),...(rtcStatsText?[rtcStatsText]:[]),'Ретранслятор звонка (TURN): '+(Array.isArray(window.__arevOriginalIce)?(window.__arevOriginalIce.some(x=>[x.urls].flat().some(u=>/^turns?:/.test(u)))?'настроен':'не настроен'):'не проверен'),'Канал приёма: '+(info.receiver==='leader'?'общий канал активен':info.receiver==='shared'?'вкладка синхронизируется':'ещё нет')+(info.receiveMode?' · '+info.receiveMode:''),'Приём сообщений: '+age(Math.max(info.recv_chat||0,info.recv_all||0)),'Приём звонков: '+age(Math.max(info.recv_call||0,info.recv_all||0))].join('\n')};
+ document.body.append(d);let rtcStatsText='',rtcStatsBusy=false;const stats=async()=>{const pc=call?.pc;if(!pc||rtcStatsBusy){if(!pc)rtcStatsText='';return}rtcStatsBusy=true;try{const rows=[...(await pc.getStats()).values()];if(call?.pc!==pc)return;const types=kind=>['host','srflx','prflx','relay'].map(t=>t+':'+rows.filter(r=>r.type===kind&&r.candidateType===t).length).join(' ');const good=rows.filter(r=>r.type==='candidate-pair'&&r.state==='succeeded').length,packets=rows.filter(r=>r.type==='inbound-rtp').reduce((n,r)=>n+(Number(r.packetsReceived)||0),0);rtcStatsText='Локальные: '+types('local-candidate')+'; удалённые: '+types('remote-candidate')+'; рабочие пары: '+good+'; медиапакеты: '+packets}catch(e){}finally{rtcStatsBusy=false}};const age=t=>t?Math.max(0,Math.round((Date.now()-t)/1000))+' с назад':'ещё нет';const paint=()=>{const info=window.AreVConnectionInfo||{},phase=window.AreVOriginalBindings?.active()?(window.__arevOriginalOffline?'Локально: подключение':'Устройство проверено'):'Сессия не активна';const prior=window.AreVReadDiagnostic?.()||{};d.querySelector('#arevDiagBody').textContent=['Версия 261','Аккаунт: '+(typeof me==='string'&&me?'@'+me:'нет')+' · '+phase,'Сеть браузера: '+(navigator.onLine?'доступна':'нет сети'),'Последний ответ API: '+age(info.lastOk),'Проверка: '+(info.phase||'загрузка'),'Ошибка API: '+(info.error||'нет')+(info.path?' · '+info.path:''),...(info.verifySteps?['Проверка входа: '+Object.entries(info.verifySteps).map(([k,v])=>k.replace('/v6/','')+' '+v).join(' · ')]:[]),'Кнопка отправки: '+(info.composerGesture||'касание ещё не получено'),'Отправка: '+(info.send||prior.send||'ещё нет')+' ('+age(info.sendAt||prior.sendAt)+')','Звонок: '+(info.call||prior.call||'ещё нет')+' ('+age(info.callAt||prior.callAt)+')','Сервер событий: '+(info.eventStatus===true?'подключён':info.eventStatus===false?'требуется обновление':'проверяется'),'WebRTC: '+(call?.pc?call.pc.connectionState+' / '+call.pc.iceConnectionState+' · ICE '+(call.iceOutSeen?.size||0)+' собрано / '+(call.iceAcked?.size||0)+' принято сервером / '+(call.iceSeen?.size||0)+' принято устройством / '+(call.iceRejected||0)+' ошибок':'нет активного звонка'),...(rtcStatsText?[rtcStatsText]:[]),'Ретранслятор звонка (TURN): '+(Array.isArray(window.__arevOriginalIce)?(window.__arevOriginalIce.some(x=>[x.urls].flat().some(u=>/^turns?:/.test(u)))?'настроен':'не настроен'):'не проверен'),'Канал приёма: '+(info.receiver==='leader'?'общий канал активен':info.receiver==='shared'?'вкладка синхронизируется':'ещё нет')+(info.receiveMode?' · '+info.receiveMode:''),'Приём сообщений: '+age(Math.max(info.recv_chat||0,info.recv_all||0)),'Приём звонков: '+age(Math.max(info.recv_call||0,info.recv_all||0))].join('\n')};
  let timer=setInterval(()=>{paint();void stats()},750);paint();void stats();d.querySelector('#arevDiagRetry').onclick=async()=>{try{if(window.AreVRetryConnection)await window.AreVRetryConnection();else await window.AreVOriginalBindings?.transport()?.request('/v6/capabilities');window.AreVWakeDelivery?.()}catch(e){}paint()};d.querySelector('#arevDiagClose').onclick=()=>d.close();d.addEventListener('close',()=>{clearInterval(timer);d.remove();trigger.hidden=false},{once:true});try{d.showModal()}catch(e){d.setAttribute('open','')}};trigger.onclick=open;document.body.append(trigger);setTimeout(open,2600)
 })();
 </script>
@@ -7847,11 +7893,11 @@ const labels={
  el:{account:'Λογαριασμός',general:'Γενικές ρυθμίσεις',look:'Εμφάνιση και συνομιλίες',features:'Δυνατότητες',app:'Εφαρμογή',session:'Συνεδρία',appearance:'Εμφάνιση',hint:'Επίλεξε εμφάνιση. Οι ρυθμίσεις συνομιλιών και η λειτουργία θέματος παραμένουν ίδιες.'},
  ar:{account:'الحساب',general:'الإعدادات العامة',look:'المظهر والمحادثات',features:'الميزات',app:'التطبيق',session:'الجلسة',appearance:'المظهر',hint:'اختر المظهر. ستظل إعدادات المحادثات ووضع السمة كما هما.'}
 };
-const palette={"red":["#100708","#ff3030","#4c1b22","#4a1015","#290f28"],"blue":["#07121e","#2998ef","#17456b","#174472","#101b40"],"cyan":["#071819","#31ddf4","#214f5a","#155561","#0e3043"],"pink":["#1b0c15","#ff435f","#5e283e","#60172e","#32133c"],"yellow":["#1a1306","#ffbf46","#5e4820","#594113","#39230d"],"green":["#071810","#32f4a1","#205639","#15573a","#113344"],"purple":["#160c20","#ad88fa","#483465","#492e76","#28224b"]};
-const lightPreviews={"red":["#fff5f4","#b51b24","#f8d9d7","#f8d5d1","#f6e2eb"],"blue":["#f2f8ff","#125dad","#d9eaff","#cde3ff","#e1eaff"],"cyan":["#effcfc","#087383","#d4f1f3","#c1edf1","#d9edf9"],"pink":["#fff2f6","#b32550","#f9dce6","#fbd4e2","#f3e0f7"],"yellow":["#fff9ec","#8c5700","#f7e9c6","#fce7ba","#f9e9d8"],"green":["#f1fcf5","#167343","#d8f2e0","#c8efd7","#dff1eb"],"purple":["#f9f4ff","#7045b6","#ebdffa","#ead8fb","#e4e4fb"]};
-const themeNames={"en":{"red":"Red","blue":"Blue","cyan":"Cyan","pink":"Pink","yellow":"Yellow","green":"Green","purple":"Purple"},"ru":{"red":"Красный","blue":"Синий","cyan":"Бирюзовый","pink":"Розовый","yellow":"Жёлтый","green":"Зелёный","purple":"Фиолетовый"},"hy":{"red":"Կարմիր","blue":"Կապույտ","cyan":"Փիրուզագույն","pink":"Վարդագույն","yellow":"Դեղին","green":"Կանաչ","purple":"Մանուշակագույն"},"el":{"red":"Κόκκινο","blue":"Μπλε","cyan":"Κυανό","pink":"Ροζ","yellow":"Κίτρινο","green":"Πράσινο","purple":"Μωβ"},"ar":{"red":"أحمر","blue":"أزرق","cyan":"سماوي","pink":"وردي","yellow":"أصفر","green":"أخضر","purple":"بنفسجي"}};
-const word=k=>(themeNames[lang]||themeNames.en)[k]||(labels[lang]||labels.en)[k]||labels.en[k],selected=()=>Object.hasOwn(palette,document.documentElement.dataset.appearance)?document.documentElement.dataset.appearance:'green';
-function appearanceSheet(){const active=selected(),previews=document.documentElement.dataset.theme==='light'?{...palette,...lightPreviews}:palette;openSheet(`<div class="bar" style="justify-content:space-between"><b data-nt>${esc(word('appearance'))}</b><button class="ibtn" data-act="close">${ic('close')}</button></div><div class="sub" data-nt>${esc(word('hint'))}</div><div class="arev-appearance-grid">${Object.entries(previews).map(([id,c])=>`<button type="button" class="arev-style-card" data-arev-style="${id}" aria-pressed="${active===id}" style="--preview-bg:${c[0]};--preview-accent:${c[1]};--preview-out:${c[2]};--preview-wash:${c[3]||"transparent"};--preview-wash2:${c[4]||"transparent"}"><span class="arev-style-preview" aria-hidden="true"><span class="ap-line"></span><span class="ap-in"></span><span class="ap-out"></span><span class="ap-nav"><i></i><i></i><i></i></span></span><span class="ap-label" data-nt>${esc(word(id))}<span class="ap-check" aria-hidden="true">${active===id?'✓':''}</span></span></button>`).join('')}</div>`);document.querySelectorAll('#sheetBox [data-arev-style]').forEach(btn=>btn.addEventListener('click',()=>{const id=btn.dataset.arevStyle;if(!Object.hasOwn(palette,id))return;document.documentElement.dataset.appearance=id;try{localStorage.setItem('arevAppearance',id)}catch(e){}const scroll=$('#sheetBox').scrollTop;decorApply();render();appearanceSheet();$('#sheetBox').scrollTop=scroll}));}
+const palette={"winter":["#10261e","#f7cf80","#245b42"],"red":["#100708","#ff3030","#4c1b22","#4a1015","#290f28"],"blue":["#07121e","#2998ef","#17456b","#174472","#101b40"],"cyan":["#071819","#31ddf4","#214f5a","#155561","#0e3043"],"pink":["#1b0c15","#ff435f","#5e283e","#60172e","#32133c"],"yellow":["#1a1306","#ffbf46","#5e4820","#594113","#39230d"],"green":["#071810","#32f4a1","#205639","#15573a","#113344"],"purple":["#160c20","#ad88fa","#483465","#492e76","#28224b"]};
+const lightPreviews={"winter":["#f8f3e7","#175b3e","#daebd8"],"red":["#fff5f4","#b51b24","#f8d9d7","#f8d5d1","#f6e2eb"],"blue":["#f2f8ff","#125dad","#d9eaff","#cde3ff","#e1eaff"],"cyan":["#effcfc","#087383","#d4f1f3","#c1edf1","#d9edf9"],"pink":["#fff2f6","#b32550","#f9dce6","#fbd4e2","#f3e0f7"],"yellow":["#fff9ec","#8c5700","#f7e9c6","#fce7ba","#f9e9d8"],"green":["#f1fcf5","#167343","#d8f2e0","#c8efd7","#dff1eb"],"purple":["#f9f4ff","#7045b6","#ebdffa","#ead8fb","#e4e4fb"]};
+const themeNames={"en":{"winter":"New Year","red":"Red","blue":"Blue","cyan":"Cyan","pink":"Pink","yellow":"Yellow","green":"Green","purple":"Purple"},"ru":{"winter":"Новогоднее","red":"Красный","blue":"Синий","cyan":"Бирюзовый","pink":"Розовый","yellow":"Жёлтый","green":"Зелёный","purple":"Фиолетовый"},"hy":{"winter":"Ամանորյա","red":"Կարմիր","blue":"Կապույտ","cyan":"Փիրուզագույն","pink":"Վարդագույն","yellow":"Դեղին","green":"Կանաչ","purple":"Մանուշակագույն"},"el":{"winter":"Πρωτοχρονιά","red":"Κόκκινο","blue":"Μπλε","cyan":"Κυανό","pink":"Ροζ","yellow":"Κίτρινο","green":"Πράσινο","purple":"Μωβ"},"ar":{"winter":"رأس السنة","red":"أحمر","blue":"أزرق","cyan":"سماوي","pink":"وردي","yellow":"أصفر","green":"أخضر","purple":"بنفسجي"}};
+const word=k=>(themeNames[lang]||themeNames.en)[k]||(labels[lang]||labels.en)[k]||labels.en[k],selected=()=>Object.hasOwn(palette,document.documentElement.dataset.appearance)?document.documentElement.dataset.appearance:'winter';
+function appearanceSheet(){const active=selected(),previews=document.documentElement.dataset.theme==='light'?{...palette,...lightPreviews}:palette;openSheet(`<div class="bar" style="justify-content:space-between"><b data-nt>${esc(word('appearance'))}</b><button class="ibtn" data-act="close">${ic('close')}</button></div><div class="sub" data-nt>${esc(word('hint'))}</div><div class="arev-appearance-grid">${Object.entries(previews).map(([id,c])=>`<button type="button" class="arev-style-card" data-arev-style="${id}" aria-pressed="${active===id}" style="--preview-bg:${c[0]};--preview-accent:${c[1]};--preview-out:${c[2]};--preview-wash:${c[3]||"transparent"};--preview-wash2:${c[4]||"transparent"}"><span class="arev-style-preview" aria-hidden="true"><span class="ap-line"></span><span class="ap-in"></span><span class="ap-out"></span><span class="ap-nav"><i></i><i></i><i></i></span>${id==='winter'?'<span class="ap-winter">✦ ❄ ✦</span>':''}</span><span class="ap-label" data-nt>${esc(word(id))}<span class="ap-check" aria-hidden="true">${active===id?'✓':''}</span></span></button>`).join('')}</div>`);document.querySelectorAll('#sheetBox [data-arev-style]').forEach(btn=>btn.addEventListener('click',()=>{const id=btn.dataset.arevStyle;if(!Object.hasOwn(palette,id))return;document.documentElement.dataset.appearance=id;try{localStorage.setItem('arevAppearance',id)}catch(e){}const scroll=$('#sheetBox').scrollTop;decorApply();render();appearanceSheet();$('#sheetBox').scrollTop=scroll}));}
 const old=renderSettings;renderSettings=function(){const r=old.apply(this,arguments),sc=$('#screen');if(!sc)return r;
  const security=sc.querySelector('[data-act="privacy"]');if(security&&!sc.querySelector('[data-act="chatData"]'))security.insertAdjacentHTML('afterend',row('chat','#34c759',esc(dataTitle()),'','chatData'));
  const design=sc.querySelector('[data-act="design"]');if(design){const a=document.createElement('button');a.type='button';a.className='r2 arev-appearance-entry';a.dataset.arevAppearance='';a.innerHTML=`<div class="ico">${ic('palette')}</div><div class="grow"><b data-nt>${esc(word('appearance'))}</b><small data-nt>${esc(word(selected()))}</small></div><span class="ap-next" aria-hidden="true">›</span>`;a.addEventListener('click',appearanceSheet);design.after(a)}

@@ -450,7 +450,7 @@ html body .ray-dashboard .ray-back .i {width:20px;height:20px}
 html body .ray-dashboard .ray-back:is(:active,.arev-pressed) {background:var(--ar-raised,var(--card))}
 
 /* Keep the real composer on screen while the user-triggered camera opens. */
-html[data-theme][data-theme] body #composer #recCB.rec-requested {
+html[data-theme][data-theme] body #composer #recVB.rec-requested {
   color:var(--ar-accent,var(--a))!important;background:var(--ar-wash,var(--card))!important;
 }
 
@@ -1645,3 +1645,30 @@ html[data-theme][data-theme] body #sheetBox .arev-blocked-symbol{width:56px;heig
 html body #sheetBox .arev-blocked-symbol svg{width:27px;height:27px}
 html[data-theme][data-theme] body #sheetBox .arev-blocked-empty b{font:650 1rem/1.35 system-ui,sans-serif}
 html[data-theme][data-theme] body #sheetBox .arev-blocked-empty small{font:400 .84rem/1.42 system-ui,sans-serif;color:var(--ar-muted,var(--dim));max-width:27em}
+
+html[data-theme][data-theme] body #composer #recVB.arev-record-holding{outline:2px solid var(--ar-accent,var(--a));outline-offset:1px}
+
+/* Chat header capsules, shared theme surface; keep name, avatar and status
+   outside the button cluster and keep every original action accessible. */
+html[data-theme] body #app #screen.chatv .arev-chat-head>.bar{gap:7px!important;align-items:center}
+html[data-theme] body #app #screen.chatv .arev-chat-head>.bar>button[data-act="backChats"],
+html[data-theme] body #app #screen.chatv .arev-chat-head-actions{
+  border-radius:999px!important;background:color-mix(in srgb,var(--ar-raised,var(--card)) 82%,var(--ar-card,var(--card)))!important;
+  box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--ar-line,var(--line)) 65%,transparent)!important;
+  flex:0 0 auto;min-width:0;align-items:center;justify-content:center;overflow:hidden;
+}
+html[data-theme] body #app #screen.chatv .arev-chat-head-actions{display:inline-flex;height:48px;position:relative}
+html[data-theme] body #app #screen.chatv .arev-chat-head-actions>button.ibtn{
+  box-sizing:border-box;flex:0 0 40px!important;width:40px!important;min-width:40px!important;height:48px!important;min-height:48px!important;
+  margin:0!important;padding:0!important;border:0!important;border-radius:0!important;color:var(--ar-accent,var(--a))!important;background:transparent!important;
+  box-shadow:none!important;touch-action:manipulation;scale:1!important;transform:none!important;position:relative;
+}
+html[data-theme] body #app #screen.chatv .arev-chat-head-actions>button.ibtn .i{width:21px!important;height:21px!important}
+html[data-theme] body #app #screen.chatv .arev-chat-head-actions>button.ibtn[data-act="chatMenu"] span{line-height:1;font-size:24px}
+html[data-theme] body #app #screen.chatv .arev-chat-head-actions:not(.is-special)>button.ibtn+button.ibtn::before{content:'';position:absolute;inset-inline-start:0;top:13px;bottom:13px;width:1px;background:var(--ar-line,var(--line));opacity:.65;pointer-events:none}
+html[data-theme] body #app #screen.chatv .arev-chat-head-actions>button.ibtn:is(:active,:focus,.arev-pressed){background:transparent!important;outline:none!important;box-shadow:none!important;opacity:1!important}
+html[data-theme] body #app #screen.chatv .arev-chat-head-actions>button.ibtn:active :is(.i,span){opacity:.62}
+html[data-theme] body #app #screen.chatv .arev-chat-head-actions>button.ibtn:focus-visible :is(.i,span){color:var(--ar-text,var(--text))!important;outline:1px solid var(--ar-text,var(--text));outline-offset:3px;border-radius:4px}
+html[data-theme] body #app #screen.chatv .arev-chat-head-profile{gap:8px!important;padding-inline:0!important}
+@media(min-width:360px){html[data-theme] body #app #screen.chatv .arev-chat-head-actions>button.ibtn{flex-basis:44px!important;width:44px!important;min-width:44px!important}}
+@media(max-width:342px){html[data-theme] body #app #screen.chatv .arev-chat-head>.bar{gap:3px!important}.arev-chat-head-profile{gap:5px!important}}
