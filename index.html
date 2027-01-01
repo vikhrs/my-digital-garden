@@ -4330,29 +4330,77 @@ function blockedSheet(){const l=blkList(),copy=({en:['No blocked users','People 
 (()=>{
  const listTarget='.chat[data-chat],.archrow[data-act="archOpen"]',headerTarget='.chead [data-act="contact"]';
  const target=el=>view==='chats'?el.closest?.(listTarget):view==='chat'?el.closest?.(headerTarget):null;
- let hold=null,pendingClick=null,recentTouch=null;
+ // Android Chromium vibrates for a consumed native long-press gesture even
+ // when its context menu is prevented. Cancel that gesture at touchstart,
+ // and keep tap, vertical scrolling and the existing horizontal swipe distinct.
+ const androidWeb=/Android/i.test(navigator.userAgent)&&!window.AndroidHost;
+ let hold=null,pendingClick=null,recentTouch=null,direct=null,momentum=0;
  const cancel=()=>{clearTimeout(hold?.timer);hold=null};
+ const stopMomentum=()=>{if(momentum)cancelAnimationFrame(momentum);momentum=0};
+ const sameScreen=h=>me===h.owner&&view===h.screen&&(view!=='chat'||chat===h.k)&&!!window.__arch===h.arch;
  function menu(c,k){
   if(view==='chats'&&c.matches('.archrow'))archMenu();
   else if(k&&peerOf(k)!==SYSU)chatMenu(k);
  }
- document.addEventListener('pointerdown',()=>{pendingClick=null},true);
+ function coast(g){
+  if(!g.sc?.isConnected||Math.abs(g.velocity)<.09||performance.now()-g.lastAt>100)return;
+  stopMomentum();let speed=Math.max(-2.5,Math.min(2.5,g.velocity)),last=performance.now();
+  function frame(now){
+   momentum=0;if(!sameScreen(g)||!g.sc.isConnected||$('#sheet')?.style.display==='flex')return;
+   const dt=Math.max(0,Math.min(40,now-last));last=now;
+   const before=g.sc.scrollTop;g.sc.scrollTop=before+speed*dt;
+   speed*=Math.exp(-dt/145);
+   if(Math.abs(speed)>.045&&Math.abs(g.sc.scrollTop-before)>.1)momentum=requestAnimationFrame(frame);
+  }
+  momentum=requestAnimationFrame(frame)
+ }
+ document.addEventListener('pointerdown',()=>{pendingClick=null;stopMomentum()},true);
  document.addEventListener('touchstart',e=>{
-  pendingClick=null;cancel();if(e.touches.length!==1)return;
+  pendingClick=null;cancel();direct=null;stopMomentum();if(e.touches.length!==1)return;
   const c=target(e.target);if(!c)return;
   const k=view==='chat'?chat:c.dataset.chat;if(k&&peerOf(k)===SYSU)return;
-  const p=e.touches[0],h={c,k,owner:me,screen:view,x:p.clientX,y:p.clientY};
+  const p=e.touches[0],h={c,k,owner:me,screen:view,arch:!!window.__arch,x:p.clientX,y:p.clientY};
+  if(androidWeb&&e.cancelable){
+   e.preventDefault();
+   direct={...h,id:p.identifier,sc:view==='chats'?$('#screen'):null,lastY:p.clientY,lastAt:performance.now(),velocity:0,axis:'',fired:false};
+  }
   recentTouch={c,time:Date.now()};
   h.timer=setTimeout(()=>{
-   if(hold!==h||me!==h.owner||view!==h.screen||(view==='chat'&&chat!==h.k))return;
-   hold=null;pendingClick={until:Date.now()+1400,x:h.x,y:h.y};
-   // Chat/user/archive menus are intentionally silent; message holds are independent.
+   if(hold!==h||!sameScreen(h))return;
+   hold=null;if(direct)direct.fired=true;pendingClick={until:Date.now()+1400,x:h.x,y:h.y};
    try{getSelection()?.removeAllRanges()}catch(_){}
    menu(c,k);
   },540);hold=h;
+ },{passive:!androidWeb,capture:true});
+ document.addEventListener('touchmove',e=>{
+  const p=e.touches[0];if(hold&&(!p||e.touches.length!==1||Math.hypot(p.clientX-hold.x,p.clientY-hold.y)>9))cancel();
+  const g=direct;if(!g)return;
+  if(e.touches.length!==1||!p||p.identifier!==g.id||!sameScreen(g)){direct=null;cancel();return}
+  if(g.fired){e.stopPropagation();return}
+  const dx=p.clientX-g.x,dy=p.clientY-g.y,ax=Math.abs(dx),ay=Math.abs(dy);
+  if(!g.axis&&Math.hypot(dx,dy)>9){g.axis=ax>8&&ax>ay*.8?'horizontal':'vertical';cancel()}
+  if(g.axis==='vertical'&&g.sc){
+   if(e.cancelable)e.preventDefault();
+   const now=performance.now(),delta=g.lastY-p.clientY,dt=Math.max(8,now-g.lastAt);
+   g.sc.scrollTop+=delta;g.velocity=.7*(delta/dt)+.3*g.velocity;g.lastAt=now;g.lastY=p.clientY;
+  }
+ },{passive:!androidWeb,capture:true});
+ document.addEventListener('touchend',e=>{
+  const g=direct;direct=null;cancel();if(!g||g.fired||!sameScreen(g)||e.touches.length)return;
+  const p=Array.from(e.changedTouches).find(x=>x.identifier===g.id);if(!p)return;
+  if(g.axis==='vertical'){coast(g);return}
+  if(g.axis||Math.hypot(p.clientX-g.x,p.clientY-g.y)>9)return;
+  // touchstart cancellation suppresses the browser's compatibility click.
+  // Replay only a genuine stationary tap after the original swipe handler ends.
+  setTimeout(()=>{
+   if(!sameScreen(g)||$('#sheet')?.style.display==='flex')return;
+   const c=g.c.isConnected?g.c:g.screen==='chat'?$( '.chead [data-act="contact"]'):g.k?document.querySelector('.chat[data-chat="'+CSS.escape(g.k)+'"]'):document.querySelector('.archrow[data-act="archOpen"]');
+   if(!c)return;c.click();pendingClick={until:Date.now()+600,x:g.x,y:g.y};
+  },0)
  },{passive:true,capture:true});
- document.addEventListener('touchmove',e=>{const p=e.touches[0];if(hold&&(!p||e.touches.length!==1||Math.hypot(p.clientX-hold.x,p.clientY-hold.y)>9))cancel()},{passive:true,capture:true});
- for(const type of ['touchend','touchcancel','scroll'])document.addEventListener(type,cancel,{passive:true,capture:true});
+ document.addEventListener('touchcancel',()=>{direct=null;cancel()},{passive:true,capture:true});
+ document.addEventListener('scroll',cancel,{passive:true,capture:true});
+ document.addEventListener('visibilitychange',()=>{if(document.hidden){direct=null;cancel();stopMomentum()}});
  document.addEventListener('contextmenu',e=>{
   const c=target(e.target);if(!c)return;e.preventDefault();
   if(recentTouch?.c===c&&Date.now()-recentTouch.time<1500)return;
@@ -8136,7 +8184,7 @@ html body #auth:has(>#pageLogin.vivo-flat-login:not(.hidden):not([hidden])){padd
 (()=>{if(new URLSearchParams(location.search).get('diag')!=='1')return;
  const trigger=document.createElement('button');trigger.id='arevDiagTrigger';trigger.type='button';trigger.textContent='Связь';trigger.setAttribute('aria-label','Проверка связи');trigger.style.cssText='position:fixed;z-index:2147483644;inset:10px 10px auto auto;padding:8px 13px;border-radius:20px;background:var(--card);color:var(--text);border:1px solid var(--line);font:inherit;box-shadow:0 2px 12px #0005';
  const open=()=>{if(document.getElementById('arevDiag'))return;trigger.hidden=true;const d=document.createElement('dialog');d.id='arevDiag';d.style.cssText='position:fixed;inset:0;margin:auto;width:min(400px,calc(100% - 24px));max-height:85dvh;overflow:auto;border-radius:20px;border:1px solid var(--line);background:var(--card);color:var(--text);padding:22px;font:inherit';d.innerHTML='<h2 style="margin:0 0 14px">Проверка связи</h2><p class="sub">Сверните окно, отправьте сообщение или позвоните, затем нажмите «Связь» для просмотра результата.</p><div id="arevDiagBody" style="line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere"></div><button type="button" class="btn" id="arevDiagRetry">Повторить подключение</button><button type="button" class="btn ghost" id="arevDiagClose">Свернуть и проверить сообщение</button>';
- document.body.append(d);let rtcStatsText='',rtcStatsBusy=false;const stats=async()=>{const pc=call?.pc;if(!pc||rtcStatsBusy){if(!pc)rtcStatsText='';return}rtcStatsBusy=true;try{const rows=[...(await pc.getStats()).values()];if(call?.pc!==pc)return;const types=kind=>['host','srflx','prflx','relay'].map(t=>t+':'+rows.filter(r=>r.type===kind&&r.candidateType===t).length).join(' ');const good=rows.filter(r=>r.type==='candidate-pair'&&r.state==='succeeded').length,packets=rows.filter(r=>r.type==='inbound-rtp').reduce((n,r)=>n+(Number(r.packetsReceived)||0),0);rtcStatsText='Локальные: '+types('local-candidate')+'; удалённые: '+types('remote-candidate')+'; рабочие пары: '+good+'; медиапакеты: '+packets;const v=call?.videoLinkStats;if(v){const fmt=(n,unit)=>Number.isFinite(n)?n+' '+unit:'нет данных';rtcStatsText+='; очередь отправки видео: '+fmt(v.queueMs,'мс')+'; видеобуфер приёма: '+fmt(v.bufferMs,'мс')+'; RTT: '+fmt(v.rtt,'мс')+'; доступно на исходящий поток: '+fmt(v.rate,'кбит/с')}}catch(e){}finally{rtcStatsBusy=false}};const age=t=>t?Math.max(0,Math.round((Date.now()-t)/1000))+' с назад':'ещё нет';const paint=()=>{const info=window.AreVConnectionInfo||{},phase=window.AreVOriginalBindings?.active()?(window.__arevOriginalOffline?'Локально: подключение':'Устройство проверено'):'Сессия не активна';const prior=window.AreVReadDiagnostic?.()||{};d.querySelector('#arevDiagBody').textContent=['Версия 286','Аккаунт: '+(typeof me==='string'&&me?'@'+me:'нет')+' · '+phase,'Сеть браузера: '+(navigator.onLine?'доступна':'нет сети'),'Последний ответ API: '+age(info.lastOk),'Проверка: '+(info.phase||'загрузка'),'Ошибка API: '+(info.error||'нет')+(info.path?' · '+info.path:''),...(info.verifySteps?['Проверка входа: '+Object.entries(info.verifySteps).map(([k,v])=>k.replace('/v6/','')+' '+v).join(' · ')]:[]),'Кнопка отправки: '+(info.composerGesture||'касание ещё не получено'),'Отправка: '+(info.send||prior.send||'ещё нет')+' ('+age(info.sendAt||prior.sendAt)+')','Звонок: '+(info.call||prior.call||'ещё нет')+' ('+age(info.callAt||prior.callAt)+')','Сервер событий: '+(info.eventStatus===true?'подключён':info.eventStatus===false?'требуется обновление':'проверяется'),'WebRTC: '+(call?.pc?call.pc.connectionState+' / '+call.pc.iceConnectionState+' · ICE '+(call.iceOutSeen?.size||0)+' собрано / '+(call.iceAcked?.size||0)+' принято сервером / '+(call.iceSeen?.size||0)+' принято устройством / '+(call.iceRejected||0)+' ошибок':'нет активного звонка'),...(rtcStatsText?[rtcStatsText]:[]),'Ретранслятор звонка (TURN): '+(Array.isArray(window.__arevOriginalIce)?(window.__arevOriginalIce.some(x=>[x.urls].flat().some(u=>/^turns?:/.test(u)))?'настроен':'не настроен'):'не проверен'),'Канал приёма: '+(info.receiver==='leader'?'общий канал активен':info.receiver==='shared'?'вкладка синхронизируется':'ещё нет')+(info.receiveMode?' · '+info.receiveMode:''),'Приём сообщений: '+age(Math.max(info.recv_chat||0,info.recv_all||0)),'Приём звонков: '+age(Math.max(info.recv_call||0,info.recv_all||0))].join('\n')};
+ document.body.append(d);let rtcStatsText='',rtcStatsBusy=false;const stats=async()=>{const pc=call?.pc;if(!pc||rtcStatsBusy){if(!pc)rtcStatsText='';return}rtcStatsBusy=true;try{const rows=[...(await pc.getStats()).values()];if(call?.pc!==pc)return;const types=kind=>['host','srflx','prflx','relay'].map(t=>t+':'+rows.filter(r=>r.type===kind&&r.candidateType===t).length).join(' ');const good=rows.filter(r=>r.type==='candidate-pair'&&r.state==='succeeded').length,packets=rows.filter(r=>r.type==='inbound-rtp').reduce((n,r)=>n+(Number(r.packetsReceived)||0),0);rtcStatsText='Локальные: '+types('local-candidate')+'; удалённые: '+types('remote-candidate')+'; рабочие пары: '+good+'; медиапакеты: '+packets;const v=call?.videoLinkStats;if(v){const fmt=(n,unit)=>Number.isFinite(n)?n+' '+unit:'нет данных';rtcStatsText+='; очередь отправки видео: '+fmt(v.queueMs,'мс')+'; видеобуфер приёма: '+fmt(v.bufferMs,'мс')+'; RTT: '+fmt(v.rtt,'мс')+'; доступно на исходящий поток: '+fmt(v.rate,'кбит/с')}}catch(e){}finally{rtcStatsBusy=false}};const age=t=>t?Math.max(0,Math.round((Date.now()-t)/1000))+' с назад':'ещё нет';const paint=()=>{const info=window.AreVConnectionInfo||{},phase=window.AreVOriginalBindings?.active()?(window.__arevOriginalOffline?'Локально: подключение':'Устройство проверено'):'Сессия не активна';const prior=window.AreVReadDiagnostic?.()||{};d.querySelector('#arevDiagBody').textContent=['Версия 287','Аккаунт: '+(typeof me==='string'&&me?'@'+me:'нет')+' · '+phase,'Сеть браузера: '+(navigator.onLine?'доступна':'нет сети'),'Последний ответ API: '+age(info.lastOk),'Проверка: '+(info.phase||'загрузка'),'Ошибка API: '+(info.error||'нет')+(info.path?' · '+info.path:''),...(info.verifySteps?['Проверка входа: '+Object.entries(info.verifySteps).map(([k,v])=>k.replace('/v6/','')+' '+v).join(' · ')]:[]),'Кнопка отправки: '+(info.composerGesture||'касание ещё не получено'),'Отправка: '+(info.send||prior.send||'ещё нет')+' ('+age(info.sendAt||prior.sendAt)+')','Звонок: '+(info.call||prior.call||'ещё нет')+' ('+age(info.callAt||prior.callAt)+')','Сервер событий: '+(info.eventStatus===true?'подключён':info.eventStatus===false?'требуется обновление':'проверяется'),'WebRTC: '+(call?.pc?call.pc.connectionState+' / '+call.pc.iceConnectionState+' · ICE '+(call.iceOutSeen?.size||0)+' собрано / '+(call.iceAcked?.size||0)+' принято сервером / '+(call.iceSeen?.size||0)+' принято устройством / '+(call.iceRejected||0)+' ошибок':'нет активного звонка'),...(rtcStatsText?[rtcStatsText]:[]),'Ретранслятор звонка (TURN): '+(Array.isArray(window.__arevOriginalIce)?(window.__arevOriginalIce.some(x=>[x.urls].flat().some(u=>/^turns?:/.test(u)))?'настроен':'не настроен'):'не проверен'),'Канал приёма: '+(info.receiver==='leader'?'общий канал активен':info.receiver==='shared'?'вкладка синхронизируется':'ещё нет')+(info.receiveMode?' · '+info.receiveMode:''),'Приём сообщений: '+age(Math.max(info.recv_chat||0,info.recv_all||0)),'Приём звонков: '+age(Math.max(info.recv_call||0,info.recv_all||0))].join('\n')};
  let timer=setInterval(()=>{paint();void stats()},750);paint();void stats();d.querySelector('#arevDiagRetry').onclick=async()=>{try{if(window.AreVRetryConnection)await window.AreVRetryConnection();else await window.AreVOriginalBindings?.transport()?.request('/v6/capabilities');window.AreVWakeDelivery?.()}catch(e){}paint()};d.querySelector('#arevDiagClose').onclick=()=>d.close();d.addEventListener('close',()=>{clearInterval(timer);d.remove();trigger.hidden=false},{once:true});try{d.showModal()}catch(e){d.setAttribute('open','')}};trigger.onclick=open;document.body.append(trigger);setTimeout(open,2600)
 })();
 </script>
