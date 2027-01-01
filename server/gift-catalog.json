@@ -190,7 +190,7 @@
     "kind": "limited",
     "art": "l1",
     "edition": 1,
-    "cap": 5000
+    "cap": 15000
   },
   {
     "id": "N2",
@@ -203,7 +203,7 @@
     "kind": "limited",
     "art": "l2",
     "edition": 2,
-    "cap": 5000
+    "cap": 15000
   },
   {
     "id": "N3",
@@ -216,7 +216,7 @@
     "kind": "limited",
     "art": "l3",
     "edition": 3,
-    "cap": 5000
+    "cap": 15000
   },
   {
     "id": "N4",
@@ -229,7 +229,7 @@
     "kind": "limited",
     "art": "l4",
     "edition": 4,
-    "cap": 5000
+    "cap": 15000
   },
   {
     "id": "N5",
@@ -242,7 +242,7 @@
     "kind": "limited",
     "art": "l5",
     "edition": 5,
-    "cap": 5000
+    "cap": 15000
   },
   {
     "id": "N6",
@@ -255,7 +255,7 @@
     "kind": "limited",
     "art": "l6",
     "edition": 6,
-    "cap": 5000
+    "cap": 15000
   },
   {
     "id": "N7",
@@ -268,7 +268,7 @@
     "kind": "limited",
     "art": "l7",
     "edition": 7,
-    "cap": 5000
+    "cap": 15000
   },
   {
     "id": "N8",
@@ -281,7 +281,7 @@
     "kind": "limited",
     "art": "l8",
     "edition": 8,
-    "cap": 5000
+    "cap": 15000
   },
   {
     "id": "N9",
@@ -294,7 +294,7 @@
     "kind": "limited",
     "art": "l9",
     "edition": 9,
-    "cap": 5000
+    "cap": 15000
   },
   {
     "id": "N10",
@@ -307,7 +307,7 @@
     "kind": "limited",
     "art": "l10",
     "edition": 10,
-    "cap": 5000
+    "cap": 15000
   },
   {
     "id": "N11",
@@ -320,7 +320,7 @@
     "kind": "limited",
     "art": "l11",
     "edition": 11,
-    "cap": 5000
+    "cap": 15000
   },
   {
     "id": "N12",
@@ -333,7 +333,7 @@
     "kind": "limited",
     "art": "l12",
     "edition": 12,
-    "cap": 5000
+    "cap": 15000
   },
   {
     "id": "N13",
@@ -346,7 +346,7 @@
     "kind": "limited",
     "art": "l13",
     "edition": 13,
-    "cap": 5000
+    "cap": 15000
   },
   {
     "id": "N14",
@@ -359,7 +359,7 @@
     "kind": "limited",
     "art": "l14",
     "edition": 14,
-    "cap": 5000
+    "cap": 15000
   },
   {
     "id": "N15",
@@ -372,7 +372,7 @@
     "kind": "limited",
     "art": "l15",
     "edition": 15,
-    "cap": 5000
+    "cap": 15000
   },
   {
     "id": "N16",
@@ -385,7 +385,7 @@
     "kind": "limited",
     "art": "l16",
     "edition": 16,
-    "cap": 5000
+    "cap": 15000
   },
   {
     "id": "N17",
@@ -398,7 +398,7 @@
     "kind": "limited",
     "art": "l17",
     "edition": 17,
-    "cap": 5000
+    "cap": 15000
   },
   {
     "id": "N18",
@@ -411,7 +411,7 @@
     "kind": "limited",
     "art": "l18",
     "edition": 18,
-    "cap": 5000
+    "cap": 15000
   },
   {
     "id": "N19",
@@ -424,7 +424,7 @@
     "kind": "limited",
     "art": "l19",
     "edition": 19,
-    "cap": 5000
+    "cap": 15000
   },
   {
     "id": "N20",
@@ -437,7 +437,7 @@
     "kind": "limited",
     "art": "l20",
     "edition": 20,
-    "cap": 5000
+    "cap": 15000
   },
   {
     "id": "N21",
@@ -450,7 +450,7 @@
     "kind": "limited",
     "art": "l21",
     "edition": 21,
-    "cap": 5000
+    "cap": 15000
   },
   {
     "id": "N22",
@@ -463,7 +463,7 @@
     "kind": "limited",
     "art": "l22",
     "edition": 22,
-    "cap": 5000
+    "cap": 15000
   },
   {
     "id": "N23",
@@ -476,7 +476,7 @@
     "kind": "limited",
     "art": "l23",
     "edition": 23,
-    "cap": 5000
+    "cap": 15000
   },
   {
     "id": "N24",
@@ -489,7 +489,7 @@
     "kind": "limited",
     "art": "l24",
     "edition": 24,
-    "cap": 5000
+    "cap": 15000
   },
   {
     "id": "N25",
@@ -502,7 +502,7 @@
     "kind": "limited",
     "art": "l25",
     "edition": 25,
-    "cap": 5000
+    "cap": 15000
   },
   {
     "id": "N26",
@@ -515,7 +515,7 @@
     "kind": "limited",
     "art": "l26",
     "edition": 26,
-    "cap": 5000
+    "cap": 15000
   },
   {
     "id": "N27",
@@ -528,7 +528,7 @@
     "kind": "limited",
     "art": "l27",
     "edition": 27,
-    "cap": 5000
+    "cap": 15000
   },
   {
     "id": "N28",
@@ -541,7 +541,7 @@
     "kind": "limited",
     "art": "l28",
     "edition": 28,
-    "cap": 5000
+    "cap": 15000
   },
   {
     "id": "N29",
@@ -554,7 +554,7 @@
     "kind": "limited",
     "art": "l29",
     "edition": 29,
-    "cap": 5000
+    "cap": 15000
   },
   {
     "id": "N30",
@@ -567,7 +567,7 @@
     "kind": "limited",
     "art": "l30",
     "edition": 30,
-    "cap": 5000
+    "cap": 15000
   },
   {
     "id": "N31",
@@ -580,7 +580,7 @@
     "kind": "limited",
     "art": "l31",
     "edition": 31,
-    "cap": 5000
+    "cap": 15000
   },
   {
     "id": "N32",
@@ -593,7 +593,7 @@
     "kind": "limited",
     "art": "l32",
     "edition": 32,
-    "cap": 5000
+    "cap": 15000
   },
   {
     "id": "N33",
@@ -606,7 +606,7 @@
     "kind": "limited",
     "art": "l33",
     "edition": 33,
-    "cap": 5000
+    "cap": 15000
   },
   {
     "id": "N34",
@@ -619,7 +619,7 @@
     "kind": "limited",
     "art": "l34",
     "edition": 34,
-    "cap": 5000
+    "cap": 15000
   },
   {
     "id": "N35",
@@ -632,7 +632,7 @@
     "kind": "limited",
     "art": "l35",
     "edition": 35,
-    "cap": 5000
+    "cap": 15000
   },
   {
     "id": "N36",
@@ -645,7 +645,7 @@
     "kind": "limited",
     "art": "l36",
     "edition": 36,
-    "cap": 5000
+    "cap": 15000
   },
   {
     "id": "N37",
@@ -658,7 +658,7 @@
     "kind": "limited",
     "art": "l37",
     "edition": 37,
-    "cap": 5000
+    "cap": 15000
   },
   {
     "id": "N38",
@@ -671,7 +671,7 @@
     "kind": "limited",
     "art": "l38",
     "edition": 38,
-    "cap": 5000
+    "cap": 15000
   },
   {
     "id": "N39",
@@ -684,7 +684,7 @@
     "kind": "limited",
     "art": "l39",
     "edition": 39,
-    "cap": 5000
+    "cap": 15000
   },
   {
     "id": "N40",
@@ -697,6 +697,6 @@
     "kind": "limited",
     "art": "l40",
     "edition": 40,
-    "cap": 5000
+    "cap": 15000
   }
 ]

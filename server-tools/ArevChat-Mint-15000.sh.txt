@@ -1,0 +1,47 @@
+#!/data/data/com.termux/files/usr/bin/bash
+# Only changes collectible edition limits. Never rewrites SQLite or other server files.
+set -euo pipefail
+umask 077
+cd "$HOME/arevchat-server"
+ROOT="$PWD"
+for cmd in node tmux curl mktemp; do command -v "$cmd" >/dev/null; done
+test -f gift-catalog.json && test -f server.cjs && test -f gifts.cjs
+# Fail closed if this is not the known, running messenger session.
+PANE=$(tmux list-panes -t '=arevchat' -F '#{pane_id}')
+[[ "$PANE" =~ ^%[0-9]+$ ]] || { echo "Неоднозначная сессия arevchat. Ничего не изменено."; exit 1; }
+health(){ curl -fsS --max-time 3 http://127.0.0.1:3000/health | node -e 'let s="";process.stdin.on("data",x=>s+=x).on("end",()=>{const h=JSON.parse(s);if(h.server!=="ArevChat"||h.status!=="online"||h.database!=="connected")process.exitCode=1;})'; }
+health || { echo "Основной сервер не отвечает. Ничего не изменено."; exit 1; }
+STAGE=$(mktemp -d "$ROOT/.mint-15000.XXXXXX")
+BACKUP="$ROOT/gift-catalog.json.mint-backup-$(date +%Y%m%d-%H%M%S)-$$"
+changed=0
+success=0
+restart(){ tmux respawn-pane -k -t "$PANE" -c "$ROOT" 'node server.cjs >> server.log 2>&1'; }
+wait_health(){ for i in {1..12}; do sleep 1; if health 2>/dev/null; then return 0; fi; done; return 1; }
+cleanup(){
+ rc=$?
+ set +e
+ if [[ "$changed" == 1 && "$success" != 1 ]]; then
+   echo "Ошибка запуска. Возвращаю прежний каталог; база данных не затронута."
+   cp -p "$BACKUP" "$STAGE/rollback.json" && mv -f "$STAGE/rollback.json" gift-catalog.json
+   restart && wait_health
+ fi
+ rm -rf "$STAGE"
+ exit "$rc"
+}
+trap cleanup EXIT
+node - "$STAGE/gift-catalog.json" <<'NODE'
+const fs=require('node:fs'),s=fs.statSync('gift-catalog.json'),data=JSON.parse(fs.readFileSync('gift-catalog.json','utf8'));
+if(!Array.isArray(data))throw Error('Неизвестный формат каталога');
+const limited=data.filter(x=>x.kind==='limited');
+if(limited.length<40||new Set(limited.map(x=>x.id)).size!==limited.length||!Array.from({length:40},(_,i)=>'N'+(i+1)).every(id=>limited.some(x=>x.id===id))||limited.some(x=>!Number.isInteger(x.cap)||x.cap>15000||x.cap<1))throw Error('Неожиданный каталог. Ничего не изменено.');
+for(const item of limited)item.cap=15000;
+fs.writeFileSync(process.argv[2],JSON.stringify(data,null,2)+'\n',{mode:s.mode&0o777});
+console.log('Коллекционных подарков: '+limited.length+'; лимит каждого: 15000');
+NODE
+cp -p gift-catalog.json "$BACKUP"
+changed=1
+mv -f "$STAGE/gift-catalog.json" gift-catalog.json
+restart
+wait_health || { echo "Не удалось подтвердить запуск"; exit 1; }
+node -e 'const a=require("./gift-catalog.json").filter(x=>x.kind==="limited");if(!a.length||a.some(x=>x.cap!==15000))process.exit(1);console.log("SUCCESS: "+a.length+" подарков × 15000. Номера, владельцы, билеты, лучи и база данных сохранены.");'
+success=1
