@@ -48,7 +48,7 @@ async function verifySavedRoutes(headers,deviceHeaders,valid){
 const persistent=window.AreVPersistentSession.make(json);
 async function renewAccess(current,force=false){
  const version=generation,old=current.token;
- const token=await persistent.run(current.user.id,old,{force});
+ const token=await persistent.run(current.user.id,old,{force,nonBlocking:true});
  if(session!==current||generation!==version)throw Error('Session changed');
  current.token=token;return token;
 }
@@ -73,7 +73,7 @@ async function confirmDenial(e,token,userId){
  if(!token||!isDenialCandidate(e))return false;
  if(e.code==='persistent_session_revoked'&&e.arevStage==='/v6/session/renew')return true;
  if(userId&&!deviceDenials.has(e.code)){
-  try{const renewed=await persistent.run(userId,token,{force:true});if(renewed!==token){if(session?.user.id===userId&&session.token===token)session.token=renewed;return false}}
+  try{const renewed=await persistent.run(userId,token,{force:true,nonBlocking:true});if(renewed!==token){if(session?.user.id===userId&&session.token===token)session.token=renewed;return false}}
   catch(check){return check.code==='persistent_session_revoked'&&check.arevStage==='/v6/session/renew'}
  }
  const headers={Authorization:'Bearer '+token};
@@ -182,7 +182,7 @@ function mount(){
  window.addEventListener('resize',()=>{clearTimeout(googleResizeTimer);googleResizeTimer=setTimeout(()=>{if(!googleReady||busy||receiving||opening||session)return;for(const [host,kind] of [[btn,'login'],[regBtn,'register']])if(Math.abs((renderedWidths.get(host)||0)-buttonWidth())>8)renderGoogle(host,kind)},180)},{passive:true});
  const stepOpen=()=>page.classList.contains('vivo-step-open');
  const modeNow=()=>stepOpen()?'register':'login';
- const show=s=>{const key=/^(?:Failed to fetch|Network request failed|API: HTTP 50[234])$/i.test(String(s))?'Server is temporarily offline. Try again shortly.':s;(stepOpen()?notice:status).textContent=trAuth(key);};
+ const show=s=>{const key=window.AreVLocale?.connectionNotice(s)??s;(stepOpen()?notice:status).textContent=trAuth(key);};
  function localizeAuth(){const l=authLanguage();page.querySelectorAll('[data-auth-copy]').forEach(el=>{el.textContent=trAuth(el.dataset.authCopy)});page.querySelectorAll('[data-auth-placeholder]').forEach(el=>{el.placeholder=trAuth(el.dataset.authPlaceholder)});close.setAttribute('aria-label',trAuth('Back'));byId('addBack')?.setAttribute('aria-label',trAuth('Back'));window.arevSignupConsent?.setLanguage(l)}
  localizeAuth();
  function clearOpening(){clearTimeout(openingTimer);opening='';openingAway=false;openingGeneration++;}
@@ -364,7 +364,7 @@ function mount(){
    }catch(e){
     authorized=false;connectionInfo.phase='offline';connectionFailure(e);if(!valid()||!window.__arevOriginalOffline)return false;
     if(await confirmDenial(e,active.token,p.id)&&valid()){stop();await B.leave();return}
-    if(valid()&&window.__arevOriginalOffline){if(!offlineNotified){offlineNotified=true;toast(AT('Нет соединения. Доступна сохранённая история.','Offline. Saved chat history is available.'))}clearTimeout(retryTimer);retryTimer=setTimeout(verify,5000)}
+    if(valid()&&window.__arevOriginalOffline){if(!offlineNotified){offlineNotified=true;toast('Offline. Saved chat history is available.')}clearTimeout(retryTimer);retryTimer=setTimeout(verify,5000)}
    }finally{checking=false}
   }
   window.AreVRetryConnection=verify;window.addEventListener('online',verify);document.addEventListener('visibilitychange',visibleVerify);void verify();return true;

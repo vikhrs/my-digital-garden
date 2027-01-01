@@ -7,6 +7,47 @@
  Object.assign(extra.hy,{"History received. Preparing chats…":"Պատմությունը ստացվել է։ Պատրաստում ենք զրույցները…","Cancel":"Չեղարկել"});
  Object.assign(extra.el,{"History received. Preparing chats…":"Το ιστορικό παραλήφθηκε. Προετοιμασία συνομιλιών…","Cancel":"Ακύρωση"});
  Object.assign(extra.ar,{"History received. Preparing chats…":"تم استلام السجل. جارٍ إعداد الدردشات…","Cancel":"إلغاء"});
+ // The browser's online hint cannot prove ArevChat is reachable. Keep the
+ // two failure messages distinct, and never call a failed API request "no internet".
+ const connectivity={
+  ru:{
+   "No connection to the ArevChat server. Synchronization will resume when the server is available.":"Нет связи с сервером ArevChat. Синхронизация возобновится, когда сервер станет доступен.",
+   "No internet connection. Synchronization will resume when you reconnect.":"Нет подключения к интернету. Синхронизация возобновится после подключения.",
+   "No connection to the ArevChat server. Saved chat history is available.":"Нет связи с сервером ArevChat. Доступна сохранённая история.",
+   "No internet connection. Saved chat history is available.":"Нет подключения к интернету. Доступна сохранённая история.",
+   "No connection to the ArevChat server. Try again shortly.":"Нет связи с сервером ArevChat. Попробуй позже.",
+   "No internet connection. Reconnect and try again.":"Нет подключения к интернету. Подключись и попробуй снова."
+  },hy:{
+   "No connection to the ArevChat server. Synchronization will resume when the server is available.":"ArevChat-ի սերվերի հետ կապ չկա։ Համաժամացումը կվերսկսվի, երբ սերվերը հասանելի դառնա։",
+   "No internet connection. Synchronization will resume when you reconnect.":"Ինտերնետ կապ չկա։ Համաժամացումը կվերսկսվի վերամիանալուց հետո։",
+   "No connection to the ArevChat server. Saved chat history is available.":"ArevChat-ի սերվերի հետ կապ չկա։ Պահպանված զրույցների պատմությունը հասանելի է։",
+   "No internet connection. Saved chat history is available.":"Ինտերնետ կապ չկա։ Պահպանված զրույցների պատմությունը հասանելի է։",
+   "No connection to the ArevChat server. Try again shortly.":"ArevChat-ի սերվերի հետ կապ չկա։ Փորձիր քիչ անց։",
+   "No internet connection. Reconnect and try again.":"Ինտերնետ կապ չկա։ Վերամիացիր և նորից փորձիր։"
+  },el:{
+   "No connection to the ArevChat server. Synchronization will resume when the server is available.":"Δεν υπάρχει σύνδεση με τον διακομιστή ArevChat. Ο συγχρονισμός θα συνεχιστεί όταν ο διακομιστής γίνει διαθέσιμος.",
+   "No internet connection. Synchronization will resume when you reconnect.":"Δεν υπάρχει σύνδεση στο διαδίκτυο. Ο συγχρονισμός θα συνεχιστεί όταν συνδεθείς ξανά.",
+   "No connection to the ArevChat server. Saved chat history is available.":"Δεν υπάρχει σύνδεση με τον διακομιστή ArevChat. Το αποθηκευμένο ιστορικό συνομιλιών είναι διαθέσιμο.",
+   "No internet connection. Saved chat history is available.":"Δεν υπάρχει σύνδεση στο διαδίκτυο. Το αποθηκευμένο ιστορικό συνομιλιών είναι διαθέσιμο.",
+   "No connection to the ArevChat server. Try again shortly.":"Δεν υπάρχει σύνδεση με τον διακομιστή ArevChat. Δοκίμασε ξανά σύντομα.",
+   "No internet connection. Reconnect and try again.":"Δεν υπάρχει σύνδεση στο διαδίκτυο. Συνδέσου ξανά και δοκίμασε."
+  },ar:{
+   "No connection to the ArevChat server. Synchronization will resume when the server is available.":"لا يوجد اتصال بخادم ArevChat. ستستأنف المزامنة عندما يصبح الخادم متاحًا.",
+   "No internet connection. Synchronization will resume when you reconnect.":"لا يوجد اتصال بالإنترنت. ستستأنف المزامنة عند إعادة الاتصال.",
+   "No connection to the ArevChat server. Saved chat history is available.":"لا يوجد اتصال بخادم ArevChat. سجل الدردشات المحفوظ متاح.",
+   "No internet connection. Saved chat history is available.":"لا يوجد اتصال بالإنترنت. سجل الدردشات المحفوظ متاح.",
+   "No connection to the ArevChat server. Try again shortly.":"لا يوجد اتصال بخادم ArevChat. حاول مجددًا بعد قليل.",
+   "No internet connection. Reconnect and try again.":"لا يوجد اتصال بالإنترنت. أعد الاتصال وحاول مجددًا."
+  }
+ };
+ for(const [locale,words] of Object.entries(connectivity))Object.assign(extra[locale],words);
+ function connectionNotice(value,online=root.navigator?.onLine){
+  const key=String(value??'').trim();const offline=online===false;
+  if(key==='Offline. Connect to ArevChat to synchronize.')return offline?'No internet connection. Synchronization will resume when you reconnect.':'No connection to the ArevChat server. Synchronization will resume when the server is available.';
+  if(key==='Offline. Saved chat history is available.')return offline?'No internet connection. Saved chat history is available.':'No connection to the ArevChat server. Saved chat history is available.';
+  if(/^(?:Failed to fetch|Network request failed|NetworkError when attempting to fetch resource\.?|API: HTTP 50[234]|Server is temporarily offline\. Try again shortly\.)$/i.test(key))return offline?'No internet connection. Reconnect and try again.':'No connection to the ArevChat server. Try again shortly.';
+  return value;
+ }
  for(const [locale,words] of Object.entries(extra))Object.assign(packs[locale],words);
  const supported=['en','ru','hy','el','ar'];
  const language=()=>{try{return supported.includes(lang)?lang:'en'}catch(e){return 'en'}};
@@ -20,5 +61,5 @@
  function pair(ru,en){const locale=language();if(locale==='ru')return ru;return lookup(en,locale)}
  const unknown=new Set(['', 'unknown', 'undefined','null','n/a','not determined','could not determine','location unavailable','не определено','не удалось определить','местоположение не определено', 'չհաջողվեց որոշել', 'տեղադրությունը չի որոշվել','δεν ήταν δυνατός ο προσδιορισμός','η τοποθεσία δεν είναι διαθέσιμη','تعذّر التحديد','الموقع غير محدد']);
  function unknownLocation(value){return unknown.has(String(value??'').trim().toLowerCase())}
- const api=Object.freeze({lookup,pair,unknownLocation,language});if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.AreVLocale=api;
+ const api=Object.freeze({lookup,pair,unknownLocation,language,connectionNotice});if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.AreVLocale=api;
 })(globalThis);

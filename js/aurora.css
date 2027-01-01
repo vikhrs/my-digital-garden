@@ -1830,3 +1830,12 @@ html[data-theme][data-theme] body #arevEmojiPanel .arev-emoji-bottom button .i{w
 html[data-theme][data-theme] body #arevEmojiPanel .arev-emoji-erase{color:var(--ar-accent,var(--a))!important}
 html.arev-kb-chat[data-theme][data-theme] body #app #arevEmojiPanel{height:min(250px,calc(var(--arev-kb-height)*.60));max-height:calc(var(--arev-kb-height)*.60)}
 @media(max-height:520px){html[data-theme][data-theme] body #app #arevEmojiPanel{gap:3px;padding-top:4px}.arev-emoji-title{font-size:13px!important}}
+
+/* Hands-free recording: the guide stays above the held button and never
+   intercepts the drag or camera / send / discard controls. */
+html body #arevRecLockGuide{position:fixed;z-index:106;transform:translateX(-50%);box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;width:108px;padding:8px 5px;border:1px solid var(--ar-line,var(--line));border-radius:24px;background:var(--ar-raised,var(--card));color:var(--ar-accent,var(--a));box-shadow:0 6px 20px #0005;text-align:center;pointer-events:none;user-select:none;-webkit-user-select:none;font:600 10px/1.2 system-ui,sans-serif}
+html body #arevRecLockGuide[hidden]{display:none!important}
+html body #arevRecLockGuide svg{width:24px;height:24px;flex:none}
+html body #arevRecLockGuide .arev-rec-lock-arrow{width:17px;height:17px}
+html body #arevRecLockGuide.is-locked{background:var(--ar-accent,var(--a));color:var(--ar-on-accent,var(--bg));border-color:transparent}
+html body #arevRecLockGuide.is-locked .arev-rec-lock-arrow{display:none}

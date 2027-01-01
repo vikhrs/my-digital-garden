@@ -30,4 +30,14 @@ async function exercise(mode){
  if(mode==='limited')assert(trace.length>4,'transient parallel failures must retry individually');
  if(mode==='retry')assert.equal(deviceAttempts,2);
 }
-(async()=>{for(const mode of ['normal','limited','retry','denied','cancel'])await exercise(mode);console.log('PASS device-first authorization, sequential fallback, all four checks required, definitive denials and canceled sessions fail closed')})().catch(e=>{console.error(e);process.exitCode=1});
+async function sessionLockSafety(){
+const source=fs.readFileSync(require.resolve('../js/vivo-persistent-session.js'),'utf8'),now=Date.now();
+const token=exp=>'fixture.'+Buffer.from(JSON.stringify({exp})).toString('base64url')+'.fixture';
+const fresh=token(Math.floor(now/1000)+3600),near=token(Math.floor(now/1000)+30),expired=token(Math.floor(now/1000)-30),user='fixture-user';
+let busy=true,reads=0,writes=0,net=0,availableRequests=0;
+const root={TextDecoder,Date,navigator:{locks:{request:(name,options,fn)=>{assert.equal(name,'arev-session:'+user);assert.equal(options.ifAvailable,true);availableRequests++;return Promise.resolve().then(()=>fn(busy?null:{name}))}}},AreVVault:{un64:v=>Buffer.from(v,'base64url'),readIdentity:async()=>{reads++;return {device:{token:'fixture-device-token',id:'fixture-device'}}},readRefresh:async()=>{reads++;return {id:'fixture-session-id',phase:'ready',token:fresh,refresh:'fixture-refresh',deviceId:'fixture-device'}},writeRefresh:async()=>writes++,clearRefresh:async()=>writes++}};
+vm.createContext(root);vm.runInContext(source,root);const session=root.AreVPersistentSession.make(async()=>{net++;throw Error('Network operation not expected')});
+assert.equal(await session.run(user,fresh,{nonBlocking:true}),fresh);for(const [access,options] of [[near,{}],[expired,{}],['bad-token',{}],[fresh,{force:true}],[fresh,{start:true}],[fresh,{reset:true}]])await assert.rejects(session.run(user,access,{nonBlocking:true,...options}),e=>e.code==='session_lock_busy');assert.equal(reads,0);assert.equal(writes,0);assert.equal(net,0);busy=false;assert.equal(await session.run(user,fresh,{nonBlocking:true}),fresh);assert.equal(reads,2);assert.equal(writes,0);assert.equal(net,0);assert.equal(availableRequests,8);console.log('PASS held lock uses only a still-fresh bearer, never reads or mutates refresh state, expired/forced/start/reset requests retry; normal lock still loads state');
+
+}
+(async()=>{await sessionLockSafety();for(const mode of ['normal','limited','retry','denied','cancel'])await exercise(mode);console.log('PASS device-first authorization, sequential fallback, all four checks required, definitive denials and canceled sessions fail closed')})().catch(e=>{console.error(e);process.exitCode=1});

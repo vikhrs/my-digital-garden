@@ -1,15 +1,22 @@
 'use strict';
 (function(root){
  const jobs=new Map(),rand=()=>root.AreVVault.b64(crypto.getRandomValues(new Uint8Array(32)));
- function locked(user,fn){
-  if(navigator.locks?.request)return navigator.locks.request('arev-session:'+user,fn);
+ function locked(user,fn,onBusy=null){
+  if(navigator.locks?.request)return onBusy?navigator.locks.request('arev-session:'+user,{ifAvailable:true},lock=>lock?fn():onBusy()):navigator.locks.request('arev-session:'+user,fn);
+  if(onBusy&&jobs.has(user))return Promise.resolve().then(onBusy);
   const old=jobs.get(user)||Promise.resolve(),job=old.catch(()=>{}).then(fn);jobs.set(user,job);return job.finally(()=>{if(jobs.get(user)===job)jobs.delete(user)});
  }
- function due(token){try{const p=JSON.parse(new TextDecoder().decode(root.AreVVault.un64(token.split('.')[1])));return Number.isFinite(p.exp)&&p.exp*1000<Date.now()+120000}catch{return false}}
+ function expiry(token){try{const p=JSON.parse(new TextDecoder().decode(root.AreVVault.un64(token.split('.')[1])));return Number.isFinite(p.exp)?p.exp*1000:NaN}catch{return NaN}}
+ function due(token){return expiry(token)<Date.now()+120000}
  const request=(json,path,body,device,token,timeout=10000)=>json(path,{method:'POST',headers:{'Content-Type':'application/json','X-Arev-Device':device,...(token?{Authorization:'Bearer '+token}:{})},body:JSON.stringify(body)},timeout);
  function accepted(r,id){if(r?.sessionId!==id||typeof r.token!=='string'||!r.token||r.token.length>8192)throw Error('Invalid session response');return r.token}
  function make(json){
-  async function run(user,access,{start=false,force=false,reset=false}={}){
+  async function run(user,access,{start=false,force=false,reset=false,nonBlocking=false}={}){
+   // A frozen tab may hold this lock indefinitely. A still-fresh bearer is
+   // safe to *attempt* to use because the server still verifies every route;
+   // never attempt renewal, rotation, reset, or reads/writes of refresh state
+   // without holding the lock. Expired and forced renewals retry instead.
+   const onBusy=nonBlocking?()=>{if(!start&&!force&&!reset&&expiry(access)>=Date.now()+120000)return access;throw Object.assign(Error('Session refresh is busy'),{code:'session_lock_busy'})}:null;
    return locked(user,async()=>{
     const V=root.AreVVault,identity=await V.readIdentity(user);if(!identity?.device?.token)return access;
     let state=await V.readRefresh(user);
@@ -37,7 +44,7 @@
     let r;try{r=await request(json,'/v6/session/renew',{id:state.id,refresh:state.refresh,next:state.next},identity.device.token)}
     catch(e){const latest=await V.readRefresh(user);if(latest?.id===state.id&&latest.refresh!==state.refresh&&latest.token&&!due(latest.token))return latest.token;throw e}
     const token=accepted(r,state.id);await V.writeRefresh(user,{id:state.id,refresh:state.next,deviceId:state.deviceId,phase:'ready',token});return token;
-   });
+   },onBusy);
   }
   async function revoke(user){
    if(!user)return;
