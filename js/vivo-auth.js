@@ -238,9 +238,9 @@ function mount(){
    if(!/^\/v6\/[a-z0-9/-]+$/.test(path))throw Error('Unavailable operation');
    const prepared=body===undefined&&preflight?.get(path);
    if(prepared&&prepared.device===deviceToken)return prepared.promise;
-   const active=session;
+   const active=session,appleMobile=/iPad|iPhone|iPod/i.test(navigator.userAgent)||(/Mac/i.test(navigator.platform||'')&&navigator.maxTouchPoints>1);
    if(!options.keepalive&&persistent.due(active.token))await renewAccess(active);
-   const perform=()=>json(path,{signal:options.signal,keepalive:options.keepalive===true,method:body===undefined?'GET':'POST',headers:{Authorization:'Bearer '+active.token,...(deviceToken?{'X-Arev-Device':deviceToken}:{}),...(body===undefined?{}:{'Content-Type':'application/json'})},...(body===undefined?{}:{body:JSON.stringify(body)})},options.signal?25000:restorePending&&restoreView?7000:25000);
+   const perform=()=>json(path,{signal:options.signal,keepalive:options.keepalive===true,method:body===undefined?'GET':'POST',headers:{Authorization:'Bearer '+active.token,...(deviceToken?{'X-Arev-Device':deviceToken}:{}),...(body===undefined?{}:{'Content-Type':'application/json'})},...(body===undefined?{}:{body:JSON.stringify(body)})},options.signal?25000:(appleMobile&&options.priority===true&&(path==='/v6/profiles/lookup'||path==='/v6/profiles/peer'||path==='/v6/messages/send'&&body?.kind==='message'))?10000:restorePending&&restoreView?7000:25000);
    try{return await perform()}catch(e){
     if(e.httpStatus!==401&&e.code!=='persistent_session_revoked')throw e;
     const before=active.token,after=await renewAccess(active,true);if(after===before)throw e;return perform();

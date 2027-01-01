@@ -47,6 +47,9 @@ jobs:
           node tests/vivo-fast-peer.test.cjs
           node tests/vivo-fast-commit.test.cjs
           node tests/vivo-ring-recovery.test.cjs
+          node tests/vivo-call-remote-frame.test.cjs
+          node tests/vivo-ios-send-priority.test.cjs
+          node tests/vivo-follower-text-retry.test.cjs
           node tests/vivo-call-lifecycle.test.cjs
           node tests/vivo-ice-recovery.test.cjs
           node tests/vivo-direct-signaling.test.cjs

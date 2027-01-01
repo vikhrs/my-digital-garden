@@ -1,6 +1,6 @@
 'use strict';
 (()=>{
-const te=new TextEncoder(),td=new TextDecoder('utf-8',{fatal:true});let dbp;
+const te=new TextEncoder(),td=new TextDecoder('utf-8',{fatal:true});let dbp;const journalKeys=new Map();
 function db(){if(!dbp)dbp=new Promise((resolve,reject)=>{const r=indexedDB.open('ArevVivoCompleteVault',1);r.onupgradeneeded=()=>{r.result.createObjectStore('vault');for(const n of ['peers','messages','media','settings'])r.result.createObjectStore(n)};r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)});return dbp}
 async function tx(table,mode,fn){const d=await db();return new Promise((resolve,reject)=>{const t=d.transaction(table,mode),r=fn(t.objectStore(table));t.oncomplete=()=>resolve(r.result);t.onerror=()=>reject(t.error);t.onabort=()=>reject(t.error)})}
 const get=(table,k)=>tx(table,'readonly',o=>o.get(k)),put=(table,k,v)=>tx(table,'readwrite',o=>o.put(v,k)),del=(table,k)=>tx(table,'readwrite',o=>o.delete(k));
@@ -14,10 +14,10 @@ async function shared(privateKey,publicKey){const remote=await crypto.subtle.imp
 async function derive(privateKey,publicKey,context){const material=await crypto.subtle.importKey('raw',await shared(privateKey,publicKey),'HKDF',false,['deriveKey']);return crypto.subtle.deriveKey({name:'HKDF',hash:'SHA-256',salt:te.encode('ArevChat-v6-pair'),info:te.encode(context)},material,{name:'AES-GCM',length:256},false,['encrypt','decrypt'])}
 async function seal(key,context,data){const iv=crypto.getRandomValues(new Uint8Array(12));const bytes=await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:te.encode(context)},key,te.encode(JSON.stringify(data)));return {iv:b64(iv),data:b64(bytes)}}
 async function open(key,context,value){return JSON.parse(td.decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:un64(value.iv),additionalData:te.encode(context)},key,un64(value.data))))}
-async function wrapping(user){const slot=user+'|wrap',existing=await get('vault',slot);if(existing)return existing;
+async function wrapping(user){const slot=user+'|wrap',existing=await get('vault',slot);if(existing){journalKeys.set(user,existing);return existing}
  const candidate=await crypto.subtle.generateKey({name:'AES-GCM',length:256},false,['encrypt','decrypt']),d=await db();
  return new Promise((ok,no)=>{const t=d.transaction('vault','readwrite'),o=t.objectStore('vault'),r=o.get(slot);let selected;
- r.onsuccess=()=>{selected=r.result||candidate;if(!r.result)o.put(candidate,slot)};t.oncomplete=()=>ok(selected);t.onabort=t.onerror=()=>no(t.error||Error('Vault unavailable'))})
+ r.onsuccess=()=>{selected=r.result||candidate;if(!r.result)o.put(candidate,slot)};t.oncomplete=()=>{journalKeys.set(user,selected);ok(selected)};t.onabort=t.onerror=()=>no(t.error||Error('Vault unavailable'))})
 }
 async function storeIdentity(user,jwk,device){const pair=await importPrivate(jwk),key=await wrapping(user),encrypted=await seal(key,'arev-v6-vault:'+user,jwk),cred=await seal(key,'arev-v6-device:'+user,device);await put('vault',user+'|identity',{encrypted,cred,publicKey:pair.publicKey});return {...pair,device}}
 async function readIdentity(user){const row=await get('vault',user+'|identity');if(!row)return null;const k=await wrapping(user),jwk=await open(k,'arev-v6-vault:'+user,row.encrypted),device=await open(k,'arev-v6-device:'+user,row.cred);return {...await importPrivate(jwk),device,jwk}}
@@ -74,14 +74,43 @@ async function clearStagedOriginal(user,expected){const k=await wrapping(user),r
 // Small immutable encrypted message journal, independent of the legacy
 // whole-chat history lock. Account-scoped wrapping key and authenticated AAD.
 const historyJournalPrefix=user=>'original-history-journal|'+user+'|';
+const localHistoryPrefix=user=>'arev-sealed-journal-v1|'+user+'|';
+const appleJournal=()=>/iPad|iPhone|iPod/i.test(navigator.userAgent||'')||(/Mac/i.test(navigator.platform||'')&&navigator.maxTouchPoints>1);
+function localJournalRows(user){
+ const rows=[],prefix=localHistoryPrefix(user);
+ try{for(let i=0;i<localStorage.length;i++){const id=localStorage.key(i);if(id?.startsWith(prefix)){const raw=localStorage.getItem(id);if(raw)try{rows.push([id,JSON.parse(raw)])}catch{}}}}catch{}
+ return rows
+}
+// The active iOS account already has its non-exportable wrapping key in
+// memory. Use a bounded, immutable AES-GCM journal in localStorage for the
+// small text commit instead of waiting on the occupied IndexedDB store.
+// Only authenticated ciphertext is written; the key never enters storage.
 async function writeHistoryJournal(user,chat,row){
- const id=historyJournalPrefix(user)+newId(),key=await wrapping(user);
+ const key=journalKeys.get(user)||await wrapping(user);
+ if(appleJournal()){
+  const id=localHistoryPrefix(user)+newId();
+  try{
+   const value=await seal(key,id,{chat,row}),raw=JSON.stringify(value);
+   if(raw.length>32768||localJournalRows(user).length>=256)throw Error('Local journal full');
+   localStorage.setItem(id,raw);
+   if(localStorage.getItem(id)!==raw)throw Error('Local journal unavailable');
+   return id;
+  }catch{} // private storage/quota: retain the existing IndexedDB path.
+ }
+ const id=historyJournalPrefix(user)+newId();
  await put('messages',id,await seal(key,id,{chat,row}));return id
 }
 async function readHistoryJournal(user){
- const prefix=historyJournalPrefix(user),rows=await entries('messages',prefix);if(!rows.length)return [];
- const key=await wrapping(user),out=[];for(const [id,value] of rows)try{const data=await open(key,id,value);out.push({id,...data})}catch(_){}
+ const local=localJournalRows(user),prefix=historyJournalPrefix(user);
+ const rows=await entries('messages',prefix);
+ if(!local.length&&!rows.length)return [];
+ const key=journalKeys.get(user)||await wrapping(user),out=[];
+ for(const [id,value] of [...local,...rows])try{const data=await open(key,id,value);out.push({id,...data})}catch(_){}
  return out
 }
-async function clearHistoryJournal(user,id){if(typeof id==='string'&&id.startsWith(historyJournalPrefix(user)))await del('messages',id)}
+async function clearHistoryJournal(user,id){
+ if(typeof id!=='string')return;
+ if(id.startsWith(localHistoryPrefix(user))){localStorage.removeItem(id);return}
+ if(id.startsWith(historyJournalPrefix(user)))await del('messages',id)
+}
 window.AreVVault=Object.freeze({writeHistoryJournal,readHistoryJournal,clearHistoryJournal,stageOriginal,stagedOriginal,clearStagedOriginal,get,put,del,entries,b64,un64,newId,generate,publicOf,same,importPrivate,readIdentity,storeIdentity,rememberSession,restoreSession,forgetSession,readRefresh,writeRefresh,clearRefresh,refreshSnapshot,compareRefresh,queueRevocation,pendingRevocations,clearRevocation,initial,prove,startLink,approve,finishLink,cancelLink,keyOnlyOffer});})();
