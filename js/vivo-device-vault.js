@@ -48,6 +48,20 @@ async function restoreSession(account=null){const user=account||await get('vault
 async function readRefresh(user){const r=await get('vault',user+'|persistent-refresh');return r?open(await wrapping(user),'arev-v6-refresh:'+user,r):null}
 async function writeRefresh(user,value){await put('vault',user+'|persistent-refresh',await seal(await wrapping(user),'arev-v6-refresh:'+user,value))}
 async function clearRefresh(user){await del('vault',user+'|persistent-refresh')}
+// Compare encrypted snapshots in one short IndexedDB transaction. Never hold
+// a cross-tab lock or a database transaction while awaiting network/crypto.
+async function refreshSnapshot(user){const row=await get('vault',user+'|persistent-refresh');return {row:row||null,value:row?await open(await wrapping(user),'arev-v6-refresh:'+user,row):null}}
+async function compareRefresh(user,expected,value,revocation=null){
+ const slot=user+'|persistent-refresh',key=(value||revocation)?await wrapping(user):null,
+  next=value?await seal(key,'arev-v6-refresh:'+user,value):null,
+  revoke=revocation?await seal(key,'arev-v6-revoke:'+user,revocation):null,d=await db();
+ return new Promise((ok,no)=>{const t=d.transaction('vault','readwrite'),o=t.objectStore('vault'),r=o.get(slot);let changed=false;
+  r.onsuccess=()=>{const current=r.result||null;if(current?.iv!==expected?.iv||current?.data!==expected?.data)return;
+   if(next)o.put(next,slot);else o.delete(slot);if(revoke)o.put(revoke,'persistent-revoke|'+user);changed=true};
+  t.oncomplete=()=>ok(changed);t.onabort=t.onerror=()=>no(t.error||Error('Vault unavailable'));
+ });
+}
+
 async function queueRevocation(user,value){await put('vault','persistent-revoke|'+user,await seal(await wrapping(user),'arev-v6-revoke:'+user,value))}
 async function pendingRevocations(){const rows=await entries('vault','persistent-revoke|'),out=[];for(const [key,value] of rows){const user=key.slice('persistent-revoke|'.length);try{out.push({user,...await open(await wrapping(user),'arev-v6-revoke:'+user,value)})}catch{}}return out}
 async function clearRevocation(user){await del('vault','persistent-revoke|'+user)}
@@ -70,4 +84,4 @@ async function readHistoryJournal(user){
  return out
 }
 async function clearHistoryJournal(user,id){if(typeof id==='string'&&id.startsWith(historyJournalPrefix(user)))await del('messages',id)}
-window.AreVVault=Object.freeze({writeHistoryJournal,readHistoryJournal,clearHistoryJournal,stageOriginal,stagedOriginal,clearStagedOriginal,get,put,del,entries,b64,un64,newId,generate,publicOf,same,importPrivate,readIdentity,storeIdentity,rememberSession,restoreSession,forgetSession,readRefresh,writeRefresh,clearRefresh,queueRevocation,pendingRevocations,clearRevocation,initial,prove,startLink,approve,finishLink,cancelLink,keyOnlyOffer});})();
+window.AreVVault=Object.freeze({writeHistoryJournal,readHistoryJournal,clearHistoryJournal,stageOriginal,stagedOriginal,clearStagedOriginal,get,put,del,entries,b64,un64,newId,generate,publicOf,same,importPrivate,readIdentity,storeIdentity,rememberSession,restoreSession,forgetSession,readRefresh,writeRefresh,clearRefresh,refreshSnapshot,compareRefresh,queueRevocation,pendingRevocations,clearRevocation,initial,prove,startLink,approve,finishLink,cancelLink,keyOnlyOffer});})();
