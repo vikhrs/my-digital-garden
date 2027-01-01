@@ -28,8 +28,8 @@
 </script>
 <style id="arevFirstPaint">
 /* Critical palette, kept in sync with aurora.css. No web splash artwork. */
-html.arev-theme-pending[data-theme="dark"][data-appearance="winter"]{--arev-first-bg:#06110e;--arev-first-wash:#1d523b;--arev-first-text:#fff7e6}
-html.arev-theme-pending[data-theme="light"][data-appearance="winter"]{--arev-first-bg:#f8f3e7;--arev-first-wash:#dbe9d8;--arev-first-text:#18352a}
+html.arev-theme-pending[data-theme="dark"][data-appearance="winter"]{--arev-first-bg:#08121f;--arev-first-wash:#204b5a;--arev-first-text:#f2f7ff;--arev-first-wash2:#172c52}
+html.arev-theme-pending[data-theme="light"][data-appearance="winter"]{--arev-first-bg:#edf5fa;--arev-first-wash:#d3eaf0;--arev-first-text:#20394d;--arev-first-wash2:#e4e6f5}
 html.arev-theme-pending[data-theme="dark"][data-appearance="red"]{--arev-first-bg:#100708;--arev-first-wash:#4a1015;--arev-first-text:#fff0ef;--arev-first-wash2:#290f28}
 html.arev-theme-pending[data-theme="light"][data-appearance="red"]{--arev-first-bg:#fff5f4;--arev-first-wash:#f8d5d1;--arev-first-text:#4a1f22;--arev-first-wash2:#f6e2eb}
 html.arev-theme-pending[data-theme="dark"][data-appearance="blue"]{--arev-first-bg:#07121e;--arev-first-wash:#174472;--arev-first-text:#eff8ff;--arev-first-wash2:#101b40}
@@ -51,7 +51,7 @@ html.arev-web.arev-theme-pending body > :not(#arevThemeRetry):not(script):not(st
 html.arev-web.arev-theme-pending #auth,html.arev-web.arev-theme-pending #app,html.arev-web.arev-theme-pending #auth *,html.arev-web.arev-theme-pending #app * {visibility:hidden!important}
 #arevThemeRetry {position:fixed;inset:auto 16px 24px;z-index:2147483647;min-height:44px;background:var(--arev-first-bg);color:var(--arev-first-text);border:1px solid currentColor;border-radius:22px;padding:12px;font:500 14px system-ui;cursor:pointer}
 </style>
-<link rel="preload" as="style" href="js/aurora.css?v=262-messenger">
+<link rel="preload" as="style" href="js/aurora.css?v=263-messenger">
 <script>
 if(location.protocol==='http:'&&location.hostname==='web.arevchat.com'){
  document.documentElement.style.display='none';
@@ -851,19 +851,19 @@ if(typeof window.AndroidHost?.launchShellRendered==='function'){
   </div>
   </section>
   <script defer src="js/vivo-device-vault.js?v=230-messenger"></script>
-  <script defer src="js/vivo-transport.js?v=262-messenger"></script>
-  <script defer src="js/vivo-original-chat.js?v=262-messenger"></script>
+  <script defer src="js/vivo-transport.js?v=263-messenger"></script>
+  <script defer src="js/vivo-original-chat.js?v=263-messenger"></script>
   <script defer src="js/vivo-original-settings.js?v=209-profile-rewards"></script>
   <script defer src="js/vivo-original-gifts.js?v=210-ticket-confirmation"></script>
   <script defer src="js/vivo-original-stories.js?v=original-vivo-1"></script>
   <script defer src="js/vivo-original-favorites.js?v=215-local-history"></script>
-  <script defer src="js/vivo-tab-sync.js?v=241-messenger"></script>
-  <script defer src="js/vivo-original-bindings.js?v=262-messenger"></script>
+  <script defer src="js/vivo-tab-sync.js?v=263-messenger"></script>
+  <script defer src="js/vivo-original-bindings.js?v=263-messenger"></script>
   <script defer src="js/vivo-original-backup.js?v=212-chat-data"></script>
   <script defer src="js/vivo-original-backup-ui.js?v=231-messenger"></script>
   <script defer src="js/vivo-original-push.js?v=original-vivo-1"></script>
   <script defer src="js/vivo-persistent-session.js?v=207-persistent-session"></script>
-  <script defer src="js/vivo-auth.js?v=262-messenger"></script>
+  <script defer src="js/vivo-auth.js?v=263-messenger"></script>
 </div>
 <div class="card hidden" id="pageReg" inert style="display:none!important">
   <div class="logo">ArevChat</div><div class="sub" data-t="register"></div>
@@ -1013,7 +1013,7 @@ at:'<circle cx="12" cy="12" r="3.500"/><path d="M15.500 12v1.500a2.500 2.500 0 0
 micoff:'<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 11.500 5.300M19 11a7 7 0 0 1-.4 2.300M12 18v3M3 3l18 18"/>',mic:'<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.500 11a6.500 6.500 0 0 0 13 0M12 17.500V21"/>',
 pin:'<path d="M9 4h6l-1 6 3 3v2H7v-2l3-3zM12 15v6"/>',trash:'<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/>',copy:'<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>',hang:'<path d="M3 14c5-5 13-5 18 0l-2 3-4-1.500v-2.500a9 9 0 0 0-6 0v2.500L5 17z"/>',
 lock:'<rect x="4" y="10" width="16" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>',mesh:'<circle cx="6" cy="7" r="2.3"/><circle cx="18" cy="7" r="2.3"/><circle cx="12" cy="18" r="2.3"/><path d="M8.4 7h7.2M7.3 9l3.5 7M16.7 9l-3.5 7"/>'};
-function ic(n,fill){return `<svg class="i" viewBox="0 0 24 24" fill="${fill?'currentColor':'none'}" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${P[n]}</svg>`}
+function ic(n,fill){if(n==='videoNote')return '<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.5"/><circle cx="12" cy="12" r="4"/><circle cx="16.7" cy="7.4" r="1" fill="currentColor" stroke="none"/></svg>';return `<svg class="i" viewBox="0 0 24 24" fill="${fill?'currentColor':'none'}" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${P[n]}</svg>`}
 const savedLang=window.__arevInitialLang||'en';try{window.UI_PACK=window.UI_PACK||{};const __DR={hy:'Սևագիր',el:'Πρόχειρο',ar:'مسودة'};Object.keys(__DR).forEach(l=>{window.UI_PACK[l]=window.UI_PACK[l]||{};window.UI_PACK[l]['__en__Draft']=__DR[l]})}catch(e){}
 let lang=savedLang,theme=window.__arevInitialTheme||'dark',me=null,view='chats',chat=null,q='',searchOpen=false,newOpen=false,tab='text',slideObserver=null,appFont=(function(){try{return localStorage.psFont||'Montserrat'}catch(e){return 'Montserrat'}})();
 const FONTS=['Inter','Roboto','Open Sans','Lato','Montserrat','Poppins','Nunito','Raleway','Rubik','Manrope','Outfit','Space Grotesk','Sora','DM Sans','Work Sans','Fira Sans','PT Sans','Merriweather','Playfair Display','Cormorant Garamond'];
@@ -1064,7 +1064,7 @@ try{const db=await kdb(),ks=await new Promise((ok,no)=>{const r=db.transaction('
 const ckey=(a,b)=>[a,b].sort().join('::');
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const BOT_AV='data:image/jpeg;base64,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';
-function favAv(sz){return `<div class="av fav" style="width:${sz}px;height:${sz}px"><svg viewBox="0 0 24 24"><path d="M7 3h10a1.5 1.5 0 0 1 1.5 1.5V21L12 16.8 5.5 21V4.5A1.5 1.5 0 0 1 7 3z"/></svg></div>`}
+function favAv(sz){return `<div class="av fav" style="width:${sz}px;height:${sz}px"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3.8h10a2 2 0 0 1 2 2v14.4l-7-4.1-7 4.1V5.8a2 2 0 0 1 2-2Z"/><path d="m9 10 2 2 4-4"/></svg></div>`}
 function favEnsure(){try{if(!me)return;const k=ckey(me,me),i=chatIdx();let ch=false;if(!i.includes(k)){i.push(k);saveIdx(i);ch=true}const a=msgs(k);if(!a.length){addMsg(k,{id:'fav_welcome',from:me,text:t('favW'),t:Date.now(),fav:1,sys:{title:t('favWT'),text:t('favWX')}});ch=true}if(a.some(x=>x.del&&x.fav)){a.forEach(x=>{if(x.del&&x.fav)delete x.del});saveMsgs(k,a);ch=true}localStorage['gFavW_'+me]='1';return ch}catch(e){}}
 function av(u,sz){const a=u===SYSU?BOT_AV:(users()[u]||{}).avatar,n=(nickOf(u)[0]||'?').toUpperCase();return `<div class="av" style="width:${sz}px;height:${sz}px;font-size:${Math.round(sz*.42)}px;${a?`background-image:url(${a});background-size:cover;background-position:center`:''}">${a?'':esc(n)}${onDot(u,sz)}</div>`}
 function updateMeAv(){$('#meAv').innerHTML=av(me,36)}
@@ -1352,7 +1352,7 @@ function drfAll(){let o={};try{if(!arevGenerationSince())o=J('gDraft_'+me,{})||{
 function drfWrite(k,v){const p=drfPrefix();if(!arevGenerationSince()){const o=drfAll();if(v&&v.trim())o[k]=v;else delete o[k];wr('gDraft_'+me,o)}if(v&&v.trim())localStorage[p+k]=v;else localStorage.removeItem(p+k)}
 function drfSave(){try{if(!chat||view!=='chat'||window.__arevOriginalPreview||arevRestoringView)return;drfWrite(chat,$('#cIn')?.value||'')}catch(e){}}
 function drfPaint(){try{const all=drfAll();document.querySelectorAll('#clist .chat[data-chat]').forEach(d=>{const k=d.dataset.chat,sm=d.querySelector('small');if(!sm)return;if(sm.dataset.snip===undefined)sm.dataset.snip=sm.innerHTML;const dv=all[k];if(dv&&String(dv).trim()){sm.innerHTML='<span class="drfw"><span class="drf">'+esc(AT('Черновик','Draft'))+':</span> '+esc(String(dv).slice(0,40))+'</span>'}else if(sm.dataset.snip!==undefined){sm.innerHTML=sm.dataset.snip}})}catch(e){}}
-function drfSet(k){try{const el=$('#cIn');if(!el||view!=='chat'||chat!==k)return;const v=drfAll()[k]||'';el.value=v;if(v){try{el.setSelectionRange(v.length,v.length)}catch(e){}}window.arevComposerResize?.()}catch(e){}}
+function drfSet(k){try{const el=$('#cIn');if(!el||view!=='chat'||chat!==k)return;const v=drfAll()[k]||'';arevDraftRevision++;el.value=v;if(v){try{el.setSelectionRange(v.length,v.length)}catch(e){}}window.arevComposerResize?.()}catch(e){}}
 function openChat(k){if(!me||!k||window.arevAccount.hidden(peerOf(k),users()[peerOf(k)]))return;arevResetBack();if(k!==chat){window.arevCancelRecordGesture?.();cancelCircleRequest();closeScheduledCapture()}try{drfSave()}catch(e){}
 try{setReply(null)}catch(e){}try{localStorage.gChat=k;localStorage.gChatMe=me}catch(e){}resetSectionScroll();chat=k;view='chat';render();resetSectionScroll();saveArevRoute();drfSet(k)}
 function peerOf(k){return k.split('::').find(x=>x!==me)||me}
@@ -1573,7 +1573,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)document.qu
  document.addEventListener('touchcancel',e=>{if(press&&Array.from(e.changedTouches).some(t=>t.identifier===press.touch))press=null},{passive:true,capture:true});
  document.addEventListener('mousedown',e=>{if(sendTarget(e)&&e.cancelable)e.preventDefault()},true);
  document.addEventListener('click',e=>{if(!sendTarget(e))return;e.preventDefault();e.stopImmediatePropagation();if(handled&&Date.now()-handled.at<900&&e.detail!==0){handled=null;return}handled=null;press=null;note('click');submit()},true);
- document.addEventListener('input',e=>{if(e.target?.id==='cIn'){rs();drfSave();drfPaint()}},true);
+ document.addEventListener('input',e=>{if(e.target?.id==='cIn'){arevDraftRevision++;rs();drfSave();drfPaint()}},true);
  document.addEventListener('focusin',e=>{if(e.target?.id==='cIn')e.target.enterKeyHint=localStorage.psEnterOn==='1'?'send':'enter'},true);
  document.addEventListener('keydown',e=>{if(e.key!=='Enter'||e.target?.id!=='cIn'||e.isComposing||e.keyCode===229)return;if(localStorage.psEnterOn==='1'&&!e.shiftKey){e.preventDefault();e.stopImmediatePropagation();submit()}},true);
 })();
@@ -1632,38 +1632,38 @@ async function fastSend(k,id){
  }catch(e){if(current())try{flushErr(e)}catch(_){}}
  finally{delete window.__fast[id];if(current())try{flushRelay()}catch(e){}}
 }
-const arevTextCommits=new Set();let arevAttachmentFocusEpoch=0;
+const arevTextCommits=new Set();let arevAttachmentFocusEpoch=0,arevDraftRevision=0;
 async function sendMsg(){
  const input=$('#cIn'),owner=me,k=chat,bridge=window.AreVOriginalBindings?.active(),raw=input?.value||'',v=raw.trim().slice(0,1500);
  if(!owner||!input||view!=='chat'||!k||!hasContent(v)||window.__arevOriginalPreview)return false;
- const to=peerOf(k),scope=JSON.stringify([owner,users()[owner]?.ruid||'',k,raw]),profileId=users()[owner]?.ruid||'',rp=replyTo,attachmentEpoch=arevAttachmentFocusEpoch;
+ if(raw.trim().length>1500){toast(AT('Сообщение длиннее 1500 символов. Сократи текст.','Message is over 1500 characters. Shorten it.'));return false}
+ const to=peerOf(k),scope=JSON.stringify([owner,users()[owner]?.ruid||'',k,raw,arevDraftRevision]),profileId=users()[owner]?.ruid||'',rp=replyTo,attachmentEpoch=arevAttachmentFocusEpoch,draftRevision=arevDraftRevision;
  const sameOwner=()=>me===owner&&(users()[owner]?.ruid||'')===profileId&&window.AreVOriginalBindings?.active()===bridge;
  if(!canMessage(to)){window.AreVNoteDiagnostic?.('send','contact_restricted');toast(t('restricted'));return false}
  if(arevTextCommits.has(scope))return false;
  arevTextCommits.add(scope);const nid=uid();window.__txHold=Date.now();window.__fast[nid]=1;
- let added=false,durable=false,cleared=false,handedOff=false;
+ let added=false,durable=false,cleared=false,handedOff=false;window.AreVNoteDiagnostic?.('send','local_saving');
  try{
   // New text is a local user action: avoid silently throwing it away if
   // a fresh account/server history cutoff is a few milliseconds ahead.
   const stamp=Math.max(Date.now(),arevChatCutoff(k)+1);
   added=addMsg(k,{id:nid,from:owner,to,text:v,t:stamp,ok:false,...(rp?{rp}:{})},false);
   if(!added)throw Error('Local message was not queued');
-  if(sameOwner()&&view==='chat'&&chat===k){try{window.arevPinComposerLatest?.();drawMsgs()}catch(e){console.error(e)}}
-  // Do not release the retry loop or remove the draft until the encrypted
-  // local history transaction is durable. A rejected request stays queued.
-  if(bridge&&!await persistMsgs(k))throw Error('Local message was not saved');
+  if(sameOwner()&&view==='chat'&&chat===k){
+   // Clear the visible composer as soon as the local message is queued.
+   // Keep the existing saved draft until the encrypted write is durable.
+   if(input.value===raw){input.value='';cleared=true;window.arevComposerResize?.();if(rp&&replyTo===rp)setReply(null)}
+   try{window.arevPinComposerLatest?.();drawMsgs()}catch(e){console.error(e)}
+   if(cleared&&attachmentEpoch===arevAttachmentFocusEpoch&&!$('#pop.arev-attachment-panel'))try{input.focus({preventScroll:true});input.setSelectionRange(0,0)}catch(e){}
+  }
+  if(bridge){clearTimeout(MSGQ[k]);delete MSGQ[k];if(!await persistMsgs(k))throw Error('Local message was not saved')}
   durable=true;
   if(!sameOwner())return true;
   window.arevSentSound?.arm(owner,to,nid);
   if(to===owner&&!bridge)window.arevSentSound?.confirmed(owner,to,nid);
-  if(drfAll()[k]===raw||drfAll()[k]===v)try{drfWrite(k,'')}catch(e){}
-  if(view==='chat'&&chat===k&&$('#cIn')===input){
-   if(input.value===raw){input.value='';drfSave();cleared=true}
-   if(rp&&replyTo===rp)setReply(null);
-   window.arevComposerResize?.();window.arevPinComposerLatest?.();
-   try{drawMsgs()}catch(e){console.error(e)}
-   if(cleared&&attachmentEpoch===arevAttachmentFocusEpoch&&!$('#pop.arev-attachment-panel'))try{input.focus({preventScroll:true});input.setSelectionRange(0,0)}catch(e){}
-  }else if(view==='chats')try{drawChatList()}catch(e){}
+  if(arevDraftRevision===draftRevision&&(drfAll()[k]===raw||drfAll()[k]===v))try{drfWrite(k,'')}catch(e){}
+  if(view==='chat'&&chat===k&&$('#cIn')===input){try{drawMsgs()}catch(e){console.error(e)}}else if(view==='chats')try{drawChatList()}catch(e){}
+  window.AreVNoteDiagnostic?.('send','sending');
   if(bridge){
    if(to===owner&&window.AreVOriginalFavorites?.active()){
     const m=msgs(k).find(x=>x.id===nid);
@@ -1678,7 +1678,15 @@ async function sendMsg(){
  }catch(e){
   if(!durable&&sameOwner()){
    if(added||msgs(k).some(x=>x.id===nid))try{saveMsgs(k,msgs(k).filter(x=>x.id!==nid));if(view==='chat'&&chat===k)drawMsgs()}catch(_){}
-   toast(AT('Не удалось сохранить сообщение. Текст остался в поле ввода.','Could not save your message. Your draft was kept.'))
+   window.AreVNoteDiagnostic?.('send',e?.code==='local_history_busy'?'local_history_busy':'local_save_failed');
+   if(cleared)try{
+    const current=view==='chat'&&chat===k&&$('#cIn')===input;
+    const newer=current?input.value:(drfAll()[k]||'');
+    const restored=newer===raw?raw:raw+(newer?'\n'+newer:'');
+    if(current){input.value=restored;arevDraftRevision++;window.arevComposerResize?.()}
+    drfWrite(k,restored);drfPaint();
+   }catch(_){}
+   toast(AT('Не удалось сохранить сообщение. Черновик восстановлен.','Could not save your message. Your draft was restored.'))
   }else if(sameOwner())toast(AT('Сообщение сохранено и ожидает отправки.','Message saved and waiting to send.'));
   return durable;
  }finally{arevTextCommits.delete(scope);if(!handedOff)delete window.__fast[nid]}
@@ -2899,7 +2907,7 @@ let rec=null,recPending=null;let arevRecordMode='voice';
 function paintRecordButton(){
  const b=$('#recVB');if(!b)return;const circle=arevRecordMode==='circle',labels=({ru:['Голосовое сообщение','Кружок','Нажмите для переключения, удерживайте для записи'],en:['Voice message','Video message','Tap to switch, hold to record'],hy:['Ձայնային հաղորդագրություն','Տեսահաղորդագրություն','Հպեք փոխելու, պահեք ձայնագրելու համար'],el:['Φωνητικό μήνυμα','Βιντεομήνυμα','Πατήστε για αλλαγή, κρατήστε για εγγραφή'],ar:['رسالة صوتية','رسالة فيديو','اضغط للتبديل واستمر للتسجيل']})[lang]||['Voice message','Video message','Tap to switch, hold to record'];
  const label=labels[circle?1:0]+' · '+labels[2];b.dataset.recordMode=arevRecordMode;b.title=label;b.setAttribute('aria-label',label);
- b.innerHTML=circle?'<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><rect x="7" y="9" width="7" height="6" rx="1.5"/><path d="m14 11 3-2v6l-3-2"/></svg>':ic('mic');
+ b.innerHTML=circle?ic('videoNote'):ic('mic');
 }
 function recCircleRequest(on){
  const button=$('#recVB')||$('#recCB');if(!button)return;
@@ -3038,14 +3046,78 @@ function drawStories(){const b=$('#stbar');if(!b)return;const seen=J('psStSeen_'
 let h=`<div class="stI" data-act="${mine.length?'storyView':'storyAdd'}" data-id="${me}"><div class="ring ${mine.length?(mine.some(x=>!seen[x.id])?'on':'seen'):'none'}">${av(me,56)}<span class="plus" data-act="storyAdd">+</span></div><small>${t('yourStory')}</small></div>`;
 const others=[...new Set(stList().filter(x=>x.from!==me&&Date.now()-x.t<864e5).map(x=>x.from))].map(u=>({u,un:stActive(u).some(x=>!seen[x.id])})).sort((a,b)=>b.un-a.un);
 others.forEach(o=>{h+=`<div class="stI" data-act="storyView" data-id="${o.u}"><div class="ring ${o.un?'on':'seen'}">${av(o.u,56)}</div><small>${esc(nickOf(o.u))}</small></div>`});b.innerHTML=h}
-function storySheet(){const body=stTab==='text'?`<textarea id="stText" maxlength="240" placeholder="${X('Text')}" style="--sb:${STBG[stBg]};background:${STBG[stBg]};color:#fff;min-height:170px;text-align:center;font-size:20px;font-weight:700;border:0"></textarea><div class="row" style="margin:10px 0">${STBG.map((g,i)=>`<button class="pill ${i===stBg?'on':''}" style="--sb:${g};background:${g};width:36px;height:36px;padding:0" data-act="stBg" data-v="${i}"></button>`).join('')}</div>`:`<label class="file" style="display:block">${ic(stTab==='photo'?'image':'video')}<div>${X(stTab==='photo'?'Photo':'Video')}</div><input type="file" id="stFile" accept="${stTab==='photo'?'image/*':'video/*'}" style="display:none"><div id="stName" class="sub"></div></label><input id="stText" maxlength="200" placeholder="${X('Text')}">`;
-openSheet(`<div class="bar" style="justify-content:space-between"><button class="ibtn" data-act="close">${ic('close')}</button><b>${X('Add story')}</b><button class="ibtn accent" data-act="stPublish">${ic('send')}</button></div><div class="tabs">${['photo','video','text'].map(x=>`<button class="tab ${stTab===x?'on':''}" data-act="stTab" data-v="${x}">${ic(x==='photo'?'image':x==='video'?'video':'text')}<span>${X(x==='photo'?'Photo':x==='video'?'Video':'Text')}</span></button>`).join('')}</div>${body}<div class="err" id="stErr"></div>`);
-const f=$('#stFile');if(f)f.onchange=()=>{$('#stName').textContent=f.files[0]?f.files[0].name:''}}
-async function stPublish(){const tx=(($('#stText')||{}).value||'').trim(),f=$('#stFile')&&$('#stFile').files[0];
-if(stTab==='text'&&!tx)return;if(stTab!=='text'&&!f){$('#stErr').textContent=t('needFile');return}
-const server=window.AreVOriginalStories?.active();if(server){const owner=me;try{const blob=f?(stTab==='photo'?await shrinkImg(f,1440):f):null;await server.publish({text:tx,bg:stBg,blob});if(me===owner){closeSheet();drawStories();toast(t('storyPosted'))}}catch(e){if(me===owner&&$('#stErr'))$('#stErr').textContent=e.message}return}const id=uid(),st={id,from:me,kind:stTab==='text'?'text':(stTab==='photo'?'image':'video'),text:tx,bg:stBg,t:Date.now(),ok:false};
-if(f){if(stTab==='video'&&f.size>MEDIA_MAX){$('#stErr').textContent=t('tooBig');return}const blob=stTab==='photo'?await shrinkImg(f,1440):f;await idbPut('s'+id,blob);st.mid='s'+id}
-const a=stList();a.push(st);stSave(a);closeSheet();drawStories();toast(t('storyPosted'));flushStories()}
+/* One persistent story canvas. Files and text survive mode/background changes,
+   while object URLs are scoped to this composer and revoked on dismissal. */
+let stComposer=null;
+const stWord=(word)=>({ru:{'Add story':'Новая история','Close':'Закрыть','Text':'Текст','Photo':'Фото','Video':'Видео','Gallery':'Галерея','Camera':'Камера','Publish':'Опубликовать','Remove':'Удалить','Background':'Фон'},hy:{'Add story':'Նոր պատմություն','Close':'Փակել','Text':'Տեքստ','Photo':'Լուսանկար','Video':'Տեսանյութ','Gallery':'Պատկերասրահ','Camera':'Տեսախցիկ','Publish':'Հրապարակել','Remove':'Հեռացնել','Background':'Ֆոն'},el:{'Add story':'Νέα ιστορία','Close':'Κλείσιμο','Text':'Κείμενο','Photo':'Φωτογραφία','Video':'Βίντεο','Gallery':'Συλλογή','Camera':'Κάμερα','Publish':'Δημοσίευση','Remove':'Αφαίρεση','Background':'Φόντο'},ar:{'Add story':'قصة جديدة','Close':'إغلاق','Text':'نص','Photo':'صورة','Video':'فيديو','Gallery':'المعرض','Camera':'الكاميرا','Publish':'نشر','Remove':'إزالة','Background':'الخلفية'}}[lang]?.[word]||word);
+const stModeValid=mode=>['photo','video','text'].includes(mode);
+function stComposerAlive(c){return !!c&&c===stComposer&&c.owner===me&&c.identity===(users()[me]?.ruid||'')&&c.root?.isConnected}
+function stComposerDispose(c=stComposer){if(!c)return;c.observe?.disconnect();if(c.url)URL.revokeObjectURL(c.url);c.url='';if(stComposer===c)stComposer=null}
+function storySheet(){
+ stComposerDispose();if(!me)return;
+ const owner=me,identity=users()[me]?.ruid||'';stTab=stModeValid(stTab)?stTab:'photo';
+ const c={owner,identity,mode:stTab,bg:stBg,files:{photo:null,video:null},texts:{photo:'',video:'',text:''},url:'',busy:false};
+ const title=stWord('Add story'),modes=['photo','video','text'];
+ openSheet(`<section class="arev-story-composer" id="arevStoryComposer" aria-label="${esc(title)}">
+ <header class="arev-story-head"><button type="button" class="ibtn" aria-label="${esc(stWord('Close'))}" data-act="close">${ic('close')}</button><div class="arev-story-heading"><b>${esc(title)}</b><small>${esc(({ru:'24 часа',hy:'24 ժամ',el:'24 ώρες',ar:'24 ساعة'})[lang]||'24 hours')}</small></div><div class="arev-story-counter" id="stCount"></div></header>
+ <div class="arev-story-stage" id="stStage" data-mode="photo"><div id="stPreview" class="arev-story-preview"></div><textarea id="stText" maxlength="240" placeholder="${esc(stWord('Text'))}" hidden></textarea><div id="stEmpty" class="arev-story-empty"><span class="arev-story-empty-icon" id="stEmptyIcon"></span><b id="stEmptyTitle"></b><small id="stEmptyNote"></small></div><div id="stColors" class="arev-story-colors" hidden>${STBG.map((g,i)=>`<button type="button" class="pill" style="--sb:${g}" data-act="stBg" data-v="${i}" aria-label="${esc(stWord('Background'))} ${i+1}"></button>`).join('')}</div></div>
+ <div class="arev-story-caption" id="stCaption"><span id="stName"></span><button type="button" id="stRemove" class="ibtn" aria-label="${esc(stWord('Remove'))}" hidden>${ic('close')}</button><input id="stCaptionText" maxlength="200" placeholder="${esc(stWord('Text'))}"></div>
+ <div class="arev-story-controls" id="stControls"><button type="button" id="stGalleryBtn" class="arev-story-tool" aria-label="${esc(stWord('Gallery'))}">${ic('image')}<span>${esc(stWord('Gallery'))}</span></button><button type="button" id="stCameraBtn" class="arev-story-shutter" aria-label="${esc(stWord('Camera'))}"><i></i></button><button type="button" id="stPublishBtn" class="arev-story-tool arev-story-send" data-act="stPublish" aria-label="${esc(stWord('Publish'))}">${ic('send')}<span>${esc(stWord('Publish'))}</span></button></div>
+ <div class="arev-story-modes" role="group">${modes.map(x=>`<button type="button" class="arev-story-mode" data-act="stTab" data-v="${x}">${esc(stWord(x==='photo'?'Photo':x==='video'?'Video':'Text'))}</button>`).join('')}</div>
+ <input id="stFile" type="file" accept="image/*,video/*" hidden><input id="stCamera" type="file" accept="image/*" capture="environment" hidden><div class="err" id="stErr" role="status"></div>
+ </section>`);
+ c.root=$('#arevStoryComposer');stComposer=c;
+ const onText=()=>{if(!stComposerAlive(c)||c.busy)return;c.texts[c.mode]=c.mode==='text'?$('#stText').value:$('#stCaptionText').value;stComposerButtons(c)};
+ $('#stText').addEventListener('input',onText);$('#stCaptionText').addEventListener('input',onText);
+ const choose=(file)=>{if(!stComposerAlive(c)||c.busy||!file)return;const mode=file.type.startsWith('image/')?'photo':file.type.startsWith('video/')?'video':null;if(!mode){$('#stErr').textContent=t('needFile');return}if(file.size>52428800&&window.AreVOriginalStories?.active()){ $('#stErr').textContent=t('tooBig');return}c.files[mode]=file;storyMode(mode)};
+ for(const id of ['stFile','stCamera'])$('#'+id).addEventListener('change',e=>{choose(e.target.files?.[0]);e.target.value=''});
+ $('#stGalleryBtn').onclick=()=>{if(!c.busy)$('#stFile').click()};
+ $('#stCameraBtn').onclick=()=>{if(c.busy)return;if(c.mode==='text'){ $('#stText').focus();return }const f=$('#stCamera');f.accept=c.mode==='video'?'video/*':'image/*';f.click()};
+ $('#stRemove').onclick=()=>{if(!c.busy&&c.mode!=='text'){c.files[c.mode]=null;stComposerPaint(c)}};
+ c.observe=new MutationObserver(()=>{if(!c.root.isConnected)stComposerDispose(c)});c.observe.observe($('#sheetBox'),{childList:true});
+ stComposerPaint(c)
+}
+function stComposerButtons(c){
+ if(!stComposerAlive(c))return;const text=c.texts[c.mode]||'',isText=c.mode==='text';
+ $('#stCount').textContent=text.length+'/'+(isText?240:200);
+ $('#stPublishBtn').disabled=c.busy||(isText?!text.trim():!c.files[c.mode]);
+ c.root.querySelectorAll('[data-act="stTab"],[data-act="stBg"],#stGalleryBtn,#stCameraBtn,#stRemove').forEach(b=>b.disabled=c.busy);
+ $('#stText').readOnly=c.busy;$('#stCaptionText').readOnly=c.busy;
+}
+function stComposerPaint(c){
+ if(!stComposerAlive(c))return;
+ if(c.url){URL.revokeObjectURL(c.url);c.url=''}const mode=c.mode,isText=mode==='text',file=c.files[mode],stage=$('#stStage'),preview=$('#stPreview'),empty=$('#stEmpty');
+ stage.dataset.mode=mode;stage.style.setProperty('--sb',STBG[c.bg]);preview.replaceChildren();
+ if(file){c.url=URL.createObjectURL(file);const el=document.createElement(mode==='video'?'video':'img');el.src=c.url;if(mode==='video'){el.controls=true;el.playsInline=true;el.preload='metadata'}else el.alt='';preview.append(el)}
+ empty.hidden=isText||!!file;$('#stEmptyIcon').innerHTML=ic(mode==='video'?'video':'camera');$('#stEmptyTitle').textContent=stWord(mode==='video'?'Video':'Photo');$('#stEmptyNote').textContent=stWord('Gallery')+' · '+stWord('Camera');
+ const stText=$('#stText');stText.hidden=!isText;stText.style.setProperty('--sb',STBG[c.bg]);stText.value=c.texts.text;
+ $('#stColors').hidden=!isText;$('#stCaption').hidden=isText;
+ $('#stCaptionText').value=isText?'':c.texts[mode]||'';
+ $('#stName').textContent=file?.name||'';$('#stRemove').hidden=!file;
+ $('#stGalleryBtn').hidden=isText;$('#stCameraBtn').hidden=isText;
+ $('#stCameraBtn').dataset.mode=mode;$('#stCameraBtn').setAttribute('aria-label',stWord(mode==='video'?'Video':'Camera'));
+ c.root.querySelectorAll('[data-act="stTab"]').forEach(b=>{b.classList.toggle('on',b.dataset.v===mode);b.setAttribute('aria-pressed',String(b.dataset.v===mode))});
+ c.root.querySelectorAll('[data-act="stBg"]').forEach(b=>{b.classList.toggle('on',+b.dataset.v===c.bg);b.setAttribute('aria-pressed',String(+b.dataset.v===c.bg))});
+ $('#stErr').textContent='';stComposerButtons(c)
+}
+function storyMode(mode){
+ const c=stComposer;if(!stComposerAlive(c)||c.busy||!stModeValid(mode))return;stTab=mode;c.mode=mode;stComposerPaint(c)
+}
+function storyColor(index){
+ const c=stComposer;if(!stComposerAlive(c)||c.busy||!Number.isInteger(index)||!STBG[index])return;stBg=index;c.bg=index;
+ $('#stStage').style.setProperty('--sb',STBG[index]);$('#stText').style.setProperty('--sb',STBG[index]);c.root.querySelectorAll('[data-act="stBg"]').forEach(b=>{b.classList.toggle('on',+b.dataset.v===index);b.setAttribute('aria-pressed',String(+b.dataset.v===index))})
+}
+async function stPublish(){
+ const c=stComposer;if(!stComposerAlive(c)||c.busy)return;const mode=c.mode,owner=c.owner,bg=c.bg,tx=(mode==='text'?$('#stText').value:$('#stCaptionText').value||'').trim(),f=c.files[mode];
+ if(mode==='text'&&!tx)return;if(mode!=='text'&&!f){$('#stErr').textContent=t('needFile');return}
+ c.busy=true;stComposerButtons(c);c.root.setAttribute('aria-busy','true');
+ const server=window.AreVOriginalStories?.active();try{
+  if(server){const blob=f?(mode==='photo'?await shrinkImg(f,1440):f):null;if(!stComposerAlive(c)||window.AreVOriginalStories?.active()!==server)return;await server.publish({text:tx,bg,blob});}
+  else {const id=uid(),st={id,from:owner,kind:mode==='text'?'text':mode==='photo'?'image':'video',text:tx,bg,t:Date.now(),ok:false};if(f){if(mode==='video'&&f.size>MEDIA_MAX)throw Error(t('tooBig'));const blob=mode==='photo'?await shrinkImg(f,1440):f;if(!stComposerAlive(c))return;await idbPut('s'+id,blob);st.mid='s'+id}if(!stComposerAlive(c))return;const a=stList();a.push(st);stSave(a);flushStories()}
+  if(stComposerAlive(c)){closeSheet();drawStories();toast(t('storyPosted'))}
+ }catch(e){if(stComposerAlive(c))$('#stErr').textContent=e.message}
+ finally{if(stComposerAlive(c)){c.busy=false;c.root.removeAttribute('aria-busy');stComposerButtons(c)}}
+}
 function storyAudience(){return chatIdx().filter(k=>k.split('::').includes(me)&&msgs(k).some(m=>m.kind!=='call')).map(peerOf)}
 async function putEnc(blob,meta){const to=meta.to||peerOf(chat),iv=crypto.getRandomValues(new Uint8Array(12)),mk=await chatKey(to),ct=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},mk,await blob.arrayBuffer())),body=new Uint8Array(12+ct.length);body.set(iv);body.set(ct,12);
 const url=await sbUpload(body);await sbPost(fam.topic,await seal(meta)+'|'+url);}
@@ -3905,7 +3977,7 @@ function schedWhenUpd(){try{schedPickLabel()}catch(e){}const w=$('#schedWhen'),h
 function schedQuick(v){const n=new Date();let d;if(v==='h1')d=new Date(Date.now()+36e5);else if(v==='eve'){d=new Date();d.setHours(20,0,0,0);if(d<=n)d=new Date(d.getTime()+864e5)}else{d=new Date(Date.now()+864e5);d.setHours(9,0,0,0)}const w=$('#schedWhen');if(w)w.value=toLocalInput(d.getTime());schedWhenUpd()}
 const SCH_OPTIONS=['text','gallery','file','circle','voice'];
 function schLabel(k){const ru={text:'Текст',gallery:'Галерея',file:'Файлы',circle:'Кружок',voice:'Голосовые'};return lang==='ru'?ru[k]:X({text:'Text',gallery:'Gallery',file:'Files',circle:'Circle',voice:'Voice'}[k])}
-const schIcon={text:'pen',gallery:'image',file:'folder',circle:'cam',voice:'mic'};
+const schIcon={text:'pen',gallery:'image',file:'folder',circle:'videoNote',voice:'mic'};
 function drawSchedChips(){const c=$('#schedChips');if(!c)return;c.innerHTML=SCH_OPTIONS.map(k=>`<button class="tab ${schedTab===k?'on':''}" data-act="schedTab" data-v="${k}">${ic(schIcon[k])}<span>${esc(schLabel(k))}${schedAtt[k]?' ✓':''}</span></button>`).join('')}
 function scheduleSheetFull(){const d=mediaTarget(chat,false);if(!mediaAllowed(d,true)){mediaCancelled(d);return}schedCleanup();const def=Date.now()+36e5;
 openSheet(`<div class="bar" style="justify-content:space-between"><b>${t('schedT')} · ${esc(nickOf(d.peer))}</b><button class="ibtn" data-act="close">${ic('close')}</button></div>
@@ -4920,7 +4992,7 @@ else if(a==='saveProfile')saveProfile();
 
 else if(a==='exportData'){deviceGate().then(ok=>{if(!ok)return;const o={};Object.keys(localStorage).filter(k=>k.startsWith('ps')).forEach(k=>o[k]=localStorage[k]);const l=document.createElement('a');l.href=URL.createObjectURL(new Blob([JSON.stringify(o)],{type:'application/json'}));l.download='arevchat-backup.json';l.click()})}
 else if(a==='logout'){uiAsk(t('lgAsk').replace('{u}',me),t('logout'),undefined,'logout').then(ok=>{if(ok)logout()})}
-else if(a==='callA'){closeSheet();startCall(false)}else if(a==='callV'){closeSheet();startCall(true)}else if(a==='rx')toggleRx(id,v);else if(a==='pinMsg')togglePin(id);else if(a==='delMsg')deleteMsg(id);else if(a==='copyMsg')copyMsg(id);else if(a==='contact')contactSheet(id);else if(a==='saveAlias')saveAlias(id);else if(a==='gotoPin'){window.__gotoPin(id)}else if(a==='copyTopic'){const tp=$('#tpIn').value;if(navigator.clipboard)navigator.clipboard.writeText(tp).then(()=>toast(t('copied')));}else if(a==='callYes')acceptCall();else if(a==='callNo')declineCall();else if(a==='expandCall')window.__arevExpandCall();else if(a==='hang')endCall();else if(a==='spk')toggleSpk();else if(a==='mute')toggleMute();else if(a==='camOff')toggleCam();else if(a==='recVoice')recStart('voice');else if(a==='recCircle')recStart('circle');else if(a==='recCancel')recStop(false);else if(a==='recSend')recStop(true);else if(a==='chPass2')passStart();else if(a==='privMsg')privSheet('msg');else if(a==='privSeen')privSheet('seen');else if(a==='privSet')privSet(id,v);else if(a==='langOpen')langSheet();else if(a==='langSet')setLang(v);else if(a==='storyAdd'){stTab='photo';storySheet()}else if(a==='storyView')storyOpen(id);else if(a==='stTab'){stTab=v;storySheet()}else if(a==='stBg'){const tx=($('#stText')||{}).value||'';stBg=+v;storySheet();$('#stText').value=tx}else if(a==='stPublish')stPublish();else if(a==='stClose')storyClose();else if(a==='stDel')storyDel();else if(a==='vClose')closeViewer();else if(a==='chPass')passStart();else if(a==='savePass')savePass();else if(a==='pushText'){localStorage.psPushText=localStorage.psPushText==='0'?'1':'0';toast(localStorage.psPushText==='0'?t('pushTextOff'):t('pushTextOn'));renderSettings()}else if(a==='chatProtection')chatVerificationOpen(id);else if(a==='notifOn')enableNotif();else if(a==='notifAllow')notifAllow();else if(a==='pushInfo')pushSheet();else if(a==='install')installApp();
+else if(a==='callA'){closeSheet();startCall(false)}else if(a==='callV'){closeSheet();startCall(true)}else if(a==='rx')toggleRx(id,v);else if(a==='pinMsg')togglePin(id);else if(a==='delMsg')deleteMsg(id);else if(a==='copyMsg')copyMsg(id);else if(a==='contact')contactSheet(id);else if(a==='saveAlias')saveAlias(id);else if(a==='gotoPin'){window.__gotoPin(id)}else if(a==='copyTopic'){const tp=$('#tpIn').value;if(navigator.clipboard)navigator.clipboard.writeText(tp).then(()=>toast(t('copied')));}else if(a==='callYes')acceptCall();else if(a==='callNo')declineCall();else if(a==='expandCall')window.__arevExpandCall();else if(a==='hang')endCall();else if(a==='spk')toggleSpk();else if(a==='mute')toggleMute();else if(a==='camOff')toggleCam();else if(a==='recVoice')recStart('voice');else if(a==='recCircle')recStart('circle');else if(a==='recCancel')recStop(false);else if(a==='recSend')recStop(true);else if(a==='chPass2')passStart();else if(a==='privMsg')privSheet('msg');else if(a==='privSeen')privSheet('seen');else if(a==='privSet')privSet(id,v);else if(a==='langOpen')langSheet();else if(a==='langSet')setLang(v);else if(a==='storyAdd'){stTab='photo';storySheet()}else if(a==='storyView')storyOpen(id);else if(a==='stTab')storyMode(v);else if(a==='stBg')storyColor(+v);else if(a==='stPublish')stPublish();else if(a==='stClose')storyClose();else if(a==='stDel')storyDel();else if(a==='vClose')closeViewer();else if(a==='chPass')passStart();else if(a==='savePass')savePass();else if(a==='pushText'){localStorage.psPushText=localStorage.psPushText==='0'?'1':'0';toast(localStorage.psPushText==='0'?t('pushTextOff'):t('pushTextOn'));renderSettings()}else if(a==='chatProtection')chatVerificationOpen(id);else if(a==='notifOn')enableNotif();else if(a==='notifAllow')notifAllow();else if(a==='pushInfo')pushSheet();else if(a==='install')installApp();
 else if(a==='theme'){if(v==='custom'&&!localStorage.psCustom){themeSheet();return}theme=v;localStorage.psTheme=v;applyAll();render()}else if(a==='themeEdit')themeSheet();else if(a==='themeSave')themeSave();else if(a==='themeReset'){delete localStorage.psCustom;themeSheet()}else if(a==='turnSet')turnSheet();else if(a==='turnSave')turnSave()
 else if(a==='lang'){lang=v;localStorage.psLang2=v;applyAll();render()}});
 document.addEventListener('input',e=>{if(e.target.id==='schedWhen'||e.target.id==='schedText')updateSchedGo()});
@@ -5159,13 +5231,14 @@ document.addEventListener('pointerdown',e=>{if(e.isPrimary!==false&&e.button===0
 document.addEventListener('mousedown',e=>{if(e.target.closest?.('#attB')&&document.activeElement?.id==='cIn'&&e.cancelable)e.preventDefault()},true);
 document.addEventListener('focusin',e=>{if(e.target.id==='cIn'&&$('#pop.arev-attachment-panel'))closePop()},true);
 document.addEventListener('pointerdown',e=>{if($('#pop.arev-attachment-panel')&&!e.target.closest?.('#pop,#attB,#composer'))closePop()},true);
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#pop.arev-attachment-panel')){e.preventDefault();closePop()}},true);
-function scheduleSheet(){
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){const p=$('#pop');if(p?.classList.contains('arev-attachment-panel')){e.preventDefault();closePop()}else if(p?.__arevAttachmentParent){e.preventDefault();const d=p.__arevAttachmentParent;closePop();if(mediaAllowed(d,true))attachSheet()}}},true);
+function scheduleSheet(parent=null){
  if(!chat)return;popInputs();
  const a=document.getElementById('attB');if(!a)return;
  const p=popShow(
   '<div class="ph">'+esc(X('Scheduled send'))+'</div>'+
   SCH_OPTIONS.map(k=>'<button type="button" class="pi" data-act="popSched" data-v="'+k+'">'+ic(schIcon[k])+esc(schLabel(k))+'</button>').join(''),'arev-attachments arev-sched-pop',false);
+ p.__arevAttachmentParent=parent;
  p.style.transformOrigin='bottom left';
  const r=a.getBoundingClientRect();
  popClamp(p,r.left,r.top-p.offsetHeight-10);
@@ -5293,12 +5366,12 @@ document.addEventListener('click',function(e){
  const tb=t0.closest('#tpk [data-act]');
  if(tb){e.stopPropagation();e.preventDefault();if(tb.dataset.act==='tpkOk')applyTimePicker();else closeTpk();return}
  if(t0.closest('[data-act="popTime"]')){e.stopPropagation();e.preventDefault();openTimePicker();return}
- if(t0.closest('#popBk')){closePop();e.stopPropagation();e.preventDefault();return}
+ if(t0.closest('#popBk')){const parent=$('#pop')?.__arevAttachmentParent;closePop();e.stopPropagation();e.preventDefault();if(parent&&mediaAllowed(parent,true))attachSheet();return}
  const it=t0.closest('[data-act="popSched"],[data-act="popAtt"],#pop [data-act]');if(!it)return;
  const a=it.dataset.act,v=it.dataset.v;
  if(a==='popAtt'){
   e.stopPropagation();e.preventDefault();const d=mediaMenus.get(it.closest('#pop'));closePop();popInputs();
-  if(v==='schedule'){if(!d||!mediaAllowed(d,true)){mediaCancelled(d);return}scheduleSheet();return}
+  if(v==='schedule'){if(!d||!mediaAllowed(d,true)){mediaCancelled(d);return}scheduleSheet(d);return}
   const inp=document.getElementById(v==='gallery'?'attGallery':v==='file'?'attF':'');
   if(inp)mediaPicker(inp,d)
   return;
@@ -7779,7 +7852,7 @@ document.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest
 const b=e.target.closest&&e.target.closest('[data-ib]');if(b){e.preventDefault();const o=document.getElementById('ibr');if(b.dataset.ib==='x')close();else if(o)window.open(o.dataset.u,'_blank','noopener')}},true);
 })();
 </script>
-<link id="arevAppearanceStyles" rel="stylesheet" href="js/aurora.css?v=262-messenger">
+<link id="arevAppearanceStyles" rel="stylesheet" href="js/aurora.css?v=263-messenger">
 <style id="vivoFlatLoginCss">
 html body #auth #pageLogin.vivo-flat-login {position:relative;width:min(100%,436px);height:100%;min-height:360px;align-self:stretch;display:grid;grid-template-rows:minmax(0,1.1fr) auto minmax(0,.64fr) auto;grid-template-columns:100%;padding:12px 10px max(16px,env(safe-area-inset-bottom));margin:0;background:transparent!important;border:0!important;box-shadow:none!important;border-radius:0!important}
 html body #auth #pageLogin[hidden],html body #auth #pageLogin.hidden{display:none!important}
@@ -7842,7 +7915,7 @@ html body #auth:has(>#pageLogin.vivo-flat-login:not(.hidden):not([hidden])){padd
 (()=>{if(new URLSearchParams(location.search).get('diag')!=='1')return;
  const trigger=document.createElement('button');trigger.id='arevDiagTrigger';trigger.type='button';trigger.textContent='Связь';trigger.setAttribute('aria-label','Проверка связи');trigger.style.cssText='position:fixed;z-index:2147483644;inset:10px 10px auto auto;padding:8px 13px;border-radius:20px;background:var(--card);color:var(--text);border:1px solid var(--line);font:inherit;box-shadow:0 2px 12px #0005';
  const open=()=>{if(document.getElementById('arevDiag'))return;trigger.hidden=true;const d=document.createElement('dialog');d.id='arevDiag';d.style.cssText='position:fixed;inset:0;margin:auto;width:min(400px,calc(100% - 24px));max-height:85dvh;overflow:auto;border-radius:20px;border:1px solid var(--line);background:var(--card);color:var(--text);padding:22px;font:inherit';d.innerHTML='<h2 style="margin:0 0 14px">Проверка связи</h2><p class="sub">Сверните окно, отправьте сообщение или позвоните, затем нажмите «Связь» для просмотра результата.</p><div id="arevDiagBody" style="line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere"></div><button type="button" class="btn" id="arevDiagRetry">Повторить подключение</button><button type="button" class="btn ghost" id="arevDiagClose">Свернуть и проверить сообщение</button>';
- document.body.append(d);let rtcStatsText='',rtcStatsBusy=false;const stats=async()=>{const pc=call?.pc;if(!pc||rtcStatsBusy){if(!pc)rtcStatsText='';return}rtcStatsBusy=true;try{const rows=[...(await pc.getStats()).values()];if(call?.pc!==pc)return;const types=kind=>['host','srflx','prflx','relay'].map(t=>t+':'+rows.filter(r=>r.type===kind&&r.candidateType===t).length).join(' ');const good=rows.filter(r=>r.type==='candidate-pair'&&r.state==='succeeded').length,packets=rows.filter(r=>r.type==='inbound-rtp').reduce((n,r)=>n+(Number(r.packetsReceived)||0),0);rtcStatsText='Локальные: '+types('local-candidate')+'; удалённые: '+types('remote-candidate')+'; рабочие пары: '+good+'; медиапакеты: '+packets}catch(e){}finally{rtcStatsBusy=false}};const age=t=>t?Math.max(0,Math.round((Date.now()-t)/1000))+' с назад':'ещё нет';const paint=()=>{const info=window.AreVConnectionInfo||{},phase=window.AreVOriginalBindings?.active()?(window.__arevOriginalOffline?'Локально: подключение':'Устройство проверено'):'Сессия не активна';const prior=window.AreVReadDiagnostic?.()||{};d.querySelector('#arevDiagBody').textContent=['Версия 262','Аккаунт: '+(typeof me==='string'&&me?'@'+me:'нет')+' · '+phase,'Сеть браузера: '+(navigator.onLine?'доступна':'нет сети'),'Последний ответ API: '+age(info.lastOk),'Проверка: '+(info.phase||'загрузка'),'Ошибка API: '+(info.error||'нет')+(info.path?' · '+info.path:''),...(info.verifySteps?['Проверка входа: '+Object.entries(info.verifySteps).map(([k,v])=>k.replace('/v6/','')+' '+v).join(' · ')]:[]),'Кнопка отправки: '+(info.composerGesture||'касание ещё не получено'),'Отправка: '+(info.send||prior.send||'ещё нет')+' ('+age(info.sendAt||prior.sendAt)+')','Звонок: '+(info.call||prior.call||'ещё нет')+' ('+age(info.callAt||prior.callAt)+')','Сервер событий: '+(info.eventStatus===true?'подключён':info.eventStatus===false?'требуется обновление':'проверяется'),'WebRTC: '+(call?.pc?call.pc.connectionState+' / '+call.pc.iceConnectionState+' · ICE '+(call.iceOutSeen?.size||0)+' собрано / '+(call.iceAcked?.size||0)+' принято сервером / '+(call.iceSeen?.size||0)+' принято устройством / '+(call.iceRejected||0)+' ошибок':'нет активного звонка'),...(rtcStatsText?[rtcStatsText]:[]),'Ретранслятор звонка (TURN): '+(Array.isArray(window.__arevOriginalIce)?(window.__arevOriginalIce.some(x=>[x.urls].flat().some(u=>/^turns?:/.test(u)))?'настроен':'не настроен'):'не проверен'),'Канал приёма: '+(info.receiver==='leader'?'общий канал активен':info.receiver==='shared'?'вкладка синхронизируется':'ещё нет')+(info.receiveMode?' · '+info.receiveMode:''),'Приём сообщений: '+age(Math.max(info.recv_chat||0,info.recv_all||0)),'Приём звонков: '+age(Math.max(info.recv_call||0,info.recv_all||0))].join('\n')};
+ document.body.append(d);let rtcStatsText='',rtcStatsBusy=false;const stats=async()=>{const pc=call?.pc;if(!pc||rtcStatsBusy){if(!pc)rtcStatsText='';return}rtcStatsBusy=true;try{const rows=[...(await pc.getStats()).values()];if(call?.pc!==pc)return;const types=kind=>['host','srflx','prflx','relay'].map(t=>t+':'+rows.filter(r=>r.type===kind&&r.candidateType===t).length).join(' ');const good=rows.filter(r=>r.type==='candidate-pair'&&r.state==='succeeded').length,packets=rows.filter(r=>r.type==='inbound-rtp').reduce((n,r)=>n+(Number(r.packetsReceived)||0),0);rtcStatsText='Локальные: '+types('local-candidate')+'; удалённые: '+types('remote-candidate')+'; рабочие пары: '+good+'; медиапакеты: '+packets}catch(e){}finally{rtcStatsBusy=false}};const age=t=>t?Math.max(0,Math.round((Date.now()-t)/1000))+' с назад':'ещё нет';const paint=()=>{const info=window.AreVConnectionInfo||{},phase=window.AreVOriginalBindings?.active()?(window.__arevOriginalOffline?'Локально: подключение':'Устройство проверено'):'Сессия не активна';const prior=window.AreVReadDiagnostic?.()||{};d.querySelector('#arevDiagBody').textContent=['Версия 263','Аккаунт: '+(typeof me==='string'&&me?'@'+me:'нет')+' · '+phase,'Сеть браузера: '+(navigator.onLine?'доступна':'нет сети'),'Последний ответ API: '+age(info.lastOk),'Проверка: '+(info.phase||'загрузка'),'Ошибка API: '+(info.error||'нет')+(info.path?' · '+info.path:''),...(info.verifySteps?['Проверка входа: '+Object.entries(info.verifySteps).map(([k,v])=>k.replace('/v6/','')+' '+v).join(' · ')]:[]),'Кнопка отправки: '+(info.composerGesture||'касание ещё не получено'),'Отправка: '+(info.send||prior.send||'ещё нет')+' ('+age(info.sendAt||prior.sendAt)+')','Звонок: '+(info.call||prior.call||'ещё нет')+' ('+age(info.callAt||prior.callAt)+')','Сервер событий: '+(info.eventStatus===true?'подключён':info.eventStatus===false?'требуется обновление':'проверяется'),'WebRTC: '+(call?.pc?call.pc.connectionState+' / '+call.pc.iceConnectionState+' · ICE '+(call.iceOutSeen?.size||0)+' собрано / '+(call.iceAcked?.size||0)+' принято сервером / '+(call.iceSeen?.size||0)+' принято устройством / '+(call.iceRejected||0)+' ошибок':'нет активного звонка'),...(rtcStatsText?[rtcStatsText]:[]),'Ретранслятор звонка (TURN): '+(Array.isArray(window.__arevOriginalIce)?(window.__arevOriginalIce.some(x=>[x.urls].flat().some(u=>/^turns?:/.test(u)))?'настроен':'не настроен'):'не проверен'),'Канал приёма: '+(info.receiver==='leader'?'общий канал активен':info.receiver==='shared'?'вкладка синхронизируется':'ещё нет')+(info.receiveMode?' · '+info.receiveMode:''),'Приём сообщений: '+age(Math.max(info.recv_chat||0,info.recv_all||0)),'Приём звонков: '+age(Math.max(info.recv_call||0,info.recv_all||0))].join('\n')};
  let timer=setInterval(()=>{paint();void stats()},750);paint();void stats();d.querySelector('#arevDiagRetry').onclick=async()=>{try{if(window.AreVRetryConnection)await window.AreVRetryConnection();else await window.AreVOriginalBindings?.transport()?.request('/v6/capabilities');window.AreVWakeDelivery?.()}catch(e){}paint()};d.querySelector('#arevDiagClose').onclick=()=>d.close();d.addEventListener('close',()=>{clearInterval(timer);d.remove();trigger.hidden=false},{once:true});try{d.showModal()}catch(e){d.setAttribute('open','')}};trigger.onclick=open;document.body.append(trigger);setTimeout(open,2600)
 })();
 </script>
@@ -7903,8 +7976,8 @@ const labels={
  el:{account:'Λογαριασμός',general:'Γενικές ρυθμίσεις',look:'Εμφάνιση και συνομιλίες',features:'Δυνατότητες',app:'Εφαρμογή',session:'Συνεδρία',appearance:'Εμφάνιση',hint:'Επίλεξε εμφάνιση. Οι ρυθμίσεις συνομιλιών και η λειτουργία θέματος παραμένουν ίδιες.'},
  ar:{account:'الحساب',general:'الإعدادات العامة',look:'المظهر والمحادثات',features:'الميزات',app:'التطبيق',session:'الجلسة',appearance:'المظهر',hint:'اختر المظهر. ستظل إعدادات المحادثات ووضع السمة كما هما.'}
 };
-const palette={"winter":["#10261e","#f7cf80","#245b42"],"red":["#100708","#ff3030","#4c1b22","#4a1015","#290f28"],"blue":["#07121e","#2998ef","#17456b","#174472","#101b40"],"cyan":["#071819","#31ddf4","#214f5a","#155561","#0e3043"],"pink":["#1b0c15","#ff435f","#5e283e","#60172e","#32133c"],"yellow":["#1a1306","#ffbf46","#5e4820","#594113","#39230d"],"green":["#071810","#32f4a1","#205639","#15573a","#113344"],"purple":["#160c20","#ad88fa","#483465","#492e76","#28224b"]};
-const lightPreviews={"winter":["#f8f3e7","#175b3e","#daebd8"],"red":["#fff5f4","#b51b24","#f8d9d7","#f8d5d1","#f6e2eb"],"blue":["#f2f8ff","#125dad","#d9eaff","#cde3ff","#e1eaff"],"cyan":["#effcfc","#087383","#d4f1f3","#c1edf1","#d9edf9"],"pink":["#fff2f6","#b32550","#f9dce6","#fbd4e2","#f3e0f7"],"yellow":["#fff9ec","#8c5700","#f7e9c6","#fce7ba","#f9e9d8"],"green":["#f1fcf5","#167343","#d8f2e0","#c8efd7","#dff1eb"],"purple":["#f9f4ff","#7045b6","#ebdffa","#ead8fb","#e4e4fb"]};
+const palette={"winter":["#08121f","#f3d9a1","#234d63","#204b5a","#172c52"],"red":["#100708","#ff3030","#4c1b22","#4a1015","#290f28"],"blue":["#07121e","#2998ef","#17456b","#174472","#101b40"],"cyan":["#071819","#31ddf4","#214f5a","#155561","#0e3043"],"pink":["#1b0c15","#ff435f","#5e283e","#60172e","#32133c"],"yellow":["#1a1306","#ffbf46","#5e4820","#594113","#39230d"],"green":["#071810","#32f4a1","#205639","#15573a","#113344"],"purple":["#160c20","#ad88fa","#483465","#492e76","#28224b"]};
+const lightPreviews={"winter":["#edf5fa","#315c78","#d3e8f1","#d3eaf0","#e4e6f5"],"red":["#fff5f4","#b51b24","#f8d9d7","#f8d5d1","#f6e2eb"],"blue":["#f2f8ff","#125dad","#d9eaff","#cde3ff","#e1eaff"],"cyan":["#effcfc","#087383","#d4f1f3","#c1edf1","#d9edf9"],"pink":["#fff2f6","#b32550","#f9dce6","#fbd4e2","#f3e0f7"],"yellow":["#fff9ec","#8c5700","#f7e9c6","#fce7ba","#f9e9d8"],"green":["#f1fcf5","#167343","#d8f2e0","#c8efd7","#dff1eb"],"purple":["#f9f4ff","#7045b6","#ebdffa","#ead8fb","#e4e4fb"]};
 const themeNames={"en":{"winter":"New Year","red":"Red","blue":"Blue","cyan":"Cyan","pink":"Pink","yellow":"Yellow","green":"Green","purple":"Purple"},"ru":{"winter":"Новогоднее","red":"Красный","blue":"Синий","cyan":"Бирюзовый","pink":"Розовый","yellow":"Жёлтый","green":"Зелёный","purple":"Фиолетовый"},"hy":{"winter":"Ամանորյա","red":"Կարմիր","blue":"Կապույտ","cyan":"Փիրուզագույն","pink":"Վարդագույն","yellow":"Դեղին","green":"Կանաչ","purple":"Մանուշակագույն"},"el":{"winter":"Πρωτοχρονιά","red":"Κόκκινο","blue":"Μπλε","cyan":"Κυανό","pink":"Ροζ","yellow":"Κίτρινο","green":"Πράσινο","purple":"Μωβ"},"ar":{"winter":"رأس السنة","red":"أحمر","blue":"أزرق","cyan":"سماوي","pink":"وردي","yellow":"أصفر","green":"أخضر","purple":"بنفسجي"}};
 const word=k=>(themeNames[lang]||themeNames.en)[k]||(labels[lang]||labels.en)[k]||labels.en[k],selected=()=>Object.hasOwn(palette,document.documentElement.dataset.appearance)?document.documentElement.dataset.appearance:'winter';
 function appearanceSheet(){const active=selected(),previews=document.documentElement.dataset.theme==='light'?{...palette,...lightPreviews}:palette;openSheet(`<div class="bar" style="justify-content:space-between"><b data-nt>${esc(word('appearance'))}</b><button class="ibtn" data-act="close">${ic('close')}</button></div><div class="sub" data-nt>${esc(word('hint'))}</div><div class="arev-appearance-grid">${Object.entries(previews).map(([id,c])=>`<button type="button" class="arev-style-card" data-arev-style="${id}" aria-pressed="${active===id}" style="--preview-bg:${c[0]};--preview-accent:${c[1]};--preview-out:${c[2]};--preview-wash:${c[3]||"transparent"};--preview-wash2:${c[4]||"transparent"}"><span class="arev-style-preview" aria-hidden="true"><span class="ap-line"></span><span class="ap-in"></span><span class="ap-out"></span><span class="ap-nav"><i></i><i></i><i></i></span>${id==='winter'?'<span class="ap-winter">✦ ❄ ✦</span>':''}</span><span class="ap-label" data-nt>${esc(word(id))}<span class="ap-check" aria-hidden="true">${active===id?'✓':''}</span></span></button>`).join('')}</div>`);document.querySelectorAll('#sheetBox [data-arev-style]').forEach(btn=>btn.addEventListener('click',()=>{const id=btn.dataset.arevStyle;if(!Object.hasOwn(palette,id))return;document.documentElement.dataset.appearance=id;try{localStorage.setItem('arevAppearance',id)}catch(e){}const scroll=$('#sheetBox').scrollTop;decorApply();render();appearanceSheet();$('#sheetBox').scrollTop=scroll}));}

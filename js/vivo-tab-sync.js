@@ -21,7 +21,14 @@
   return [...out.values()].sort((a,b)=>(a.t||0)-(b.t||0));
  }
  async function locked(key,fn){
-  const locks=root.navigator?.locks;if(locks?.request)return locks.request('arev-history:'+key,fn);
+  const locks=root.navigator?.locks;if(locks?.request){
+   // Abort only a pending lock request; never interrupt a running write.
+   const controller=new AbortController();let acquired=false;
+   const timer=setTimeout(()=>controller.abort(),5000);
+   try{return await locks.request('arev-history:'+key,{signal:controller.signal},async()=>{acquired=true;clearTimeout(timer);return fn()})}
+   catch(e){if(!acquired&&controller.signal.aborted)throw Object.assign(Error('Local history is busy'),{code:'local_history_busy'});throw e}
+   finally{clearTimeout(timer)}
+  }
   const store=root.localStorage;if(!store)return fn();
   const lock='arev-history-lock:'+key,token=crypto.randomUUID(),until=Date.now()+5000;
   let acquired=false,heartbeat=0;
@@ -30,7 +37,7 @@
    const old=read();if(!old||old.expires<Date.now()){store.setItem(lock,JSON.stringify({token,expires:Date.now()+10000}));if(read()?.token===token){acquired=true;break}}
    await new Promise(r=>setTimeout(r,50));
   }}catch(e){if(!acquired)return fn();throw e}
-  if(!acquired)throw Error('Local history is busy');
+  if(!acquired)throw Object.assign(Error('Local history is busy'),{code:'local_history_busy'});
   try{heartbeat=setInterval(()=>{try{if(read()?.token===token)store.setItem(lock,JSON.stringify({token,expires:Date.now()+10000}))}catch{}},2500);return await fn()}finally{clearInterval(heartbeat);try{if(read()?.token===token)store.removeItem(lock)}catch{}}
  }
  function create({account,active,busy,onRole,onHistory}){
