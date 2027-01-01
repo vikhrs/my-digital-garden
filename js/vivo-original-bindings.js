@@ -67,11 +67,11 @@
   const handleDenial=async e=>{if(!active())return;const denied=['device_revoked_or_invalid','device_required','account_suspended','persistent_session_revoked'].includes(e?.code)||e?.httpStatus===401||e?.message==='API: HTTP 401';if(denied&&await(root.AreVConfirmSessionDenial?.(e)??Promise.resolve(['device_revoked_or_invalid','device_required','account_suspended'].includes(e.code)))&&active()){toast('Session expired. Sign in again.');await leave()}};
   // Separate delivery lanes from outgoing retry/status maintenance. A slow
   // media download cannot delay a new call invite or ICE/answer.
-  let foregroundSupported=false,receiptEvents=false,foregroundSeq=0,foregroundAt=0,foregroundVisible=null,foregroundWatch=null,foregroundFlight=null;
+  let foregroundSupported=false,receiptEvents=false,foregroundSeq=0,foregroundAt=0,foregroundVisible=null,foregroundWatch=null,foregroundFlight=null,foregroundRetryAt=0;
   const foregroundTab=crypto.randomUUID().replace(/-/g,'');
   const meta=r=>{if(!active())return;applyPresence(r?.presence);rememberReceipts(r?.statuses)};
   const foregroundTarget=visible=>visible&&(!tabSync||tabSync.isLeader())&&view==='chat'&&chat?users()[peerOf(chat)]?.publicId||null:null;
-  const sendForeground=(visible,force=false,keepalive=false)=>{if(!foregroundSupported||!active()||root.__arevOriginalOffline)return;const watch=foregroundTarget(visible),canWatch=!tabSync||tabSync.isLeader();if(foregroundFlight&&!keepalive)return;if(!force&&visible===foregroundVisible&&watch===foregroundWatch&&Date.now()-foregroundAt<10000)return;const seq=++foregroundSeq,body={ids:[],presence:{tab:foregroundTab,seq,visible},...(canWatch?{watch:watch===profile.id?null:watch}:{})};foregroundAt=Date.now();foregroundVisible=visible;foregroundWatch=watch;const flight=transport.request('/v6/messages/status',body,{keepalive}).then(meta).catch(()=>{if(seq===foregroundSeq)foregroundAt=Date.now()-7000}).finally(()=>{if(foregroundFlight!==flight)return;foregroundFlight=null;if(!active()||root.__arevOriginalOffline)return;const nowVisible=!document.hidden;if(nowVisible!==foregroundVisible||foregroundTarget(nowVisible)!==foregroundWatch)void sendForeground(nowVisible)});foregroundFlight=flight;return flight};
+  const sendForeground=(visible,force=false,keepalive=false)=>{if(!foregroundSupported||!active()||root.__arevOriginalOffline)return;const watch=foregroundTarget(visible),canWatch=!tabSync||tabSync.isLeader();if(foregroundFlight&&!keepalive&&visible===foregroundVisible)return;if(!keepalive&&visible===foregroundVisible&&watch===foregroundWatch&&Date.now()<foregroundRetryAt)return;const cadence=visible?6000:15000;if(!force&&visible===foregroundVisible&&watch===foregroundWatch&&Date.now()-foregroundAt<cadence)return;const seq=++foregroundSeq,body={ids:[],presence:{tab:foregroundTab,seq,visible},...(canWatch?{watch:watch===profile.id?null:watch}:{})};foregroundAt=Date.now();foregroundVisible=visible;foregroundWatch=watch;const flight=transport.request('/v6/messages/status',body,{keepalive,priority:true}).then(r=>{if(seq===foregroundSeq)foregroundRetryAt=0;meta(r)}).catch(()=>{if(seq===foregroundSeq){foregroundRetryAt=Date.now()+1500;foregroundAt=Date.now()-cadence+1500}}).finally(()=>{if(foregroundFlight!==flight)return;foregroundFlight=null;if(!active()||root.__arevOriginalOffline)return;const nowVisible=!document.hidden;if(nowVisible!==foregroundVisible||foregroundTarget(nowVisible)!==foregroundWatch)void sendForeground(nowVisible)});foregroundFlight=flight;return flight};
   // Keep the dedicated call and chat wait lanes during negotiation, as
   // in version 241. Only an actual failed request activates short polling.
   const callTraffic=()=>!!(call||pendingCall||callSetupPending);
@@ -105,14 +105,17 @@
    if(view==='chat'&&chat){const peer=peerOf(chat),pid=db[peer]?.publicId;if(foregroundSupported&&(!tabSync||tabSync.isLeader())){
      // Never let a previous chat's in-flight watch delay the new header.
      // The current watch supplies the initial status when it is already in flight.
-     sendForeground(true);
-     if((foregroundFlight&&foregroundWatch===pid)||db[peer]?.vivoSeenChecked&&now-db[peer].vivoSeenChecked<30000)return;
+     // The watch response is a small authenticated presence query. Do not
+     // trust an old offline snapshot for 30 seconds when event wait stalls.
+     const stale=now-(db[peer]?.vivoSeenChecked||0)>=3000;
+     sendForeground(true,!!pid&&stale&&now-foregroundAt>=3000);
+     if((foregroundFlight&&foregroundWatch===pid)||!stale)return;
    }candidates=[peer]}
    else if(view==='chats'&&now-presenceAt>=500&&!callTraffic()&&!Object.keys(root.__fast||{}).length){const box=$('#screen')?.getBoundingClientRect();if(!box)return;candidates=[...document.querySelectorAll('#clist .chat[data-chat]')].filter(el=>{const r=el.getBoundingClientRect();return r.bottom>=box.top&&r.top<=box.bottom}).slice(0,16).map(el=>peerOf(el.dataset.chat))}
-   const eligible=[...new Set(candidates)].filter(n=>{const d=db[n],pid=d?.publicId;return n!==owner&&n!==SYSU&&pid&&pid!==profile.id&&!presenceFlights.has(pid)&&now-(presenceChecked.get(pid)||0)>=(view==='chat'?3000:5000)&&now-(d.vivoSeenChecked||0)>=(view==='chat'?3000:d.vivoOnline===true?15000:30000)}).sort((x,y)=>(db[x]?.vivoSeenChecked||0)-(db[y]?.vivoSeenChecked||0));
+   const eligible=[...new Set(candidates)].filter(n=>{const d=db[n],pid=d?.publicId;return n!==owner&&n!==SYSU&&pid&&pid!==profile.id&&!presenceFlights.has(pid)&&now-(presenceChecked.get(pid)||0)>=(view==='chat'?3000:5000)&&now-(d.vivoSeenChecked||0)>=(view==='chat'?3000:d.vivoOnline===true?12000:10000)}).sort((x,y)=>(db[x]?.vivoSeenChecked||0)-(db[y]?.vivoSeenChecked||0));
    // Bounded prefetch: unknown visible conversations first. Successful cache
    // entries need no extra request; failed lookups retry without fake presence.
-   for(const next of eligible.slice(0,Math.max(0,2-presenceFlights.size))){const pid=db[next].publicId;presenceAt=now;presenceChecked.set(pid,now);presenceFlights.add(pid);void transport.byId(pid).then(p=>host.remember(p)).then(()=>{if(!active())return;if(view==='chat'&&chat)chatState();else if(view==='chats')arevPaintListPresence()}).catch(()=>{}).finally(()=>{presenceFlights.delete(pid);if(active()&&view==='chats')setTimeout(refreshPresence,500)})}
+   for(const next of eligible.slice(0,Math.max(0,2-presenceFlights.size))){const pid=db[next].publicId;presenceAt=now;presenceChecked.set(pid,now);presenceFlights.add(pid);void transport.byId(pid,view==='chat'?{priority:true}:undefined).then(p=>host.remember(p)).then(()=>{if(!active())return;if(view==='chat'&&chat)chatState();else if(view==='chats')arevPaintListPresence()}).catch(()=>{}).finally(()=>{presenceFlights.delete(pid);if(active()&&view==='chats')setTimeout(refreshPresence,500)})}
   };
   root.AreVRefreshPresence=()=>refreshPresence();
   const wake=()=>{if(!active())return;sendForeground(!document.hidden,true,document.hidden);lastPoll=0;if(view==='chat'&&chat)onHistory(chat);void pump();refreshPresence();if(!waitingMode)wakeSleep?.()};

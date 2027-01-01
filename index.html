@@ -859,13 +859,13 @@ if(typeof window.AndroidHost?.launchShellRendered==='function'){
   <script defer src="js/vivo-original-stories.js?v=original-vivo-1"></script>
   <script defer src="js/vivo-original-favorites.js?v=215-local-history"></script>
   <script defer src="js/vivo-tab-sync.js?v=272-messenger"></script>
-  <script defer src="js/vivo-original-bindings.js?v=275-delivery"></script>
+  <script defer src="js/vivo-original-bindings.js?v=278-presence"></script>
   <script defer src="js/emoji-picker.js?v=272-messenger"></script>
   <script defer src="js/vivo-original-backup.js?v=212-chat-data"></script>
   <script defer src="js/vivo-original-backup-ui.js?v=231-messenger"></script>
   <script defer src="js/vivo-original-push.js?v=original-vivo-1"></script>
   <script defer src="js/vivo-persistent-session.js?v=272-atomic-renewal"></script>
-  <script defer src="js/vivo-auth.js?v=275-delivery"></script>
+  <script defer src="js/vivo-auth.js?v=278-presence"></script>
 </div>
 <div class="card hidden" id="pageReg" inert style="display:none!important">
   <div class="logo">ArevChat</div><div class="sub" data-t="register"></div>
@@ -3437,7 +3437,7 @@ function attachSelfPreview(stream,video){
  el.onloadeddata=reveal;el.onplaying=reveal;el.onresize=reveal;el.srcObject=video?stream:null;
  if(video){if(el.requestVideoFrameCallback)el.requestVideoFrameCallback(reveal);el.play().then(reveal).catch(()=>{})}
 }
-async function getMedia(video,expected){if(!video||window.AndroidCall){try{const a=navigator.audioSession;if(a&&callAudioSessionPrev===undefined){const prev=a.type;a.type="play-and-record";callAudioSessionPrev=prev}}catch(e){}}try{const stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true},video:video?{width:{ideal:1920},height:{ideal:1080},frameRate:{ideal:30},facingMode:'user'}:false});if(expected&&call!==expected){stream.getTracks().forEach(x=>x.stop());return null}localStream=stream;attachSelfPreview(stream,video);return stream}catch(e){if(!expected||call===expected)restoreCallAudioSession();throw e}}
+async function getMedia(video,expected){if(!video||window.AndroidCall){try{const a=navigator.audioSession;if(a&&callAudioSessionPrev===undefined){const prev=a.type;a.type="play-and-record";callAudioSessionPrev=prev}}catch(e){}}try{const stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true},video:video?{width:{ideal:1280},height:{ideal:720},frameRate:{ideal:24,max:30},facingMode:'user'}:false});if(expected&&call!==expected){stream.getTracks().forEach(x=>x.stop());return null}localStream=stream;attachSelfPreview(stream,video);return stream}catch(e){if(!expected||call===expected)restoreCallAudioSession();throw e}}
 let isMuted=false,camOff=false;
 function canSwitchCallSpeaker(c){return !!(c&&(window.AndroidCall?.setRoute||window.Capacitor?.Plugins?.CallAudio?.setEarpiece||window.webkit?.messageHandlers?.CallAudio))}
 function callSpeakerOn(c){return c.speaker??c.video}
@@ -3531,8 +3531,35 @@ function callRoute(m){try{if(m===true)m='ear';else if(m===false||!m)m='off';if(w
 function showCall(u,dir){closeCallOutcome();$('#call').classList.remove('arev-call-min','arev-camera-off');window.__arevPip(false);arevAudioDockSync();applyCallOutput(call);spkUi(call);void showWebCallOutputs(call);isMuted=false;camOff=false;$('#call').style.display='block';$('#muteB').innerHTML=ic('mic');$('#muteB').style.background='#333';$('#camB').innerHTML=ic('cam');$('#camB').style.background='#333';$('#camB').style.display=localStream&&localStream.getVideoTracks().length?'grid':'none';$('#hangB').innerHTML=ic('hang');
 $('#callAv').innerHTML=`${av(u,128)}<div class="cn">${esc(nickOf(u))}${vb(u)}</div><div class="cst" id="cSt">${dir==='out'?t('calling'):t('connecting')}</div>`;showRemote(false)}
 function showRemote(v){$('#call').classList.toggle('arev-remote-frame',v);const rv=$('#rv');rv.style.display='block';rv.style.visibility=v?'visible':'hidden';$('#callAv').style.display=v?'none':'flex'}
+// Prefer fresh motion to very high capture/encode throughput in live calls.
+function callVideoProfile(p,reduced){
+ const enc=p.encodings[0];
+ enc.maxBitrate=reduced?550000:1500000;
+ enc.scaleResolutionDownBy=reduced?1.5:1;
+ enc.maxFramerate=reduced?20:24;
+ p.degradationPreference='maintain-framerate';
+}
+async function setCallVideoProfile(sender,p,reduced){
+ callVideoProfile(p,reduced);
+ try{await sender.setParameters(p)}
+ catch(e){
+  // A browser may reject a frame-rate, scaling or degradation preference.
+  // Keep the bitrate ceiling independently; use fresh parameters after failure.
+  const fallback=sender.getParameters();if(!fallback.encodings?.length)throw e;
+  fallback.encodings[0].maxBitrate=reduced?550000:1500000;
+  await sender.setParameters(fallback)
+ }
+}
+function preferFreshCallVideo(receiver){
+ if(!receiver||receiver.track?.kind!=='video')return;
+ // A low playout target is a preference, not a guaranteed maximum delay.
+ // Never invent unsupported properties, or modify the audio receiver.
+ try{if('jitterBufferTarget' in receiver){receiver.jitterBufferTarget=0;return}}catch(e){}
+ try{if('playoutDelayHint' in receiver)receiver.playoutDelayHint=0}catch(e){}
+}
 function limitBitrate(c){
  if(call!==c||!c.pc)return;
+ const pc=c.pc;
  for(const sn of c.pc.getSenders()){
   try{
    if(!sn.track)continue;
@@ -3542,13 +3569,11 @@ function limitBitrate(c){
    }
    if(sn.track.kind!=='video'||c.videoCapBusy||c.videoCapSender===sn)continue;
    const p=sn.getParameters();if(!p.encodings?.length)continue;
-   // Bound peak video traffic on mobile; leave WebRTC free to adapt below it.
-   p.encodings[0].maxBitrate=3500000;
-   p.degradationPreference='balanced';
-   c.videoCapBusy=true;
-   const result=sn.setParameters(p);
-   Promise.resolve(result).then(()=>{c.videoCapSender=sn},()=>{}).finally(()=>{c.videoCapBusy=false});
-  }catch(e){c.videoCapBusy=false}
+   // Leave WebRTC's own congestion control free to adapt below the ceiling.
+   c.videoCapBusy=pc;
+   const result=setCallVideoProfile(sn,p,!!c.linkReduced);
+   Promise.resolve(result).then(()=>{if(call===c&&c.pc===pc)c.videoCapSender=sn},()=>{}).finally(()=>{if(c.videoCapBusy===pc)c.videoCapBusy=false});
+  }catch(e){if(c.videoCapBusy===pc)c.videoCapBusy=false}
  }
 }
 let cs=null;const earlyIce=Object.create(null),offerOpening=new Map(),signalEnds=new Map();
@@ -3565,7 +3590,7 @@ function watchCallLife(c){const bridge=window.AreVOriginalBindings?.active();if(
 function finishCallLife(c,clear=true){clearInterval(callLifeTimer);callLifeTimer=0;if(clear)clearCallLife(c);else stashCallLife(c,'ending');lastCallEnded=Date.now()}
 function resumeLabel(){return ({ru:'Восстановление соединения…',en:'Reconnecting…',hy:'Կապի վերականգնում…',el:'Επανασύνδεση…',ar:'جارٍ إعادة الاتصال…'})[lang]||'Reconnecting…'}
 function callResumeWait(c,deadline=Date.now()+CALL_RESUME_MS){if(call!==c||!canResumeCall(c))return false;if(!c.resuming){c.resuming=true;c.resumeDeadline=deadline;clearTimeout(callTimer);clearTimeout(c.dt);ringStop()}showRemote(false);const st=$('#cSt');if(st)st.textContent=resumeLabel();clearTimeout(c.resumeTimer);c.resumeTimer=setTimeout(()=>{if(call===c&&c.resuming){arevFailCall(c)}},Math.max(0,c.resumeDeadline-Date.now()));stashCallLife(c);return true}
-function callResetPC(c){clearTimeout(c.iceRetryTimer);c.iceRetryTimer=0;const old=c.pc;c.pc=null;clearTimeout(c.ot);clearTimeout(c.dt);clearInterval(c.linkTimer);c.linkTimer=0;try{if(old){old.onconnectionstatechange=null;old.oniceconnectionstatechange=null;old.onicecandidate=null;old.onicegatheringstatechange=null;old.ontrack=null;old.close()}}catch(e){}c.lifeChannel=null;c.ready=false;c.remoteSet=false;c.settingAnswer=false;c.q=(c.resumeEarly?.get(c.g)||[]).slice(0,128);c.resumeEarly?.clear();c.out=[];c.iceSeen=new Set();c.iceOutSeen=new Set();c.iceAcked=new Set();c.iceRejected=0;c.inbound=null;$('#rv').srcObject=null;c.videoCapSender=null;c.videoCapBusy=false}
+function callResetPC(c){clearTimeout(c.iceRetryTimer);c.iceRetryTimer=0;const old=c.pc;c.pc=null;clearTimeout(c.ot);clearTimeout(c.dt);clearInterval(c.linkTimer);c.linkTimer=0;try{if(old){old.onconnectionstatechange=null;old.oniceconnectionstatechange=null;old.onicecandidate=null;old.onicegatheringstatechange=null;old.ontrack=null;old.close()}}catch(e){}c.lifeChannel=null;c.ready=false;c.remoteSet=false;c.settingAnswer=false;c.q=(c.resumeEarly?.get(c.g)||[]).slice(0,128);c.resumeEarly?.clear();c.out=[];c.iceSeen=new Set();c.iceOutSeen=new Set();c.iceAcked=new Set();c.iceRejected=0;c.inbound=null;$('#rv').srcObject=null;c.videoCapSender=null;c.videoCapBusy=false;c.linkMeasuring=false;c.linkReduced=false;c.lowLink=0;c.goodLink=0;c.videoLinkSample=null;c.videoLinkStats=null}
 function resumeGeneration(c){const last=parseInt((c.g||'0').split('-')[0],36)||0;return Math.max(Date.now(),last+1).toString(36).padStart(12,'0')+'-'+crypto.randomUUID()}
 async function resumeOffer(c){const g=resumeGeneration(c);c.g=g;c.resumeOffering=true;callResetPC(c);await ensureRtcConfig();if(call!==c||c.g!==g)return;const pc=newPC(c),off=await pc.createOffer();if(call!==c||c.g!==g)return;await pc.setLocalDescription(off);const d=await zipS(pc.localDescription?.sdp||off.sdp);if(call!==c||c.g!==g)return;const sent=callWire({t:'csig',from:me,to:c.u,cid:c.cid,k:'resume-offer',g,d,video:c.video,ts:Date.now()},c);c.ready=true;gatherSdpIce(c);flushOut(c);await sent}
 function restoreCallControls(row,c){isMuted=!!row.muted;camOff=!!row.camOff;localStream.getAudioTracks().forEach(tr=>tr.enabled=!isMuted);localStream.getVideoTracks().forEach(tr=>tr.enabled=!camOff);$('#muteB').innerHTML=ic(isMuted?'micoff':'mic');$('#muteB').style.background=isMuted?'#e5384f':'#333';$('#camB').style.background=camOff?'#e5384f':'#333';$('#call').classList.toggle('arev-camera-off',camOff);$('#lv').style.opacity=camOff?.25:1;$('#camB').style.display=c.video?'grid':'none'}
@@ -3620,7 +3645,7 @@ function newPC(c){const pc=new RTCPeerConnection(iceCfg());c.pc=pc;
  if(window.AreVOriginalBindings?.active()){pc.ondatachannel=e=>{if(e.channel?.label==='arev-call-life-v1')bindCallLifeChannel(c,e.channel)};if(c.g?c.resumeOffering:c.outgoing)try{bindCallLifeChannel(c,pc.createDataChannel('arev-call-life-v1',{ordered:true}))}catch(e){}}
 pc.onicecandidate=e=>{if(c.pc!==pc)return;if(!e.candidate){gatherSdpIce(c);flushOut(c);return}const x=e.candidate,entry=typeof x.toJSON==='function'?x.toJSON():{candidate:x.candidate,sdpMid:x.sdpMid,sdpMLineIndex:x.sdpMLineIndex,usernameFragment:x.usernameFragment};if(!entry.candidate)return;const key=JSON.stringify([entry.candidate,entry.sdpMid,entry.sdpMLineIndex]);if(!c.iceOutSeen)c.iceOutSeen=new Set();if(c.iceOutSeen.has(key)||c.iceOutSeen.size>=128)return;c.iceOutSeen.add(key);c.out.push(entry);clearTimeout(c.ot);c.ot=setTimeout(()=>flushOut(c),120)};pc.onicegatheringstatechange=()=>{if(c.pc===pc&&pc.iceGatheringState==='complete'){gatherSdpIce(c);flushOut(c)}};
 pc.ontrack=e=>{if(call!==c||c.pc!==pc)return;if(e.track.kind==='audio')applyCallOutput(c);const rv=$('#rv'),st=c.inbound||(c.inbound=new MediaStream());if(!st.getTracks().includes(e.track))st.addTrack(e.track);if(rv.srcObject!==st)rv.srcObject=st;resumeRemotePlayback(c,pc);if(e.track.kind==='audio')e.track.onunmute=()=>resumeRemotePlayback(c,pc);
-if(e.track.kind==='video'){const rv=$('#rv');const chk=()=>{if(call===c&&c.pc===pc&&c.video&&!e.track.muted&&c.remoteCam!==false&&rv.readyState>=2&&rv.videoWidth>0)showRemote(true)};rv.onloadeddata=chk;rv.onplaying=chk;if(rv.requestVideoFrameCallback)rv.requestVideoFrameCallback(chk);e.track.onunmute=()=>{resumeRemotePlayback(c,pc);chk()};e.track.onmute=()=>{if(call===c&&c.pc===pc)showRemote(false)};chk()}};
+if(e.track.kind==='video'){preferFreshCallVideo(e.receiver);const rv=$('#rv');const chk=()=>{if(call===c&&c.pc===pc&&c.video&&!e.track.muted&&c.remoteCam!==false&&rv.readyState>=2&&rv.videoWidth>0)showRemote(true)};rv.onloadeddata=chk;rv.onplaying=chk;if(rv.requestVideoFrameCallback)rv.requestVideoFrameCallback(chk);e.track.onunmute=()=>{resumeRemotePlayback(c,pc);chk()};e.track.onmute=()=>{if(call===c&&c.pc===pc)showRemote(false)};chk()}};
 pc.onconnectionstatechange=()=>{if(call!==c||c.pc!==pc)return;const x=pc.connectionState;if(x==='connected'){window.AreVNoteDiagnostic?.('call','rtc_connected');onCallUp(c)}else if(x==='failed'){callIceFailure(c,'rtc_failed')}else if(x==='disconnected'&&c.up){callResumeWait(c)}};
 pc.oniceconnectionstatechange=()=>{const state=pc.iceConnectionState;if(call!==c||c.pc!==pc)return;if(state==='connected'||state==='completed'){clearTimeout(c.dt);if(pc.connectionState===undefined||pc.connectionState==='connected')onCallUp(c)}else if(state==='failed'){window.AreVNoteDiagnostic?.('call','ice_failed');if(pc.connectionState===undefined)callIceFailure(c,'ice_failed')}else if(state==='disconnected'&&c.up){if(callResumeWait(c))return;clearTimeout(c.dt);c.dt=setTimeout(()=>{if(call===c&&pc.iceConnectionState!=='connected'&&pc.iceConnectionState!=='completed')endCall()},8000)}};
 localStream.getTracks().forEach(tr=>{if(tr.kind==='video'&&'contentHint' in tr)tr.contentHint='motion';pc.addTrack(tr,localStream)});void Promise.resolve().then(()=>limitBitrate(c));return pc}
@@ -3693,28 +3718,42 @@ bindCallSwipe($('#arevCallGrip'));
 window.__arevRestoreActiveCall=()=>{const c=call;if(c?.cid&&localStream?.getAudioTracks()?.some(x=>x.readyState==='live')){applyCallOutput(c);window.AndroidCall?.active?.(c.cid,!!c.video,!!c.up)}};
 
 async function monitorVideoLink(c){
- if(call!==c||!c.up||!c.video||c.linkMeasuring)return;
- c.linkMeasuring=true;
+ if(call!==c||!c.up||!c.video||!c.pc||c.linkMeasuring||c.videoCapBusy)return;
+ const pc=c.pc;c.linkMeasuring=pc;
  try{
-  const stats=await c.pc.getStats();
-  if(call!==c)return;
-  const tr=[...stats.values()].find(x=>x.type==='transport'&&x.selectedCandidatePairId);
-  const pair=tr&&stats.get(tr.selectedCandidatePairId),rate=pair?.availableOutgoingBitrate;
-  if(!Number.isFinite(rate)||rate<=0)return;
-  const poor=rate<900000;
-  c.lowLink=poor?(c.lowLink||0)+1:0;c.goodLink=rate>1800000?(c.goodLink||0)+1:0;
-  if(c.linkReduced?c.goodLink<3:c.lowLink<2)return;
-  const sn=c.pc.getSenders().find(x=>x.track?.kind==='video');if(!sn)return;
+  const stats=await pc.getStats();
+  if(call!==c||c.pc!==pc)return;
+  const rows=[...stats.values()];
+  const tr=rows.find(x=>x.type==='transport'&&x.selectedCandidatePairId);
+  const pair=(tr&&stats.get(tr.selectedCandidatePairId))||rows.find(x=>x.type==='candidate-pair'&&x.nominated&&x.state==='succeeded');
+  const rate=pair?.availableOutgoingBitrate,hasRate=Number.isFinite(rate)&&rate>0;
+  const out=rows.find(x=>x.type==='outbound-rtp'&&(x.kind==='video'||x.mediaType==='video')&&Number.isFinite(x.totalPacketSendDelay)&&Number.isFinite(x.packetsSent));
+  const inbound=rows.find(x=>x.type==='inbound-rtp'&&(x.kind==='video'||x.mediaType==='video')&&Number.isFinite(x.jitterBufferDelay)&&Number.isFinite(x.jitterBufferEmittedCount));
+  const prev=c.videoLinkSample||{};
+  // These counters are cumulative. Measure only the current sampling window.
+  const delta=(row,old,value,count)=>{
+   if(!row||!old||row.id!==old.id||!(row[count]>old[count])||row[value]<old[value])return null;
+   return Math.round(1000*(row[value]-old[value])/(row[count]-old[count]));
+  };
+  const queueMs=delta(out,prev.out,'totalPacketSendDelay','packetsSent');
+  const bufferMs=delta(inbound,prev.inbound,'jitterBufferDelay','jitterBufferEmittedCount');
+  c.videoLinkSample={out,inbound};
+  c.videoLinkStats={queueMs,bufferMs,rate:hasRate?Math.round(rate/1000):null,rtt:Number.isFinite(pair?.currentRoundTripTime)?Math.round(pair.currentRoundTripTime*1000):null};
+  if(!hasRate&&queueMs===null)return;
+  const poor=(hasRate&&rate<1200000)||(queueMs!==null&&queueMs>100);
+  const severe=(hasRate&&rate<650000)||(queueMs!==null&&queueMs>180);
+  const good=(hasRate?rate>1800000:queueMs!==null)&&(!Number.isFinite(queueMs)||queueMs<65);
+  c.lowLink=poor?(c.lowLink||0)+1:0;c.goodLink=good?(c.goodLink||0)+1:0;
+  if(c.linkReduced?c.goodLink<4:!severe&&c.lowLink<2)return;
+  const sn=pc.getSenders().find(x=>x.track?.kind==='video');if(!sn||c.videoCapBusy)return;
   const p=sn.getParameters();if(!p.encodings?.length)return;
-  const reduce=!c.linkReduced, enc=p.encodings[0];
-  enc.maxBitrate=reduce?800000:3500000;
-  enc.scaleResolutionDownBy=reduce?1.5:1;
-  enc.maxFramerate=reduce?20:30;
-  p.degradationPreference='maintain-framerate';
-  await sn.setParameters(p);if(call===c)c.linkReduced=reduce;
- }catch(e){}finally{c.linkMeasuring=false}
+  const reduce=!c.linkReduced;
+  c.videoCapBusy=pc;
+  try{await setCallVideoProfile(sn,p,reduce);if(call===c&&c.pc===pc){c.linkReduced=reduce;c.videoCapSender=sn;c.lowLink=0;c.goodLink=0}}
+  finally{if(c.videoCapBusy===pc)c.videoCapBusy=false}
+ }catch(e){}finally{if(c.linkMeasuring===pc)c.linkMeasuring=false}
 }
-function onCallUp(c){if(call!==c||c.up&&!c.resuming)return;clearTimeout(c.iceRetryTimer);c.iceRetryTimer=0;if(c.resuming){c.resuming=false;c.resumeDeadline=0;clearTimeout(c.resumeTimer);if(c.video&&c.remoteCam!==false&&$('#rv').videoWidth>0)showRemote(true)}c.up=true;c.startedAt=c.startedAt||Date.now();c.uxStartedAt=performance.now()-Math.max(0,Date.now()-c.startedAt);stashCallLife(c);c.lifePrime?.();arevAudioDockSync();window.AndroidCall?.active?.(c.cid,!!c.video,true);clearTimeout(callTimer);ringStop();applyCallOutput(c);if(cs&&!cs.answered){cs.answered=true;cs.t1=Date.now()}const st=$('#cSt');if(st)st.textContent=t('connected');setTimeout(()=>limitBitrate(c),1200);if(c.video)c.linkTimer=setInterval(()=>void monitorVideoLink(c),3500)}
+function onCallUp(c){if(call!==c||c.up&&!c.resuming)return;clearTimeout(c.iceRetryTimer);c.iceRetryTimer=0;if(c.resuming){c.resuming=false;c.resumeDeadline=0;clearTimeout(c.resumeTimer);if(c.video&&c.remoteCam!==false&&$('#rv').videoWidth>0)showRemote(true)}c.up=true;c.startedAt=c.startedAt||Date.now();c.uxStartedAt=performance.now()-Math.max(0,Date.now()-c.startedAt);stashCallLife(c);c.lifePrime?.();arevAudioDockSync();window.AndroidCall?.active?.(c.cid,!!c.video,true);clearTimeout(callTimer);ringStop();applyCallOutput(c);if(cs&&!cs.answered){cs.answered=true;cs.t1=Date.now()}const st=$('#cSt');if(st)st.textContent=t('connected');setTimeout(()=>limitBitrate(c),1200);if(c.video){void monitorVideoLink(c);c.linkTimer=setInterval(()=>void monitorVideoLink(c),1500)}}
 const arevOutcomeLabels={declined:{ru:'Вызов отклонён',en:'Call declined',hy:'Զանգը մերժվեց',el:'Η κλήση απορρίφθηκε',ar:'تم رفض المكالمة'},busy:{ru:'Собеседник занят',en:'Line busy',hy:'Զրուցակիցը զբաղված է',el:'Η γραμμή είναι κατειλημμένη',ar:'الطرف الآخر مشغول'},no_answer:{ru:'Собеседник не ответил',en:'No answer',hy:'Զրուցակիցը չպատասխանեց',el:'Δεν απαντήθηκε η κλήση',ar:'لا يوجد رد'},connection:{ru:'Не удалось соединиться',en:'Could not connect',hy:'Չհաջողվեց միանալ',el:'Αδυναμία σύνδεσης',ar:'تعذر الاتصال'}};
 function arevOutcomeLabel(kind){const a=arevOutcomeLabels[kind];return a?.[lang]||a?.en||''}
 function closeCallOutcome(){const d=$('#arevCallOutcome');if(d){try{d.close()}catch(e){}d.remove()}}
@@ -7982,7 +8021,7 @@ html body #auth:has(>#pageLogin.vivo-flat-login:not(.hidden):not([hidden])){padd
 (()=>{if(new URLSearchParams(location.search).get('diag')!=='1')return;
  const trigger=document.createElement('button');trigger.id='arevDiagTrigger';trigger.type='button';trigger.textContent='Связь';trigger.setAttribute('aria-label','Проверка связи');trigger.style.cssText='position:fixed;z-index:2147483644;inset:10px 10px auto auto;padding:8px 13px;border-radius:20px;background:var(--card);color:var(--text);border:1px solid var(--line);font:inherit;box-shadow:0 2px 12px #0005';
  const open=()=>{if(document.getElementById('arevDiag'))return;trigger.hidden=true;const d=document.createElement('dialog');d.id='arevDiag';d.style.cssText='position:fixed;inset:0;margin:auto;width:min(400px,calc(100% - 24px));max-height:85dvh;overflow:auto;border-radius:20px;border:1px solid var(--line);background:var(--card);color:var(--text);padding:22px;font:inherit';d.innerHTML='<h2 style="margin:0 0 14px">Проверка связи</h2><p class="sub">Сверните окно, отправьте сообщение или позвоните, затем нажмите «Связь» для просмотра результата.</p><div id="arevDiagBody" style="line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere"></div><button type="button" class="btn" id="arevDiagRetry">Повторить подключение</button><button type="button" class="btn ghost" id="arevDiagClose">Свернуть и проверить сообщение</button>';
- document.body.append(d);let rtcStatsText='',rtcStatsBusy=false;const stats=async()=>{const pc=call?.pc;if(!pc||rtcStatsBusy){if(!pc)rtcStatsText='';return}rtcStatsBusy=true;try{const rows=[...(await pc.getStats()).values()];if(call?.pc!==pc)return;const types=kind=>['host','srflx','prflx','relay'].map(t=>t+':'+rows.filter(r=>r.type===kind&&r.candidateType===t).length).join(' ');const good=rows.filter(r=>r.type==='candidate-pair'&&r.state==='succeeded').length,packets=rows.filter(r=>r.type==='inbound-rtp').reduce((n,r)=>n+(Number(r.packetsReceived)||0),0);rtcStatsText='Локальные: '+types('local-candidate')+'; удалённые: '+types('remote-candidate')+'; рабочие пары: '+good+'; медиапакеты: '+packets}catch(e){}finally{rtcStatsBusy=false}};const age=t=>t?Math.max(0,Math.round((Date.now()-t)/1000))+' с назад':'ещё нет';const paint=()=>{const info=window.AreVConnectionInfo||{},phase=window.AreVOriginalBindings?.active()?(window.__arevOriginalOffline?'Локально: подключение':'Устройство проверено'):'Сессия не активна';const prior=window.AreVReadDiagnostic?.()||{};d.querySelector('#arevDiagBody').textContent=['Версия 277','Аккаунт: '+(typeof me==='string'&&me?'@'+me:'нет')+' · '+phase,'Сеть браузера: '+(navigator.onLine?'доступна':'нет сети'),'Последний ответ API: '+age(info.lastOk),'Проверка: '+(info.phase||'загрузка'),'Ошибка API: '+(info.error||'нет')+(info.path?' · '+info.path:''),...(info.verifySteps?['Проверка входа: '+Object.entries(info.verifySteps).map(([k,v])=>k.replace('/v6/','')+' '+v).join(' · ')]:[]),'Кнопка отправки: '+(info.composerGesture||'касание ещё не получено'),'Отправка: '+(info.send||prior.send||'ещё нет')+' ('+age(info.sendAt||prior.sendAt)+')','Звонок: '+(info.call||prior.call||'ещё нет')+' ('+age(info.callAt||prior.callAt)+')','Сервер событий: '+(info.eventStatus===true?'подключён':info.eventStatus===false?'требуется обновление':'проверяется'),'WebRTC: '+(call?.pc?call.pc.connectionState+' / '+call.pc.iceConnectionState+' · ICE '+(call.iceOutSeen?.size||0)+' собрано / '+(call.iceAcked?.size||0)+' принято сервером / '+(call.iceSeen?.size||0)+' принято устройством / '+(call.iceRejected||0)+' ошибок':'нет активного звонка'),...(rtcStatsText?[rtcStatsText]:[]),'Ретранслятор звонка (TURN): '+(Array.isArray(window.__arevOriginalIce)?(window.__arevOriginalIce.some(x=>[x.urls].flat().some(u=>/^turns?:/.test(u)))?'настроен':'не настроен'):'не проверен'),'Канал приёма: '+(info.receiver==='leader'?'общий канал активен':info.receiver==='shared'?'вкладка синхронизируется':'ещё нет')+(info.receiveMode?' · '+info.receiveMode:''),'Приём сообщений: '+age(Math.max(info.recv_chat||0,info.recv_all||0)),'Приём звонков: '+age(Math.max(info.recv_call||0,info.recv_all||0))].join('\n')};
+ document.body.append(d);let rtcStatsText='',rtcStatsBusy=false;const stats=async()=>{const pc=call?.pc;if(!pc||rtcStatsBusy){if(!pc)rtcStatsText='';return}rtcStatsBusy=true;try{const rows=[...(await pc.getStats()).values()];if(call?.pc!==pc)return;const types=kind=>['host','srflx','prflx','relay'].map(t=>t+':'+rows.filter(r=>r.type===kind&&r.candidateType===t).length).join(' ');const good=rows.filter(r=>r.type==='candidate-pair'&&r.state==='succeeded').length,packets=rows.filter(r=>r.type==='inbound-rtp').reduce((n,r)=>n+(Number(r.packetsReceived)||0),0);rtcStatsText='Локальные: '+types('local-candidate')+'; удалённые: '+types('remote-candidate')+'; рабочие пары: '+good+'; медиапакеты: '+packets;const v=call?.videoLinkStats;if(v){const fmt=(n,unit)=>Number.isFinite(n)?n+' '+unit:'нет данных';rtcStatsText+='; очередь отправки видео: '+fmt(v.queueMs,'мс')+'; видеобуфер приёма: '+fmt(v.bufferMs,'мс')+'; RTT: '+fmt(v.rtt,'мс')+'; доступно на исходящий поток: '+fmt(v.rate,'кбит/с')}}catch(e){}finally{rtcStatsBusy=false}};const age=t=>t?Math.max(0,Math.round((Date.now()-t)/1000))+' с назад':'ещё нет';const paint=()=>{const info=window.AreVConnectionInfo||{},phase=window.AreVOriginalBindings?.active()?(window.__arevOriginalOffline?'Локально: подключение':'Устройство проверено'):'Сессия не активна';const prior=window.AreVReadDiagnostic?.()||{};d.querySelector('#arevDiagBody').textContent=['Версия 278','Аккаунт: '+(typeof me==='string'&&me?'@'+me:'нет')+' · '+phase,'Сеть браузера: '+(navigator.onLine?'доступна':'нет сети'),'Последний ответ API: '+age(info.lastOk),'Проверка: '+(info.phase||'загрузка'),'Ошибка API: '+(info.error||'нет')+(info.path?' · '+info.path:''),...(info.verifySteps?['Проверка входа: '+Object.entries(info.verifySteps).map(([k,v])=>k.replace('/v6/','')+' '+v).join(' · ')]:[]),'Кнопка отправки: '+(info.composerGesture||'касание ещё не получено'),'Отправка: '+(info.send||prior.send||'ещё нет')+' ('+age(info.sendAt||prior.sendAt)+')','Звонок: '+(info.call||prior.call||'ещё нет')+' ('+age(info.callAt||prior.callAt)+')','Сервер событий: '+(info.eventStatus===true?'подключён':info.eventStatus===false?'требуется обновление':'проверяется'),'WebRTC: '+(call?.pc?call.pc.connectionState+' / '+call.pc.iceConnectionState+' · ICE '+(call.iceOutSeen?.size||0)+' собрано / '+(call.iceAcked?.size||0)+' принято сервером / '+(call.iceSeen?.size||0)+' принято устройством / '+(call.iceRejected||0)+' ошибок':'нет активного звонка'),...(rtcStatsText?[rtcStatsText]:[]),'Ретранслятор звонка (TURN): '+(Array.isArray(window.__arevOriginalIce)?(window.__arevOriginalIce.some(x=>[x.urls].flat().some(u=>/^turns?:/.test(u)))?'настроен':'не настроен'):'не проверен'),'Канал приёма: '+(info.receiver==='leader'?'общий канал активен':info.receiver==='shared'?'вкладка синхронизируется':'ещё нет')+(info.receiveMode?' · '+info.receiveMode:''),'Приём сообщений: '+age(Math.max(info.recv_chat||0,info.recv_all||0)),'Приём звонков: '+age(Math.max(info.recv_call||0,info.recv_all||0))].join('\n')};
  let timer=setInterval(()=>{paint();void stats()},750);paint();void stats();d.querySelector('#arevDiagRetry').onclick=async()=>{try{if(window.AreVRetryConnection)await window.AreVRetryConnection();else await window.AreVOriginalBindings?.transport()?.request('/v6/capabilities');window.AreVWakeDelivery?.()}catch(e){}paint()};d.querySelector('#arevDiagClose').onclick=()=>d.close();d.addEventListener('close',()=>{clearInterval(timer);d.remove();trigger.hidden=false},{once:true});try{d.showModal()}catch(e){d.setAttribute('open','')}};trigger.onclick=open;document.body.append(trigger);setTimeout(open,2600)
 })();
 </script>
