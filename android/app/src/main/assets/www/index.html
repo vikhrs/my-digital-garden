@@ -3529,7 +3529,8 @@ function blockedSheet(){const l=blkList();openSheet(`<div class="bar" style="jus
   h.timer=setTimeout(()=>{
    if(hold!==h||me!==h.owner||view!==h.screen||(view==='chat'&&chat!==h.k))return;
    hold=null;pendingClick={until:Date.now()+1400,x:h.x,y:h.y};
-   try{navigator.vibrate?.(15);getSelection()?.removeAllRanges()}catch(_){}
+   // Chat/user/archive menus are intentionally silent; message holds are independent.
+   try{getSelection()?.removeAllRanges()}catch(_){}
    menu(c,k);
   },540);hold=h;
  },{passive:true,capture:true});
