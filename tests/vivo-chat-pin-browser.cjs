@@ -13,4 +13,13 @@ await a.evaluate(async()=>{await togglePinC(ckey(me,'bobby'))});
 await friend.locator('.arev-chat-pin').waitFor({timeout:3000});
 for(const theme of ['dark','light']){await a.evaluate(mode=>document.documentElement.dataset.theme=mode,theme);const position=await friend.evaluate(row=>{const pin=row.querySelector('.arev-chat-pin'),badge=row.querySelector('.bdg'),title=row.querySelector('b'),p=pin.getBoundingClientRect(),r=row.getBoundingClientRect(),t=title.getBoundingClientRect(),b=badge?.getBoundingClientRect(),css=getComputedStyle(pin),svg=pin.querySelector('svg path');return{right:p.right<=r.right,left:p.left>=t.right,size:[p.width,p.height],visible:p.width>=15&&p.width<=24&&p.height>=15&&p.height<=24,computed:[css.width,css.height,css.display,css.color],muted:css.color===getComputedStyle(row.querySelector('small')).color,badge:!b||p.right<=b.left,fill:svg.getAttribute('fill'),label:pin.getAttribute('aria-label')}});console.log(theme,position);await a.screenshot({path:'/tmp/arev281-pinned-'+theme+'.png'});assert(position.right&&position.left&&position.visible&&position.badge&&position.fill==='currentColor'&&position.label==='Закреплённый чат',JSON.stringify(position));}
 await a.evaluate(()=>document.documentElement.dataset.theme='dark');await a.screenshot({path:'/tmp/arev281-pinned.png'});await a.evaluate(async()=>{await togglePinC(ckey(me,'bobby'))});await friend.locator('.arev-chat-pin').waitFor({state:'detached'});assert.equal(await fav.locator('.arev-chat-pin').count(),1);
+assert.equal(await a.locator('#app>header #backupChatMenu').count(),0);
+assert.equal(await a.locator('#app>header [data-act="backupMenu"]').count(),0);
+await a.locator('nav [data-view="settings"]').click();await a.locator('#screen [data-act="chatData"]').click();
+await a.locator('#sheetBox [data-act="backupMenu"]').click();await a.locator('#backupMenuBox').waitFor();
+await a.locator('#sheetBox [data-act="chatData"]').click();await a.locator('#sheetBox [data-act="backupSheet"]').waitFor();
+await a.evaluate(()=>{closeSheet();go('chats')});await a.screenshot({path:'/tmp/arev282-chat-header.png'});
+assert.equal(await a.locator('#app>header #backupChatMenu').count(),0);
+await a.evaluate(()=>openChat(ckey(me,'bobby')));await a.locator('.arev-chat-head [data-act="chatMenu"]').waitFor();
+console.log('PASS chat-list menu removed; restore remains in settings; individual chat menu preserved');
 console.log('PASS pinned favorite and user chat use trailing monochrome icon; no emoji in name; unpin, unread badge and dark/light layout');}finally{await browser?.close();await new Promise(r=>srv.close(r));f.close()}})().catch(e=>{console.error(e);process.exitCode=1});
