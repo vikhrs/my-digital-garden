@@ -47,7 +47,7 @@
   Object.defineProperty(result,'refine',{value:data.refine===true});
   return result;
  }
- const current=state=>query===state&&me===state.owner&&view==='chats'&&norm(pq)===state.q&&state.list.isConnected&&state.transport===activeTransport();
+ const current=state=>query===state&&me===state.owner&&view==='directory'&&norm(pq)===state.q&&state.list.isConnected&&state.transport===activeTransport();
  const activeInput=state=>current(state)&&!document.hidden&&navigator.onLine!==false&&document.activeElement?.id==='pIn'&&document.activeElement.isConnected;
  const stopQuery=()=>{query?.ctl.abort();clearTimeout(query?.timer);query=null};
  function paint(list,state,local,q){
@@ -70,7 +70,7 @@
   const kind=state?.status==='pending'?'loading':state?.status==='error'?'error':!sorted.length?'empty':'refine';
   const notice=msg?`<div class="arev-directory-note" data-kind="${kind}" role="status">${kind==='loading'?'<span class="arev-directory-spinner" aria-hidden="true"></span>':''}<span class="arev-directory-note-text">${esc(msg)}</span>${(state?.status==='error'||state?.status==='done'&&!sorted.length)?'<button type="button" data-directory-retry>'+esc(locale('Повторить','Retry'))+'</button>':''}</div>`:'';
   const html=cards+notice;
-  if(window.arevDeferTapList?.(list,()=>{if(list.isConnected&&view==='chats'&&norm(pq)===q)drawPeople()}))return;
+  if(window.arevDeferTapList?.(list,()=>{if(list.isConnected&&view==='directory'&&norm(pq)===q)drawPeople()}))return;
   if(list.__directoryMarkup!==html||!list.querySelector('[data-directory-user],.arev-directory-note')){list.__directoryMarkup=html;list.innerHTML=html}
  }
  // A username can become discoverable moments after registration. Recheck
