@@ -9,7 +9,7 @@ const src=fs.readFileSync(require.resolve('../js/directory.js'),'utf8');
  const setTimeout=(fn,delay)=>{const slot=++id;timers.set(slot,{fn,at:now+delay});return slot};
  const clearTimeout=slot=>timers.delete(slot);
  const W={AreVOriginalBindings:{transport:()=>driver},arevAccount:{local:()=>''},addEventListener:(n,fn)=>eventHandlers[n]=fn};
- const global={window:W,document:doc,navigator:{onLine:true},Date:{now:()=>now},setTimeout,clearTimeout,AbortController,DOMException,TypeError,me:'owner',view:'chats',pq:'newuser',lang:'en',SYSU:'arevchat',users:()=>({}),regBad:()=>false,esc:s=>String(s),nickOf:s=>s,av:()=>'',vb:()=>'',drawPeople:()=>W.arevDirectory.draw(list,ctx.pq)};
+ const global={window:W,document:doc,navigator:{onLine:true},Date:{now:()=>now},setTimeout,clearTimeout,AbortController,DOMException,TypeError,me:'owner',view:'directory',pq:'newuser',lang:'en',SYSU:'arevchat',users:()=>({}),regBad:()=>false,esc:s=>String(s),nickOf:s=>s,av:()=>'',vb:()=>'',drawPeople:()=>W.arevDirectory.draw(list,ctx.pq)};
  ctx=vm.createContext(global);vm.runInContext(src,ctx);
  async function step(until=Infinity){const next=[...timers].sort((a,b)=>a[1].at-b[1].at)[0];if(!next||next[1].at>until)return false;timers.delete(next[0]);now=next[1].at;await next[1].fn();return true}
  const drain=async()=>{while(await step()){}};
@@ -27,5 +27,7 @@ const src=fs.readFileSync(require.resolve('../js/directory.js'),'utf8');
  assert.equal(searches,6);assert(list.innerHTML.includes('data-directory-user="othername"'));
  // One letter search does not automatically retry empty results.
  ctx.pq='z';rows=[];W.arevDirectory.draw(list,ctx.pq);await drain();assert.equal(searches,7);
+ // A search screen that has been left may not schedule or paint new work.
+ ctx.pq='leaving';W.arevDirectory.draw(list,ctx.pq);ctx.view='chats';await drain();assert.equal(searches,7);
  console.log('PASS negative-result recheck bounded, focus and visibility guarded, manual retry visible, no broad-query polling');
 })().catch(e=>{console.error(e);process.exitCode=1});
