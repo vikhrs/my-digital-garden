@@ -19,15 +19,19 @@ const srv=http.createServer(async(req,res)=>{try{
  for(const [p,own,other] of [[a,'alice','bobby'],[b,'bobby','alice']])await p.evaluate(async({own,other})=>{const peer=await fixtureTransport.lookup(other),db=users();db[other]={peer:true,hash:'peer:',publicId:peer.id,publicName:other,nick:other,t:Date.now()};saveUsers(db);openChat(ckey(own,other));window.__arevOriginalIce=[]},{own,other});
  await new Promise(r=>setTimeout(r,150));assert(stats.some(x=>x.endpoint==='/v6/messages/wait-chat'));assert(stats.some(x=>x.endpoint==='/v6/messages/wait-call'));assert(!stats.some(x=>x.endpoint==='/v6/messages/poll'));
 
- await a.evaluate(()=>{window.__savedFetch=window.fetch;let revision='before';window.__setRevision=v=>revision=v;window.fetch=(input,opts={})=>opts.method==='HEAD'?Promise.resolve(new Response(null,{status:200,headers:{etag:revision}})):window.__savedFetch(input,opts);__ver=null;__verCandidate=null;__verConfirm=0;return verCheck()});
+ // Simulate a brief offline transition while a previously authorized last-seen
+ // value is cached. The header must retain the known time, not an online dot.
+ const shown=await a.evaluate(()=>{const db=users();Object.assign(db.bobby,{vivoSeen:Date.now()-60000,vivoSeenChecked:Date.now(),vivoOnline:true});saveUsers(db);const wasOffline=window.__arevOriginalOffline;window.__arevOriginalOffline=true;chatState();const offline=$('#onl').textContent;window.__arevOriginalOffline=wasOffline;chatState();return offline});
+ assert(shown.trim()&&!shown.startsWith('●'),shown);
+ await a.evaluate(()=>{window.__savedFetch=window.fetch;window.__revisionChecks=0;window.fetch=(input,opts={})=>{if(opts.method==='HEAD'){window.__revisionChecks++;return Promise.resolve(new Response(null,{status:200,headers:{etag:'different-revision-'+window.__revisionChecks}}))}return window.__savedFetch(input,opts)}});
  await a.evaluate(()=>startCall(false));await b.waitForFunction(()=>pendingCall?.u==='alice',{},{timeout:10000});
  const orig=await a.evaluate(()=>performance.timeOrigin);
- await a.evaluate(async()=>{__setRevision('real-update');await verCheck();await verCheck()});
+ await a.waitForTimeout(6200);assert.equal(await a.evaluate(()=>window.__revisionChecks),0);
  assert.equal(await a.evaluate(()=>performance.timeOrigin),orig);assert(await a.evaluate(()=>!!call));
  // The picker applies the selected route without a form submission or reload.
  await a.evaluate(()=>{const rv=$('#rv');Object.defineProperty(rv,'sinkId',{value:'',writable:true,configurable:true});rv.setSinkId=async function(id){this.sinkId=id};call.webOutputs=new Map([['fixture-speaker',{label:'Speaker'}]]);openAudioCallOutput(call)});
  await a.locator('#callOutputSelect').selectOption('fixture-speaker');await a.waitForFunction(()=>$('#rv').sinkId==='fixture-speaker');await a.locator('#callOutputClose').click();assert.equal(await a.evaluate(()=>performance.timeOrigin),orig);
- await a.evaluate(()=>{window.fetch=window.__savedFetch;__ver=null;__verCandidate=null;__verConfirm=0});
+ await a.evaluate(()=>{window.fetch=window.__savedFetch});
  await b.evaluate(()=>declineCall());await a.waitForFunction(()=>!call&&$('#arevCallOutcome')?.open,{},{timeout:5000});assert.equal(await a.locator('#arevCallOutcome').getAttribute('data-kind'),'declined');await a.locator('#arevCallOutcome button').click();
  for(const l of ['ru','en','hy','el','ar'])for(const kind of ['declined','busy','no_answer','connection']){await a.evaluate(({l,kind})=>{lang=l;arevShowCallOutcome({u:'bobby'},kind)},{l,kind});assert(await a.locator('#arevCallOutcome').isVisible());assert.equal(await a.locator('#arevCallOutcome').getAttribute('data-kind'),kind);await a.locator('#arevCallOutcome button').click()}
  await a.setViewportSize({width:1024,height:1366});

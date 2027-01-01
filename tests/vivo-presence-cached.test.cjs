@@ -7,6 +7,23 @@ vm.runInContext(slice('function seenText','setInterval(()=>{try{if(!me||document
 assert.equal(vm.runInContext("seenText('bobby')",ctx),'Последняя активность: 12:34');
 db.bobby.vivoSeenChecked=now;assert.equal(vm.runInContext("seenText('bobby')",ctx),'● online');
 db.bobby.vivoOnline=false;assert.equal(vm.runInContext("seenText('bobby')",ctx),'lastSeen 12:34');
+// Even in the interval between disconnect and reattachment, cached
+// account-scoped last seen survives. Never display a false online indicator.
+ctx.window.__arevOriginalOwnerId='fixture-owner';
+ctx.window.AreVOriginalBindings.active=()=>false;
+assert.equal(vm.runInContext("seenText('bobby')",ctx),'Последняя активность: 12:34');
+ctx.window.AreVOriginalBindings.active=()=>true;
+ctx.window.__arevOriginalOffline=true;
+db.bobby.vivoOnline=true;
+assert.equal(vm.runInContext("seenText('bobby')",ctx),'Последняя активность: 12:34');
+ctx.window.__arevOriginalOffline=false;
+ctx.window.AreVConnectionInfo={phase:'verifying'};
+assert.equal(vm.runInContext("seenText('bobby')",ctx),'Последняя активность: 12:34');
+ctx.window.AreVConnectionInfo.phase='online';
+assert.equal(vm.runInContext("seenText('bobby')",ctx),'● online');
+db.bobby.vivoSeenChecked=now-600001;
+assert.equal(vm.runInContext("seenText('bobby')",ctx),'');
+db.bobby.vivoSeenChecked=now;
 db.bobby.vivoSeen=null;assert.equal(vm.runInContext("seenText('bobby')",ctx),'');
 vm.runInContext(slice('const ICEBASE=','let callSetupPending'),ctx);
 ctx.window.__arevOriginalIce=[{urls:'stun:stun.l.google.com:19302'}];
