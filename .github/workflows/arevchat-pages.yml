@@ -41,6 +41,7 @@ jobs:
           node tests/vivo-realtime-wait.test.cjs
           node tests/vivo-foreground-presence.test.cjs
           node tests/vivo-presence-cached.test.cjs
+          node tests/vivo-presence-prefetch.test.cjs
           node tests/vivo-fast-peer.test.cjs
           node tests/vivo-fast-commit.test.cjs
           node tests/vivo-ring-recovery.test.cjs

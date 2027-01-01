@@ -1,0 +1,28 @@
+'use strict';
+const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
+const src=fs.readFileSync('js/vivo-original-bindings.js','utf8'),html=fs.readFileSync('index.html','utf8'),dir=fs.readFileSync('js/directory.js','utf8');
+const slice=(s,a,b)=>s.slice(s.indexOf(a),s.indexOf(b,s.indexOf(a)));
+const now=Date.now(),db={recent:{publicId:'recent-id',vivoSeen:now-30000,vivoSeenChecked:now},alice:{publicId:'alice-id'},bobby:{publicId:'bobby-id'},carol:{publicId:'carol-id'}};
+let reqs=[],lookups=[],timers=[];
+const deferred=()=>{let resolve,reject;const promise=new Promise((a,b)=>{resolve=a;reject=b});return {promise,resolve,reject}};
+const ctx=vm.createContext({root:{__fast:{}},owner:'owner',profile:{id:'own-id'},active:()=>true,tabSync:null,view:'chats',chat:null,users:()=>db,peerOf:k=>k,document:{hidden:false,querySelectorAll:()=>['recent','alice','bobby','carol'].map(k=>({dataset:{chat:k},getBoundingClientRect:()=>({top:10,bottom:20})}))},$:()=>({getBoundingClientRect:()=>({top:0,bottom:100})}),Date,crypto,callTraffic:()=>false,SYSU:'sys',saveUsers:()=>{},chatState:()=>{},arevPaintListPresence:()=>{},assertActive:()=>{},rememberReceipts:()=>{},applyPresence:()=>{},setTimeout:(fn,ms)=>{timers.push(fn);return timers.length},transport:{request:(path,body)=>{const d=deferred();reqs.push({path,body,...d});return d.promise},byId:pid=>{const d=deferred();lookups.push({pid,...d});return d.promise}},host:{remember:async p=>{const k=Object.keys(db).find(n=>db[n].publicId===p.id);Object.assign(db[k],{vivoSeen:p.lastSeen,vivoSeenChecked:Date.now()})}}});
+vm.runInContext(slice(src,'  let foregroundSupported=false','  // Keep the dedicated call'),ctx);
+vm.runInContext(slice(src,'  let presenceAt=0;','  const wake=()=>'),ctx);
+vm.runInContext('foregroundSupported=true;refreshPresence()',ctx);
+assert.deepEqual(lookups.map(x=>x.pid),['alice-id','bobby-id'],'Only uncached visible contacts first, at most two');
+vm.runInContext('refreshPresence()',ctx);assert.equal(lookups.length,2);
+ctx.view='chat';ctx.chat='alice';vm.runInContext('sendForeground(true);refreshPresence()',ctx);
+assert.equal(reqs.length,1);assert.equal(reqs[0].body.watch,'alice-id');
+ctx.chat='carol';vm.runInContext('sendForeground(true,true);refreshPresence()',ctx);
+assert.equal(reqs.length,1,'Do not overlap foreground watches');
+reqs[0].resolve({statuses:{},presence:null});
+(async()=>{for(let i=0;i<8;i++)await Promise.resolve();assert.equal(reqs.length,2,'Changed watch must immediately follow the old request');assert.equal(reqs[1].body.watch,'carol-id');
+assert.equal(lookups.length,2,'Never exceed prefetch budget');
+const p={id:'alice-id',lastSeen:now-1000,online:false,presenceAt:now};const db2={alice:{publicId:'alice-id',peer:true}};let cached=null;
+const dctx=vm.createContext({users:()=>db2,valid:()=>true,window:{arevAccount:{mark(){}},AreVCachePeerPresence:x=>{cached=x}},saveUsers:()=>{},Date});
+vm.runInContext(slice(dir,' function remember(d){',' let pickSeq=0;'),dctx);
+assert(vm.runInContext('remember({user:"alice",pid:"alice-id",nick:"Alice",profile:{id:"alice-id",lastSeen:123,online:false}})',dctx));assert.equal(cached.lastSeen,123);
+cached=null;assert(vm.runInContext('remember({user:"alice",pid:"alice-id",nick:"Alice",profile:{id:"alice-id",lastSeen:null}})',dctx));assert.equal(cached.lastSeen,null,'Explicit privacy denial must propagate');
+assert(html.includes('arevCommitChatRows(L,rows);updateNavBadge();window.AreVRefreshPresence?.()'));
+console.log('PASS bounded visible-peer prefetch, queued active watch, fresh verified directory presence, and explicit privacy denial')
+})().catch(e=>{console.error(e);process.exitCode=1});

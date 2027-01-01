@@ -66,6 +66,8 @@ const path=require('node:path'),assert=require('node:assert/strict'),{chromium}=
   await a.locator('[data-directory-user="friendnew"]').waitFor({timeout:10000});
   await b.locator('#pIn').fill('ownerish');
   await b.locator('[data-directory-user="ownerish"]').click({timeout:10000});
+  await b.locator('.gfL[data-prof="ownerish"] [data-gf="write"]').waitFor({timeout:10000});
+  assert((await b.evaluate(()=>users().ownerish?.vivoSeenChecked))>0,"Verified directory lookup must cache presence before opening chat");
   await b.locator('.gfL[data-prof="ownerish"] [data-gf="write"]').click({timeout:10000});
   await b.waitForFunction(()=>view==='chat'&&peerOf(chat)==='ownerish',{},{timeout:10000});
   await b.locator('#cIn').fill('Hello existing owner');

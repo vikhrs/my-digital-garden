@@ -22,6 +22,8 @@ assert.equal(vm.runInContext("seenText('bobby')",ctx),'Последняя акт
 ctx.window.AreVConnectionInfo.phase='online';
 assert.equal(vm.runInContext("seenText('bobby')",ctx),'● online');
 db.bobby.vivoSeenChecked=now-600001;
+assert.equal(vm.runInContext("seenText('bobby')",ctx),'Последняя известная активность: 12:34');
+db.bobby.vivoSeenChecked=now-86400001;
 assert.equal(vm.runInContext("seenText('bobby')",ctx),'');
 db.bobby.vivoSeenChecked=now;
 db.bobby.vivoSeen=null;assert.equal(vm.runInContext("seenText('bobby')",ctx),'');

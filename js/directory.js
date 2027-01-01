@@ -130,7 +130,7 @@
   if(!old)db[u]={nick:d.nick,peer:true,hash:'peer:',publicName:u,publicId:d.pid||'',t:Date.now()};
   else if(old.peer){old.publicId=d.pid||old.publicId;old.publicName=u;old.nick=d.nick}
   if(d.pid&&db[u]?.publicId===d.pid)window.arevAccount.mark?.(u,db[u],'');
-  saveUsers(db);return true;
+  saveUsers(db);if(d.profile?.id===d.pid&&db[u]?.publicId===d.pid)window.AreVCachePeerPresence?.(d.profile);return true;
  }
  let pickSeq=0;
  async function mention(u,button){
