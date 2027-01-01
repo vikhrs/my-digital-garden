@@ -91,7 +91,7 @@
    if(!current(state))return;
    const slow=setTimeout(()=>state.ctl.abort(),16000);
    try{
-    state.rows=await lookup(q,{signal:state.ctl.signal,transport:tr});state.status='done';state.done=Date.now();
+    state.rows=await lookup(q,{signal:state.ctl.signal,transport:tr});state.status='done';state.done=Date.now();const exact=state.rows.find(d=>d.user===q&&valid(d.user,users()[d.user],d.pid));if(exact&&current(state))window.arevPrefetchPeerGifts?.(exact.user,exact.pid);
     const nextDelay=previousAttempt();if(!state.rows.length&&username.test(q)&&nextDelay!==undefined&&activeInput(state))scheduleAgain(nextDelay,state.attempt+1);
    }catch(e){
     state.status='error';state.updateRequired=q.length<3&&code(e)===400;state.rateLimited=code(e)===429;
@@ -154,7 +154,7 @@
   if(!d||!current(state)||!valid(u,users()[u],d.pid)||button.getAttribute('aria-busy')==='true')return;
   const seq=++pickSeq,tr=state.transport,live=()=>seq===pickSeq&&current(state);
   const ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),8000);
-  state.selecting=true;button.setAttribute('aria-busy','true');
+  state.selecting=true;button.setAttribute('aria-busy','true');window.arevPrefetchPeerGifts?.(u,d.pid);
   try{
    // Only the chosen profile is looked up and its encryption key pinned.
    // A selected result may not have stale or changed identity.

@@ -31,6 +31,7 @@ jobs:
           for test in ringback-low-light call-output archive-and-circle-start linked-text realtime-receive mobile-relay front-flash circle-profile circle-framing circle-pacing vivo-original-transport vivo-original-chat vivo-original-push; do
             node "tests/$test.test.cjs"
           done
+          node tests/vivo-gift-prefetch.test.cjs
           node tests/vivo-directory.test.cjs
           node tests/vivo-directory-recheck.test.cjs
           node tests/vivo-directory-legacy-identity.test.cjs
