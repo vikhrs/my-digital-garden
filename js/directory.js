@@ -12,7 +12,6 @@
   'Enter a username':['Մուտքագրիր օգտանունը','Εισαγάγετε όνομα χρήστη','أدخل اسم مستخدم'],
   'Refine the username (up to 24 results shown).':['Մանրամասնիր օգտանունը (ցուցադրվում է մինչև 24 արդյունք)։','Πληκτρολογήστε περισσότερους χαρακτήρες (έως 24 αποτελέσματα).','حدّد اسم المستخدم بدقة أكبر (تُعرض حتى 24 نتيجة).'],
   'Retry':['Կրկնել','Επανάληψη','إعادة المحاولة'],
-  'Checking profile…':['Ստուգվում է պրոֆիլը…','Επαλήθευση προφίλ…','جارٍ التحقق من الملف الشخصي…'],
   'Profile unavailable':['Պրոֆիլն անհասանելի է','Το προφίλ δεν είναι διαθέσιμο','الملف الشخصي غير متاح'],
   'User not found':['Օգտատերը չի գտնվել','Ο χρήστης δεν βρέθηκε','لم يتم العثور على المستخدم'],
   'Could not open profile. Check your connection.':['Չհաջողվեց բացել պրոֆիլը։ Ստուգիր կապը։','Δεν ήταν δυνατό το άνοιγμα του προφίλ. Ελέγξτε τη σύνδεσή σας.','تعذّر فتح الملف الشخصي. تحقق من اتصالك.'],
@@ -30,12 +29,12 @@
  }
  let query=null;
  const valid=(u,profile,pid)=>username.test(u)&&!(pid?window.arevAccount.local(u,profile,pid):regBad(u)||window.arevAccount.local(u,profile,pid));
- async function lookup(q,{exact=false,signal,transport=activeTransport(),priority=false}={}){
+ async function lookup(q,{exact=false,signal,transport=activeTransport(),priority=false,expectedId=null,reusePrepared=false}={}){
   if(!(exact?username:searchTerm).test(q))return [];
   if(!transport)throw Error('Sign in to ArevChat first');
   let data;
   try{
-   data=exact?[await wait(transport.lookup(q,{priority}),signal)]:await wait(transport.search(q),signal);
+   data=exact?[await wait(transport.lookup(q,{priority,expectedId,reusePrepared}),signal)]:await wait(transport.search(q),signal);
    // Older Vivo installs only search prefixes. A full valid nickname can
    // still be verified through their exact lookup until updated.
    if(!exact&&!data.length&&data.directoryVersion!==2&&username.test(q))try{data=[await wait(transport.lookup(q),signal)]}catch(e){if(code(e)!==404)throw e}
@@ -92,7 +91,7 @@
    if(!current(state))return;
    const slow=setTimeout(()=>state.ctl.abort(),16000);
    try{
-    state.rows=await lookup(q,{signal:state.ctl.signal,transport:tr});state.status='done';state.done=Date.now();const exact=state.rows.find(d=>d.user===q&&valid(d.user,users()[d.user],d.pid));if(exact&&current(state))window.arevPrefetchPeerGifts?.(exact.user,exact.pid);
+    state.rows=await lookup(q,{signal:state.ctl.signal,transport:tr});state.status='done';state.done=Date.now();const candidate=state.rows.find(d=>d.user===q&&valid(d.user,users()[d.user],d.pid))||(q.length>=3&&state.rows.length===1&&valid(state.rows[0].user,users()[state.rows[0].user],state.rows[0].pid)?state.rows[0]:null);if(candidate&&current(state)){void tr.prefetchLookup?.(candidate.user,candidate.pid);window.arevPrefetchPeerGifts?.(candidate.user,candidate.pid);}
     const nextDelay=previousAttempt();if(!state.rows.length&&username.test(q)&&nextDelay!==undefined&&activeInput(state))scheduleAgain(nextDelay,state.attempt+1);
    }catch(e){
     state.status='error';state.updateRequired=q.length<3&&code(e)===400;state.rateLimited=code(e)===429;
@@ -167,9 +166,9 @@
   const ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),8000);
   state.selecting=true;button.setAttribute('aria-busy','true');
   try{
-   preview=window.arevOpenDirectoryPreview?.(d,locale('Проверяем профиль…','Checking profile…'))||null;
+   preview=window.arevOpenDirectoryPreview?.(d)||null;
    window.arevPrefetchPeerGifts?.(u,d.pid);
-   const rows=await lookup(u,{exact:true,signal:ctl.signal,transport:tr,priority:true});
+   const rows=await lookup(u,{exact:true,signal:ctl.signal,transport:tr,priority:true,expectedId:d.pid,reusePrepared:true});
    if(!live())return;
    const hit=rows[0];if(!hit){toast(locale('Пользователь не найден','User not found'));return}
    if(hit.pid!==d.pid||!remember(hit,true)){toast(locale('Профиль изменился. Проверь контакт.','The profile has changed. Check the contact.'));return}

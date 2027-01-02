@@ -43,7 +43,7 @@ await a.locator('[data-directory-user="bobby"]').waitFor({timeout:10000});
 lookupDelay=2500;lookupDeny=true;
 const pre=a.locator('.gfL[data-directory-preview="bobby"]'),verified=a.locator('.gfL[data-prof="bobby"]');
 let before=Date.now();await a.locator('[data-directory-user="bobby"]').tap();await pre.waitFor({timeout:700});assert(Date.now()-before<700,'slow verification blocked profile display');
-assert(await pre.locator('.nmx').isVisible());assert((await pre.locator('.nmx').innerText()).includes('A very long profile name'));
+assert(await pre.locator('.nmx').isVisible());assert.equal(await pre.locator('.sb').innerText(),'','no checking-profile label on initial paint');assert((await pre.locator('.nmx').innerText()).includes('A very long profile name'));
 assert(await pre.locator('[data-gf=write]').isDisabled());assert(await pre.locator('[data-ag=shop]').isDisabled());
 assert.equal(await a.evaluate(()=>readArevRoute()?.peer??null),null);assert.equal(await a.evaluate(()=>users().bobby?.publicId??null),null);
 await pre.waitFor({state:'detached',timeout:4500});assert.equal(await verified.count(),0,'unavailable identity was promoted');assert.equal(await a.evaluate(()=>users().bobby?.publicId??null),null);
@@ -57,6 +57,11 @@ await a.evaluate(()=>{window.previewLayer=document.querySelector('.gfL[data-dire
 await verified.waitFor({timeout:5000});assert.equal(await a.evaluate(()=>window.previewLayer===document.querySelector('.gfL[data-prof="bobby"]')),true,'profile layer was recreated');
 assert(await verified.locator('[data-gf=write]').isEnabled());assert.equal(chosenLookups-callsBefore,1);assert.equal(chosenPeerReads-peersBefore,0,'redundant profile fetch');
 assert.equal(await a.evaluate(()=>users().bobby.publicId),identities[1][0]);console.log('Profile visible after',paintMs,'ms with 2500 ms network delay');
+// Exact search starts a bounded read ahead of time; after the full response
+// arrived the selected card is usable immediately, without another lookup.
+await verified.locator('[data-gf=close]').tap();lookupDelay=1200;
+const prefetchBefore=chosenLookups;await a.locator('#pIn').fill('bobby');await a.locator('[data-directory-user="bobby"]').waitFor();await a.waitForTimeout(1400);assert.equal(chosenLookups-prefetchBefore,1,'exact search did not preload profile');
+before=Date.now();await a.locator('[data-directory-user="bobby"]').tap();await verified.waitFor({timeout:650});const fullMs=Date.now()-before;assert(fullMs<650,'preloaded full profile was not ready');assert.equal(chosenLookups-prefetchBefore,1,'click made redundant lookup');assert(await verified.locator('[data-gf=write]').isEnabled());console.log('Complete prefetched profile:',fullMs,'ms (1.2 s API)');
 lookupDelay=0;await verified.locator('[data-gf="write"]').tap({timeout:10000});
 await a.waitForFunction(()=>view==='chat'&&peerOf(chat)==='bobby',{},{timeout:10000});
 await a.locator('#cIn').fill('Search UI visual regression');

@@ -25,10 +25,13 @@ const assert=require('node:assert/strict'),{generateKeyPairSync,randomBytes}=req
   assert.equal(search('owner','%').status,400);assert.equal(search('owner','').status,400);
   const exact=post('owner','profiles/lookup',{username:' @WILLOW '});assert.equal(exact.status,200);assert.equal(exact.out.id,'early');
   assert.equal(post('owner','profiles/lookup',{username:'hiddenw'}).status,404);
-  const key=await crypto.subtle.generateKey({name:'ECDH',namedCurve:'P-256'},true,['deriveBits']),store=new Map();
-  const api=transport.open({profile:{id:'owner',username:'owner'},identity:{privateKey:key.privateKey,device:{token:tokens.owner}},request:async(p,b,t)=>{const r=f.call(b===undefined?'GET':'POST',p,'owner',b,t);if(r.status>=400)throw Object.assign(Error('HTTP '+r.status),{status:r.status});return r.out},store:{get:k=>store.get(k),put:(k,v)=>store.set(k,v)}});
+  let profileReads=0;const key=await crypto.subtle.generateKey({name:'ECDH',namedCurve:'P-256'},true,['deriveBits']),store=new Map();
+  const api=transport.open({profile:{id:'owner',username:'owner'},identity:{privateKey:key.privateKey,device:{token:tokens.owner}},request:async(p,b,t)=>{if(p==='/v6/profiles/lookup')profileReads++;const r=f.call(b===undefined?'GET':'POST',p,'owner',b,t);if(r.status>=400)throw Object.assign(Error('HTTP '+r.status),{status:r.status});return r.out},store:{get:k=>store.get(k),put:(k,v)=>store.set(k,v)}});
   assert.deepEqual((await api.search(' @LOW ')).map(x=>x.username).sort(),['elowen','willow']);assert.equal(store.size,0,'suggestions must not pin unselected keys');
-  assert.equal((await api.lookup(' @WILLOW ')).id,'early');assert.equal(store.size,1);
+  assert.equal(await api.prefetchLookup('willow','early'),true);assert.equal(profileReads,1);assert.equal(store.size,0,'prefetch must never pin an unselected identity');
+  assert.equal((await api.lookup(' @WILLOW ',{expectedId:'early',reusePrepared:true})).id,'early');assert.equal(profileReads,1,'fresh exact prefetch must be reused');assert.equal(store.size,1);
+  assert.equal(await api.prefetchLookup('james','wrong-id'),false);assert.equal(store.size,1);
+  await assert.rejects(api.lookup('james',{expectedId:'wrong-id',reusePrepared:true}),/Unexpected profile identity/);assert.equal(store.size,1,'mismatched search identity must not pin another account');
   let denied=false;for(let i=0;i<100;i++){const r=search('owner','zz');if(r.status===429){denied=true;break}}
   assert(denied);assert.equal(search('fresh','w').status,200);now+=60001;assert.equal(search('owner','w').status,200);
   api.close();

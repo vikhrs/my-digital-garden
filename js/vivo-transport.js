@@ -39,7 +39,24 @@
    return appleMobile&&!interactive?passive(run,options.signal,['/v6/messages/ack','/v6/messages/read'].includes(path)):run()
   }
   async function peer(p,fresh=false){assertActive();if(!p?.id||p.id===id||!namePattern.test(p.username))throw Error('Invalid peer');const sig=fingerprint(p.publicKey),key=id+'|peer|'+p.id,old=await store.get(key);if(old&&old!==sig)throw Object.assign(Error('Peer key changed; verification required'),{code:'peer_key_changed'});if(!old)await store.put(key,sig);assertActive();const existing=cache.get(p.id);if(existing&&existing.sig!==sig)throw Object.assign(Error('Peer key changed; verification required'),{code:'peer_key_changed'});const verifiedAt=fresh?Date.now():existing?.verifiedAt||0;cache.set(p.id,{sig,profile:p,key:existing?.key,verifiedAt});const local={id:p.id,username:p.username,name:p.name||p.username,publicKey:publicKey(p.publicKey),compact:true,verifiedAt};if(fastPeer&&(fresh&&Date.now()-(existing?.verifiedAt||0)>10000||!existing||existing.profile.username!==local.username||existing.profile.name!==local.name||!await store.get(id+'|peer-profile|'+p.id)))await store.put(id+'|peer-profile|'+p.id,local);assertActive();return p}
-  async function lookup(username,options){username=normalizeName(username);if(!namePattern.test(username))throw Error('Invalid username');const p=await req('/v6/profiles/lookup',{username},options);if(p?.username!==username)throw Error('Unexpected profile identity');return peer(p,true)}
+  // At most one read-only directory prefetch. The result is session-local,
+  // short-lived, and cannot pin a key until the user actually chooses it.
+  let directoryPrepared=null;
+  function prefetchLookup(username,expectedId){
+   username=normalizeName(username);if(!namePattern.test(username)||typeof expectedId!=='string'||!expectedId||closed)return Promise.resolve(false);
+   const now=Date.now(),old=directoryPrepared;
+   if(old&&old.username===username&&old.id===expectedId&&(old.done?now-old.done<1800:now-old.started<8000))return old.promise.then(()=>true,()=>false);
+   if(old&&!old.done&&now-old.started<8000)return Promise.resolve(false);
+   const row={username,id:expectedId,started:now,done:0,promise:null};directoryPrepared=row;
+   row.promise=req('/v6/profiles/lookup',{username},{priority:true}).then(p=>{assertActive();if(!p||p.username!==username||p.id!==expectedId)throw Error('Unexpected profile identity');return p}).finally(()=>{row.done=Date.now()});
+   return row.promise.then(()=>true,()=>false);
+  }
+  async function lookup(username,options){
+   username=normalizeName(username);if(!namePattern.test(username))throw Error('Invalid username');
+   const row=directoryPrepared,now=Date.now(),use=options?.reusePrepared===true&&row?.username===username&&row.id===options.expectedId&&(row.done?now-row.done<1800:now-row.started<8000);
+   let p;if(use){directoryPrepared=null;p=await row.promise}else p=await req('/v6/profiles/lookup',{username},options);
+   assertActive();if(p?.username!==username||options?.expectedId&&p.id!==options.expectedId)throw Error('Unexpected profile identity');return peer(p,true)
+  }
   async function search(prefix){prefix=normalizeName(prefix);if(!searchPattern.test(prefix))return [];const r=await req('/v6/profiles/search',{prefix});if(!Array.isArray(r.profiles))throw Error('Invalid search response');const out=[],seen=new Set();for(const p of r.profiles.slice(0,24)){if(!p?.id||p.id===id||!namePattern.test(p.username)||!p.username.includes(prefix)||seen.has(p.username))continue;try{publicKey(p.publicKey)}catch{continue}seen.add(p.username);out.push(p)}assertActive();Object.defineProperties(out,{refine:{value:r.refine===true},directoryVersion:{value:typeof r.refine==='boolean'?2:1}});return out}
   async function byId(pid,options){const data=await req('/v6/profiles/peer',{id:pid},options);if(data?.id!==pid)throw Error('Unexpected profile identity');return peer(data,true)}
 
@@ -136,7 +153,7 @@
   }
   async function favoritesKey(){assertActive();const pub=await crypto.subtle.importKey('jwk',publicKey(identity.publicKey||profile.publicKey||{}),{name:'ECDH',namedCurve:'P-256'},false,[]),raw=await crypto.subtle.deriveBits({name:'ECDH',public:pub},identity.privateKey,256),material=await crypto.subtle.importKey('raw',raw,'HKDF',false,['deriveKey']);return crypto.subtle.deriveKey({name:'HKDF',hash:'SHA-256',salt:te.encode('arevchat-favorites-f1'),info:te.encode(id)},material,{name:'AES-GCM',length:256},false,['encrypt','decrypt'])}
   async function storyWrapKey(peerId){const key=peerId===id?await favoritesKey():await keyFor(await byId(peerId));return key}
-  return Object.freeze({setCapabilities(c){fastPeer=c?.recipientKeyCheck===true&&c?.inlinePeer===true},recipient,prepareControl,favoritesKey,storyWrapKey,safetyNumber,verifySafetyNumber,profile:Object.freeze({id:profile.id,username:profile.username,name:profile.name||profile.username,createdAt:profile.created_at||null}),lookup,search,byId,clientId,deliver,poll,uploadMedia,downloadMedia,request:req,close(){closed=true;for(const item of passiveQueue.splice(0)){item.signal?.removeEventListener('abort',item.cancel);item.reject(Error('Session closed'))}clearTimeout(receiptTimer);receiptQueue.clear();receiptDone.clear();cache.clear();flights.clear();failedIncomingLanes.clear()}})
+  return Object.freeze({setCapabilities(c){fastPeer=c?.recipientKeyCheck===true&&c?.inlinePeer===true},recipient,prepareControl,favoritesKey,storyWrapKey,safetyNumber,verifySafetyNumber,profile:Object.freeze({id:profile.id,username:profile.username,name:profile.name||profile.username,createdAt:profile.created_at||null}),lookup,prefetchLookup,search,byId,clientId,deliver,poll,uploadMedia,downloadMedia,request:req,close(){closed=true;directoryPrepared=null;for(const item of passiveQueue.splice(0)){item.signal?.removeEventListener('abort',item.cancel);item.reject(Error('Session closed'))}clearTimeout(receiptTimer);receiptQueue.clear();receiptDone.clear();cache.clear();flights.clear();failedIncomingLanes.clear()}})
  }
  let current=null,connectionGeneration=0;
  function disconnect(){connectionGeneration++;current?.close();current=null}
