@@ -22,7 +22,7 @@ await a.setViewportSize({width:320,height:720});
 for(const locale of ['ru','en','hy','el','ar']){
  await a.evaluate(locale=>{lang=locale;applyAll();go('chats')},locale);
  for(const tab of ['chats','profile','games','settings']){
-  await a.locator('nav [data-view="'+tab+'"]').tap();
+  await a.locator('nav [data-view="'+tab+'"]').tap();await a.waitForFunction(tab=>view===tab,tab);
   await a.waitForFunction(()=>{const p=$('#lgPill'),b=$('nav .nb.on');return !$('nav').classList.contains('arev-nav-motion')&&p?.classList.contains('show')&&Math.abs(p.getBoundingClientRect().left-b.getBoundingClientRect().left)<1&&Math.abs(p.getBoundingClientRect().width-b.getBoundingClientRect().width)<1});
   const m=await a.evaluate(()=>{const n=$('nav'),b=$('nav .nb.on'),label=b.querySelector('.arev-nav-label'),icon=b.querySelector('svg'),r=e=>e.getBoundingClientRect().toJSON(),br=r(b),lr=r(label),ir=r(icon);return{dir:document.documentElement.dir,nav:r(n),button:br,label:lr,icon:ir,activeLabel:label.textContent,expected:(arevSectionTitles[lang]||arevSectionTitles.en)[b.dataset.view],others:[...n.querySelectorAll('.nb:not(.on)')].map(e=>({r:r(e),display:getComputedStyle(e.querySelector('.arev-nav-label')).display})),textW:label.scrollWidth,clientW:label.clientWidth,search:r($('#arevNavSearch'))}});
   assert.equal(m.activeLabel,m.expected);assert(m.button.left>=m.nav.left&&m.button.right<=m.nav.right);assert(m.nav.right<m.search.left&&m.search.right<=320);const ordered=[m.button,...m.others.map(q=>q.r)].sort((a,b)=>a.left-b.left);assert(ordered.every((r,i)=>!i||r.left>=ordered[i-1].right-.5));assert(m.label.left>=m.button.left&&m.label.right<=m.button.right&&m.icon.left>=m.button.left&&m.icon.right<=m.button.right);assert(m.label.width>0&&m.textW<=m.clientW+1);assert(m.others.every(q=>q.r.width>=26&&m.button.width>q.r.width&&q.display==='none'&&q.r.left>=m.nav.left&&q.r.right<=m.nav.right));assert.equal(m.dir,locale==='ar'?'rtl':'ltr');console.log(locale,tab,m.activeLabel,Math.round(m.button.width),Math.round(m.label.width))
@@ -38,6 +38,16 @@ await rtlCd.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});aw
 await a.setViewportSize({width:390,height:844});await a.evaluate(()=>{lang='ru';applyAll();go('chats')});
 
 
+// The reference contains a directional slide plus crossfade of old/new content.
+await a.waitForFunction(()=>!$('nav').classList.contains('arev-nav-motion')&&!document.documentElement.classList.contains('arev-tab-changing'));
+await a.locator('nav [data-view=settings]').tap();await a.waitForFunction(()=>view==='settings');
+const content=await a.evaluate(async()=>{const doc=document.documentElement;const has=typeof document.startViewTransition==='function',dir=doc.style.getPropertyValue('--arev-tab-enter');let names=[];for(let i=0;i<8;i++){await new Promise(requestAnimationFrame);names.push(...document.getAnimations().map(a=>a.animationName).filter(Boolean))}return {has,names,dir,active:view}});
+assert.equal(content.active,'settings');
+if(content.has){assert(content.names.includes('arev-tab-enter')&&content.names.includes('arev-tab-exit'),JSON.stringify(content));assert.equal(content.dir,'30%')}
+await a.waitForFunction(()=>!document.documentElement.classList.contains('arev-tab-changing')&&!$('nav').classList.contains('arev-nav-motion'));
+await a.locator('nav [data-view=chats]').tap();await a.waitForFunction(()=>view==='chats');if(content.has)assert.equal(await a.evaluate(()=>document.documentElement.style.getPropertyValue('--arev-tab-enter')),'-30%');
+await a.waitForFunction(()=>!document.documentElement.classList.contains('arev-tab-changing')&&!$('nav').classList.contains('arev-nav-motion'));
+console.log('PASS reference-style old/new slide and crossfade, both directions');
 // A tap really animates the whole dock: sample actual rendered button and glass geometry.
 await a.waitForFunction(()=>!$('nav').classList.contains('arev-nav-motion'));
 const animation=await a.evaluate(async()=>{
@@ -51,10 +61,11 @@ assert(Math.abs(animation.immediate.x-animation.start.x)<2,'glass jumped at tap'
 assert(Math.abs(animation.immediate.tabWidth-animation.start.tabWidth)<2,'button jumped at tap');
 assert(animation.frames.filter(f=>f.x>animation.start.x+3&&f.x<animation.end.x-3).length>=4,'no intermediate glass frames');
 assert(animation.frames.filter(f=>f.tabWidth>animation.start.tabWidth+2&&f.tabWidth<animation.end.tabWidth-2).length>=4,'button width did not tween');
-assert(!animation.end.moving);assert(animation.end.x>animation.start.x+80);
+assert(!animation.end.moving);assert(animation.end.x>animation.start.x+80);assert(Math.min(...animation.frames.map(f=>f.w))<Math.min(animation.start.w,animation.end.w)-5,'glass must narrow in flight');
 console.log('Smooth glass:',animation.frames.filter(f=>f.moving).length,'frames');
 const rapid=await a.evaluate(async()=>{go('chats');await new Promise(r=>setTimeout(r,90));const before=$('#lgPill').getBoundingClientRect().left;go('profile');const after=$('#lgPill').getBoundingClientRect().left;await new Promise(r=>setTimeout(r,520));return {before,after,view,active:$('nav .nb.on').dataset.view,moving:$('nav').classList.contains('arev-nav-motion'),aligned:Math.abs($('#lgPill').getBoundingClientRect().left-$('nav .nb.on').getBoundingClientRect().left)<1}});
 assert(Math.abs(rapid.before-rapid.after)<2&&rapid.view==='profile'&&rapid.active==='profile'&&!rapid.moving&&rapid.aligned,'rapid tap snaps or restores obsolete selection');
+await a.evaluate(()=>{arevSwitchTab('games');arevSwitchTab('settings')});await a.waitForFunction(()=>view==='settings');await a.waitForTimeout(380);assert.equal(await a.evaluate(()=>view),'settings','obsolete queued transition overwrote newer tap');
 await a.emulateMedia({reducedMotion:'reduce'});await a.evaluate(()=>go('chats'));assert.equal(await a.evaluate(()=>$('nav').classList.contains('arev-nav-motion')),false);await a.emulateMedia({reducedMotion:'no-preference'});
 const cd=await a.context().newCDPSession(a),x1=await a.locator('nav [data-view=chats]').boundingBox(),x2=await a.locator('nav [data-view=settings]').boundingBox(),start=x1.x+x1.width/2,end=x2.x+x2.width/2,y=x1.y+x1.height/2;
 await cd.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:start,y}]});for(let i=1;i<=5;i++)await cd.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:start+(end-start)*i/5,y}]});await cd.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await a.waitForFunction(()=>view==='settings');await a.waitForFunction(()=>{const b=$('#arevNavSearch'),r=b.getBoundingClientRect(),p=$('#lgPill'),t=$('nav .nb.on');return b===document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)&&Math.abs(p.getBoundingClientRect().left-t.getBoundingClientRect().left)<1&&Math.abs(p.getBoundingClientRect().width-t.getBoundingClientRect().width)<1});await a.waitForTimeout(250);await search.tap();await a.waitForFunction(()=>view==='directory');await input.fill('bob');await a.locator('[data-directory-user="bobby"]').waitFor({timeout:10000});

@@ -438,7 +438,7 @@ lgApply();
 function initNav(){var nav=document.querySelector('nav');if(!nav||nav.__lg)return;nav.__lg=1;
 var pill=document.createElement('div');pill.id='lgPill';pill.setAttribute('aria-hidden','true');nav.insertBefore(pill,nav.firstChild);
 var gesture=null,skipDragClick=false,motion=null,pending=null;
-const navDuration=460,navEase=t=>1-Math.pow(1-t,3.3),reduced=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
+const navDuration=340,navEase=t=>1-Math.pow(1-t,3.0),reduced=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
 const dock=nav.parentElement;
 function place(x){pill.style.setProperty('--lg-x',x+'px')}
 function tabs(){return Array.from(nav.querySelectorAll('.nb'))}
@@ -472,9 +472,12 @@ function animateSwitch(from,b){
    el.style.setProperty('--nav-motion-width',px(lerp(a.w,q.w,t)));
    el.style.setProperty('--nav-motion-padding',px(lerp(a.pad,q.pad,t)));
    el.style.setProperty('--nav-motion-gap',px(lerp(a.gap,q.gap,t)));
-   el.style.setProperty('--nav-motion-alpha',String(lerp(a.alpha,q.alpha,t)));
+   const alpha=q.alpha>a.alpha?lerp(a.alpha,q.alpha,Math.max(0,(t-.40)/.60)):lerp(a.alpha,q.alpha,Math.min(1,t/.55));
+   el.style.setProperty('--nav-motion-alpha',String(alpha));
   }
-  pill.style.width=px(lerp(from.pill.w,end.pill.w,t));pill.style.height=px(lerp(from.pill.h,end.pill.h,t));pill.style.top=px(lerp(from.pill.y,end.pill.y,t));place(lerp(from.pill.x,end.pill.x,t));
+  const center=lerp(from.pill.x+from.pill.w/2,end.pill.x+end.pill.w/2,t),neck=Math.min(from.pill.w,end.pill.w,Math.max(from.pill.h,end.pill.h)*1.12);
+  const waist=Math.sin(Math.PI*t),width=lerp(from.pill.w,end.pill.w,t)*(1-waist)+neck*waist;
+  pill.style.width=px(width);pill.style.height=px(lerp(from.pill.h,end.pill.h,t));pill.style.top=px(lerp(from.pill.y,end.pill.y,t));place(center-width/2);
  }
  paint(0);
  function tick(now){if(motion!==m)return;if(!nav.clientWidth||reduced()){clearMotion();snap(b,true);return}
@@ -516,7 +519,7 @@ function finish(cancel,e){var g=gesture;if(!g||(e&&e.pointerId!==g.id))return;
  if(g.moved){skipDragClick=true;void pill.offsetWidth}
  nav.classList.remove('lg-sliding');pill.classList.remove('drag');g.hot?.classList.remove('hot');
  var next=!cancel&&g.moved&&g.hot?.dataset.view;
- if(next&&!g.hot.classList.contains('on')&&typeof go==='function')go(next);
+ if(next&&!g.hot.classList.contains('on')&&typeof go==='function')arevSwitchTab(next);
  else sync();
 }
 nav.addEventListener('pointerdown',function(e){
@@ -1350,7 +1353,26 @@ setInterval(()=>{if(view==='chat'&&chat&&!document.hidden&&!document.querySelect
 document.addEventListener('pointerdown',e=>{const b=e.target.closest?.('[data-chat],.arev-chat-head-profile[data-id]');if(!b)return;const u=b.dataset.id||(b.dataset.chat&&peerOf(b.dataset.chat));if(u&&users()[u]?.publicId)arevPrefetchPeerGifts(u,users()[u].publicId)},{capture:true,passive:true});
 // The four nav views share #screen. Reset its scroll only on explicit navigation, not on live redraws.
 function resetSectionScroll(){const sc=$('#screen');if(!sc)return;try{sc.scrollTo({top:0,left:0,behavior:'instant'})}catch(_){}if(sc.scrollTop)sc.scrollTop=0;if(sc.scrollLeft)sc.scrollLeft=0}
-function go(v){if(!arevRestoringView)document.documentElement.classList.remove('arev-route-wait');window.arevCancelRecordGesture?.();arevResetBack();if(view==='chat')cancelCircleRequest();closeScheduledCapture();try{drfSave()}catch(e){}try{localStorage.gView=v;localStorage.removeItem('gChat')}catch(e){}resetSectionScroll();view=v;chat=null;resetChatUI();window.__navBeforeSwitch?.(v);$$('.nb').forEach(b=>b.classList.toggle('on',b.dataset.view===v));try{window.__navSync&&window.__navSync()}catch(e){}render();resetSectionScroll();saveArevRoute();requestAnimationFrame(()=>{if(view!==v)return;try{window.__navSync?.()}catch(e){}if(v!=='chats')try{drfPaint()}catch(e){} })}
+function go(v){if(!arevTabApplying)arevStopTabTransition();if(!arevRestoringView)document.documentElement.classList.remove('arev-route-wait');window.arevCancelRecordGesture?.();arevResetBack();if(view==='chat')cancelCircleRequest();closeScheduledCapture();try{drfSave()}catch(e){}try{localStorage.gView=v;localStorage.removeItem('gChat')}catch(e){}resetSectionScroll();view=v;chat=null;resetChatUI();window.__navBeforeSwitch?.(v);$$('.nb').forEach(b=>b.classList.toggle('on',b.dataset.view===v));try{window.__navSync&&window.__navSync()}catch(e){}render();resetSectionScroll();saveArevRoute();requestAnimationFrame(()=>{if(view!==v)return;try{window.__navSync?.()}catch(e){}if(v!=='chats')try{drfPaint()}catch(e){} })}
+// A tab tap switches actual content once. Only the two visual snapshots move;
+ // the live dock stays interactive, with no duplicate DOM, IDs or listeners.
+let arevTabTransition=null,arevTabSerial=0,arevTabFallback=[],arevTabApplying=false;
+function arevTabClearFallback(){for(const a of arevTabFallback)a.cancel();arevTabFallback=[]}
+function arevStopTabTransition(){arevTabClearFallback();if(arevTabTransition){arevTabSerial++;arevTabTransition.skipTransition();arevTabTransition=null}const doc=document.documentElement;doc.classList.remove('arev-tab-changing');doc.style.removeProperty('--arev-tab-enter');doc.style.removeProperty('--arev-tab-exit')}
+function arevSwitchTab(v){
+ const doc=document.documentElement,nav=document.querySelector('nav'),items=[...nav.querySelectorAll('.nb')].map(e=>e.dataset.view),from=view,a=items.indexOf(from),b=items.indexOf(v);
+ if(a<0||b<0||a===b||arevRestoringView||doc.classList.contains('arev-route-restoring')||matchMedia('(prefers-reduced-motion: reduce)').matches||document.hidden){arevStopTabTransition();go(v);return}
+ const dir=(b>a?1:-1)*(doc.dir==='rtl'?-1:1),token=++arevTabSerial,owner=me;
+ arevTabClearFallback();
+ const fallback=()=>{if(token!==arevTabSerial||view!==from||me!==owner)return;go(v);for(const el of [$('#screen'),document.querySelector('#app>header')]){if(!el?.animate)continue;const motion=el.animate([{opacity:0,translate:(dir*28)+'% 0'},{opacity:1,translate:'0 0'}],{duration:280,easing:'cubic-bezier(.2,.72,.24,1)'});arevTabFallback.push(motion);motion.finished.catch(()=>{}).finally(()=>{arevTabFallback=arevTabFallback.filter(x=>x!==motion)})}};
+ if(arevTabTransition){arevTabTransition.skipTransition();arevTabTransition=null;doc.classList.remove('arev-tab-changing');fallback();return}
+ if(typeof document.startViewTransition!=='function'){fallback();return}
+ doc.classList.add('arev-tab-changing');doc.style.setProperty('--arev-tab-enter',dir*30+'%');doc.style.setProperty('--arev-tab-exit',-dir*30+'%');
+ let applied=false,t;
+ try{t=document.startViewTransition(()=>{if(token!==arevTabSerial||view!==from||me!==owner)return;applied=true;arevTabApplying=true;try{go(v)}finally{arevTabApplying=false}});arevTabTransition=t}
+ catch(e){doc.classList.remove('arev-tab-changing');fallback();return}
+ t.ready.catch(()=>{});t.updateCallbackDone.catch(()=>{if(!applied)fallback()});t.finished.catch(()=>{}).finally(()=>{if(arevTabTransition===t){arevTabTransition=null;doc.classList.remove('arev-tab-changing');doc.style.removeProperty('--arev-tab-enter');doc.style.removeProperty('--arev-tab-exit')}});
+}
 const grads=['#ff6b6b,#7c5cff','#00e5ff,#2b5cff','#ffb347,#ff5d7a','#7cf29a,#0ea5a5','#b06bff,#ff5da2','#37c8ff,#1c2b7a'];
 const gr=id=>grads[[...String(id)].reduce((a,c)=>a+c.charCodeAt(0),0)%grads.length];
 const avg=p=>{const v=Object.values(p.ratings||{});return v.length?(v.reduce((a,b)=>a+b,0)/v.length):0};
@@ -1473,7 +1495,7 @@ function drfWrite(k,v){const p=drfPrefix();if(!arevGenerationSince()){const o=dr
 function drfSave(){try{if(!chat||view!=='chat'||window.__arevOriginalPreview||arevRestoringView)return;const value=$('#cIn')?.value||'';if(!value&&arevIsPendingDraft(chat,drfAll()[chat]||''))return;drfWrite(chat,value)}catch(e){}}
 function drfPaint(){try{const all=drfAll();document.querySelectorAll('#clist .chat[data-chat]').forEach(d=>{const k=d.dataset.chat,sm=d.querySelector('small');if(!sm)return;if(sm.dataset.snip===undefined)sm.dataset.snip=sm.innerHTML;const dv=all[k];if(dv&&String(dv).trim()){sm.innerHTML='<span class="drfw"><span class="drf">'+esc(AT('Черновик','Draft'))+':</span> '+esc(String(dv).slice(0,40))+'</span>'}else if(sm.dataset.snip!==undefined){sm.innerHTML=sm.dataset.snip}})}catch(e){}}
 function drfSet(k){try{const el=$('#cIn');if(!el||view!=='chat'||chat!==k)return;const saved=drfAll()[k]||'',pending=arevIsPendingDraft(k,saved),v=pending?'':saved;if(!pending)arevDraftRevision++;el.value=v;if(v){try{el.setSelectionRange(v.length,v.length)}catch(e){}}window.arevComposerResize?.()}catch(e){}}
-function openChat(k){if(!me||!k||window.arevAccount.hidden(peerOf(k),users()[peerOf(k)]))return;arevResetBack();if(k!==chat){window.arevCancelRecordGesture?.();cancelCircleRequest();closeScheduledCapture()}try{drfSave()}catch(e){}
+function openChat(k){if(!me||!k||window.arevAccount.hidden(peerOf(k),users()[peerOf(k)]))return;arevStopTabTransition();arevResetBack();if(k!==chat){window.arevCancelRecordGesture?.();cancelCircleRequest();closeScheduledCapture()}try{drfSave()}catch(e){}
 try{setReply(null)}catch(e){}try{localStorage.gChat=k;localStorage.gChatMe=me}catch(e){}resetSectionScroll();chat=k;view='chat';render();resetSectionScroll();saveArevRoute();drfSet(k)}
 function peerOf(k){return k.split('::').find(x=>x!==me)||me}
 function isOnline(u){return !!(conns[u]&&conns[u].open)}
@@ -5228,7 +5250,7 @@ if(window.__lp&&Date.now()-window.__lp<700&&e.detail>0&&e.target.closest?.('#ml'
 const mm=e.target.closest&&e.target.closest('img.mmedia');if(mm){openViewer(mm.src);return}
 if(e.target.id==='viewer'){closeViewer();return}
 
-const navB=e.target.closest('.nb');if(navB){go(navB.dataset.view);return}if(e.target.closest('#arevNavSearch')){toggleDirectorySearch();return}
+const navB=e.target.closest('.nb');if(navB){arevSwitchTab(navB.dataset.view);return}if(e.target.closest('#arevNavSearch')){toggleDirectorySearch();return}
 const rxc=e.target.closest('.rxc');if(rxc){toggleRx(rxc.dataset.mid2,rxc.dataset.rx);return}
 const qq=e.target.closest('.quote[data-rid]');if(qq){gotoMsg(qq.dataset.rid);return}
 const bub=e.target.closest('.bubble[data-id]');if(bub&&bub.dataset.id&&view==='chat'&&!e.target.closest('video,audio')){msgMenu(bub.dataset.id);return}
@@ -8202,7 +8224,7 @@ html body #auth:has(>#pageLogin.vivo-flat-login:not(.hidden):not([hidden])){padd
 (()=>{if(new URLSearchParams(location.search).get('diag')!=='1')return;
  const trigger=document.createElement('button');trigger.id='arevDiagTrigger';trigger.type='button';trigger.textContent='Связь';trigger.setAttribute('aria-label','Проверка связи');trigger.style.cssText='position:fixed;z-index:2147483644;inset:10px 10px auto auto;padding:8px 13px;border-radius:20px;background:var(--card);color:var(--text);border:1px solid var(--line);font:inherit;box-shadow:0 2px 12px #0005';
  const open=()=>{if(document.getElementById('arevDiag'))return;trigger.hidden=true;const d=document.createElement('dialog');d.id='arevDiag';d.style.cssText='position:fixed;inset:0;margin:auto;width:min(400px,calc(100% - 24px));max-height:85dvh;overflow:auto;border-radius:20px;border:1px solid var(--line);background:var(--card);color:var(--text);padding:22px;font:inherit';d.innerHTML='<h2 style="margin:0 0 14px">Проверка связи</h2><p class="sub">Сверните окно, отправьте сообщение или позвоните, затем нажмите «Связь» для просмотра результата.</p><div id="arevDiagBody" style="line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere"></div><button type="button" class="btn" id="arevDiagRetry">Повторить подключение</button><button type="button" class="btn ghost" id="arevDiagClose">Свернуть и проверить сообщение</button>';
- document.body.append(d);let rtcStatsText='',rtcStatsBusy=false;const stats=async()=>{const pc=call?.pc;if(!pc||rtcStatsBusy){if(!pc)rtcStatsText='';return}rtcStatsBusy=true;try{const rows=[...(await pc.getStats()).values()];if(call?.pc!==pc)return;const types=kind=>['host','srflx','prflx','relay'].map(t=>t+':'+rows.filter(r=>r.type===kind&&r.candidateType===t).length).join(' ');const good=rows.filter(r=>r.type==='candidate-pair'&&r.state==='succeeded').length,packets=rows.filter(r=>r.type==='inbound-rtp').reduce((n,r)=>n+(Number(r.packetsReceived)||0),0);rtcStatsText='Локальные: '+types('local-candidate')+'; удалённые: '+types('remote-candidate')+'; рабочие пары: '+good+'; медиапакеты: '+packets;const v=call?.videoLinkStats;if(v){const fmt=(n,unit)=>Number.isFinite(n)?n+' '+unit:'нет данных';rtcStatsText+='; очередь отправки видео: '+fmt(v.queueMs,'мс')+'; видеобуфер приёма: '+fmt(v.bufferMs,'мс')+'; RTT: '+fmt(v.rtt,'мс')+'; доступно на исходящий поток: '+fmt(v.rate,'кбит/с')}}catch(e){}finally{rtcStatsBusy=false}};const age=t=>t?Math.max(0,Math.round((Date.now()-t)/1000))+' с назад':'ещё нет';const paint=()=>{const info=window.AreVConnectionInfo||{},phase=window.AreVOriginalBindings?.active()?(window.__arevOriginalOffline?'Локально: подключение':'Устройство проверено'):'Сессия не активна';const prior=window.AreVReadDiagnostic?.()||{};d.querySelector('#arevDiagBody').textContent=['Версия 295','Аккаунт: '+(typeof me==='string'&&me?'@'+me:'нет')+' · '+phase,'Сеть браузера: '+(navigator.onLine?'доступна':'нет сети'),'Последний ответ API: '+age(info.lastOk),'Проверка: '+(info.phase||'загрузка'),'Ошибка API: '+(info.error||'нет')+(info.path?' · '+info.path:''),...(info.verifySteps?['Проверка входа: '+Object.entries(info.verifySteps).map(([k,v])=>k.replace('/v6/','')+' '+v).join(' · ')]:[]),'Кнопка отправки: '+(info.composerGesture||'касание ещё не получено'),'Отправка: '+(info.send||prior.send||'ещё нет')+' ('+age(info.sendAt||prior.sendAt)+')','Звонок: '+(info.call||prior.call||'ещё нет')+' ('+age(info.callAt||prior.callAt)+')','Сервер событий: '+(info.eventStatus===true?'подключён':info.eventStatus===false?'требуется обновление':'проверяется'),'WebRTC: '+(call?.pc?call.pc.connectionState+' / '+call.pc.iceConnectionState+' · ICE '+(call.iceOutSeen?.size||0)+' собрано / '+(call.iceAcked?.size||0)+' принято сервером / '+(call.iceSeen?.size||0)+' принято устройством / '+(call.iceRejected||0)+' ошибок':'нет активного звонка'),...(rtcStatsText?[rtcStatsText]:[]),'Ретранслятор звонка (TURN): '+(Array.isArray(window.__arevOriginalIce)?(window.__arevOriginalIce.some(x=>[x.urls].flat().some(u=>/^turns?:/.test(u)))?'настроен':'не настроен'):'не проверен'),'Канал приёма: '+(info.receiver==='leader'?'общий канал активен':info.receiver==='shared'?'вкладка синхронизируется':'ещё нет')+(info.receiveMode?' · '+info.receiveMode:''),'Приём сообщений: '+age(Math.max(info.recv_chat||0,info.recv_all||0)),'Приём звонков: '+age(Math.max(info.recv_call||0,info.recv_all||0))].join('\n')};
+ document.body.append(d);let rtcStatsText='',rtcStatsBusy=false;const stats=async()=>{const pc=call?.pc;if(!pc||rtcStatsBusy){if(!pc)rtcStatsText='';return}rtcStatsBusy=true;try{const rows=[...(await pc.getStats()).values()];if(call?.pc!==pc)return;const types=kind=>['host','srflx','prflx','relay'].map(t=>t+':'+rows.filter(r=>r.type===kind&&r.candidateType===t).length).join(' ');const good=rows.filter(r=>r.type==='candidate-pair'&&r.state==='succeeded').length,packets=rows.filter(r=>r.type==='inbound-rtp').reduce((n,r)=>n+(Number(r.packetsReceived)||0),0);rtcStatsText='Локальные: '+types('local-candidate')+'; удалённые: '+types('remote-candidate')+'; рабочие пары: '+good+'; медиапакеты: '+packets;const v=call?.videoLinkStats;if(v){const fmt=(n,unit)=>Number.isFinite(n)?n+' '+unit:'нет данных';rtcStatsText+='; очередь отправки видео: '+fmt(v.queueMs,'мс')+'; видеобуфер приёма: '+fmt(v.bufferMs,'мс')+'; RTT: '+fmt(v.rtt,'мс')+'; доступно на исходящий поток: '+fmt(v.rate,'кбит/с')}}catch(e){}finally{rtcStatsBusy=false}};const age=t=>t?Math.max(0,Math.round((Date.now()-t)/1000))+' с назад':'ещё нет';const paint=()=>{const info=window.AreVConnectionInfo||{},phase=window.AreVOriginalBindings?.active()?(window.__arevOriginalOffline?'Локально: подключение':'Устройство проверено'):'Сессия не активна';const prior=window.AreVReadDiagnostic?.()||{};d.querySelector('#arevDiagBody').textContent=['Версия 296','Аккаунт: '+(typeof me==='string'&&me?'@'+me:'нет')+' · '+phase,'Сеть браузера: '+(navigator.onLine?'доступна':'нет сети'),'Последний ответ API: '+age(info.lastOk),'Проверка: '+(info.phase||'загрузка'),'Ошибка API: '+(info.error||'нет')+(info.path?' · '+info.path:''),...(info.verifySteps?['Проверка входа: '+Object.entries(info.verifySteps).map(([k,v])=>k.replace('/v6/','')+' '+v).join(' · ')]:[]),'Кнопка отправки: '+(info.composerGesture||'касание ещё не получено'),'Отправка: '+(info.send||prior.send||'ещё нет')+' ('+age(info.sendAt||prior.sendAt)+')','Звонок: '+(info.call||prior.call||'ещё нет')+' ('+age(info.callAt||prior.callAt)+')','Сервер событий: '+(info.eventStatus===true?'подключён':info.eventStatus===false?'требуется обновление':'проверяется'),'WebRTC: '+(call?.pc?call.pc.connectionState+' / '+call.pc.iceConnectionState+' · ICE '+(call.iceOutSeen?.size||0)+' собрано / '+(call.iceAcked?.size||0)+' принято сервером / '+(call.iceSeen?.size||0)+' принято устройством / '+(call.iceRejected||0)+' ошибок':'нет активного звонка'),...(rtcStatsText?[rtcStatsText]:[]),'Ретранслятор звонка (TURN): '+(Array.isArray(window.__arevOriginalIce)?(window.__arevOriginalIce.some(x=>[x.urls].flat().some(u=>/^turns?:/.test(u)))?'настроен':'не настроен'):'не проверен'),'Канал приёма: '+(info.receiver==='leader'?'общий канал активен':info.receiver==='shared'?'вкладка синхронизируется':'ещё нет')+(info.receiveMode?' · '+info.receiveMode:''),'Приём сообщений: '+age(Math.max(info.recv_chat||0,info.recv_all||0)),'Приём звонков: '+age(Math.max(info.recv_call||0,info.recv_all||0))].join('\n')};
  let timer=setInterval(()=>{paint();void stats()},750);paint();void stats();d.querySelector('#arevDiagRetry').onclick=async()=>{try{if(window.AreVRetryConnection)await window.AreVRetryConnection();else await window.AreVOriginalBindings?.transport()?.request('/v6/capabilities');window.AreVWakeDelivery?.()}catch(e){}paint()};d.querySelector('#arevDiagClose').onclick=()=>d.close();d.addEventListener('close',()=>{clearInterval(timer);d.remove();trigger.hidden=false},{once:true});try{d.showModal()}catch(e){d.setAttribute('open','')}};trigger.onclick=open;document.body.append(trigger);setTimeout(open,2600)
 })();
 </script>
@@ -8329,6 +8351,21 @@ html:is([data-theme],:root) body #app #arevNavDock nav .nb.on .arev-nav-label{di
 html:is([data-theme],:root) body #app #arevNavDock:has(nav.arev-nav-motion){width:var(--nav-motion-dock)!important}
 html:is([data-theme],:root) body #app #arevNavDock nav.arev-nav-motion .nb:is(.on,:not(.on)){box-sizing:border-box;flex:0 0 var(--nav-motion-width)!important;width:var(--nav-motion-width)!important;min-width:0!important;padding-inline:var(--nav-motion-padding)!important;gap:var(--nav-motion-gap)!important;overflow:hidden}
 html:is([data-theme],:root) body #app #arevNavDock nav.arev-nav-motion .nb.arev-nav-fading .arev-nav-label{display:block!important;opacity:var(--nav-motion-alpha);flex:0 1 auto;min-width:0;overflow:hidden;white-space:nowrap}
+/* Keep the live glass and background out of the screen transition. */
+html.arev-tab-changing{view-transition-name:none}
+html.arev-tab-changing #app>#screen{view-transition-name:arev-tab-screen}
+html.arev-tab-changing #app>header{view-transition-name:arev-tab-header}
+html.arev-tab-changing::view-transition{pointer-events:none}
+html.arev-tab-changing::view-transition-group(arev-tab-screen),
+html.arev-tab-changing::view-transition-group(arev-tab-header){animation-duration:280ms;overflow:clip}
+html.arev-tab-changing::view-transition-image-pair(arev-tab-screen){clip-path:inset(0 0 calc(70px + env(safe-area-inset-bottom)) 0);isolation:auto}
+html.arev-tab-changing::view-transition-old(arev-tab-screen),
+html.arev-tab-changing::view-transition-old(arev-tab-header){animation:arev-tab-exit 280ms cubic-bezier(.2,.72,.24,1) both;mix-blend-mode:normal}
+html.arev-tab-changing::view-transition-new(arev-tab-screen),
+html.arev-tab-changing::view-transition-new(arev-tab-header){animation:arev-tab-enter 280ms cubic-bezier(.2,.72,.24,1) both;mix-blend-mode:normal}
+@keyframes arev-tab-enter{from{opacity:0;transform:translateX(var(--arev-tab-enter,30%))}to{opacity:1;transform:translateX(0)}}
+@keyframes arev-tab-exit{from{opacity:1;transform:translateX(0)}to{opacity:0;transform:translateX(var(--arev-tab-exit,-30%))}}
+@media(prefers-reduced-motion:reduce){html.arev-tab-changing::view-transition-old(*),html.arev-tab-changing::view-transition-new(*){animation:none!important}}
 html:is([data-theme],:root) body #app #arevNavDock nav #lgPill:not(.drag){transition:transform .46s cubic-bezier(.2,.8,.2,1),width .46s cubic-bezier(.2,.8,.2,1),opacity .18s}
 html:is([data-theme],:root) body #app #arevNavDock nav.arev-nav-motion #lgPill{transition:none!important}
 html.arev-route-restoring body #app #arevNavDock nav #lgPill{transition:none!important}
