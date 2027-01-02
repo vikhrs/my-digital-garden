@@ -54,7 +54,7 @@ for (const file of ['index.html', 'android/app/src/main/assets/www/index.html'])
  assert.match(html,/id="arevCallGrip" hidden/);
  assert.doesNotMatch(html,/data-act="minCall"|id="arevCallMin"/);
 
- if(file==='index.html'){assert.match(html,/showCall\(u,'out'\);if\(!window\.AreVOriginalBindings\?\.active\(\)\)ringStart\('out'\)/);assert.match(html,/o\.k==='ringing'[\s\S]{0,280}c\.ringing=true;ringStart\('out'\)/)}else assert.match(html, /showCall\(u,'out'\);ringStart\('out'\)/);
+ if(file==='index.html'){assert.match(html,/showCall\(u,'out'\);ringStart\('out'\);void ensureRtcConfig\(\);\s*try\{const stream=await getMedia/);assert.match(html,/o\.k==='ringing'[\s\S]{0,280}c\.ringing=true;window\.AreVNoteDiagnostic/)}else assert.match(html, /showCall\(u,'out'\);ringStart\('out'\)/);
  assert.match(html, /function showCall[^\n]*applyCallOutput\(call\)/);
  assert.match(html, /function ringStart\(kind\)\{ringStop\(\);if\(window.AndroidHost\)\{AndroidHost.tone\(kind\)/);
  assert.match(html, /if\(e\.track\.kind==='audio'\)applyCallOutput\(c\)/);
@@ -139,6 +139,13 @@ async function verifyBrowserOutput(html) {
  run('spkUi(call);toggleSpk()');
  await new Promise(resolve=>setImmediate(resolve));
  assert.equal(button.hidden,false);assert.equal(rv.sinkId,'two');
+ // Browser hardware routing is chosen only if explicitly exposed.
+ if(html.includes('function syncCallCameraButton')){
+  sys.enumerateDevices=async()=>[{kind:'audiooutput',deviceId:'default'},{kind:'audiooutput',deviceId:'upper',label:'Earpiece'},{kind:'audiooutput',deviceId:'lower',label:'Built-in speaker'}];
+  run('call={video:false}');await run('showWebCallOutputs(call)');assert.equal(rv.sinkId,'upper');
+  run('call={video:true}');await run('showWebCallOutputs(call)');assert.equal(rv.sinkId,'lower');
+  run('call.webOutputChosen=true');rv.sinkId='two';await run('showWebCallOutputs(call)');assert.equal(rv.sinkId,'two','manual routing must not be overridden');
+ }
  delete rv.setSinkId;
  run('spkUi(call)');assert.equal(button.hidden,true);
 }

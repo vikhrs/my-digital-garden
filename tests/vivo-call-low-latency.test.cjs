@@ -15,7 +15,7 @@ const block=(a,b)=>html.slice(html.indexOf(a),html.indexOf(b,html.indexOf(a)));
  const c={pc,up:true,video:true};
  const stream={getTracks:()=>[]};
  const ctx=vm.createContext({call:c,navigator:{mediaDevices:{getUserMedia:async p=>{mediaRequests.push(p);return stream}}},window:{},attachSelfPreview(){},restoreCallAudioSession(){},localStream:null,c});
- vm.runInContext(block('async function getMedia(','let isMuted=')+block('function callVideoProfile','let cs=null;')+block('async function monitorVideoLink','function onCallUp'),ctx);
+ vm.runInContext(block('function prepareCallAudioSession(','let isMuted=')+block('function callVideoProfile','let cs=null;')+block('async function monitorVideoLink','function onCallUp'),ctx);
  const run=code=>vm.runInContext(code,ctx);
  await run('getMedia(true)');
  assert.equal(mediaRequests[0].video.width.ideal,1280);assert.equal(mediaRequests[0].video.height.ideal,720);assert.equal(mediaRequests[0].video.frameRate.ideal,24);

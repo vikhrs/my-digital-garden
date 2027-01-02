@@ -96,7 +96,7 @@ const offlineResponse=()=>new Response(offlinePage,{status:503,headers:{'Content
 // Cache the immutable public application shell only. Never cache API, auth,
 // chat/media responses, user-specific navigations or cross-origin resources.
 const SHELL_PREFIX='arev-shell:'+app.pathname+':';
-const SHELL_CACHE=SHELL_PREFIX+'301-messenger';
+const SHELL_CACHE=SHELL_PREFIX+'302-messenger';
 const SHELL_URL=new URL('index.html',app).href;
 const SHELL_FILES=[
  "js/locale-complete.js?v=server-notice-269",
@@ -128,7 +128,7 @@ const SHELL_FILES=[
  "js/directory.js?v=298-profile",
  "js/vivo-device-vault.js?v=301-delivery",
  "js/vivo-transport.js?v=301-delivery",
- "js/vivo-original-chat.js?v=275-delivery",
+ "js/vivo-original-chat.js?v=302-calls",
  "js/vivo-original-settings.js?v=285-pins",
  "js/vivo-tab-sync.js?v=272-messenger",
  "js/vivo-original-bindings.js?v=301-delivery",
