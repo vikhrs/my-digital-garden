@@ -122,7 +122,8 @@
  window.addEventListener('online',visibleRecheck);
  document.addEventListener('visibilitychange',visibleRecheck);
  document.addEventListener('focusin',e=>{if(e.target.id==='pIn')visibleRecheck()});
- function remember(d,full=false){
+ function remember(d){
+  const full=arguments[1]===true;
   const db=users(),u=d.user,old=db[u];if(!valid(u,old,d.pid))return false;
   // Do not redirect messages/chat history tied to an existing identity
   // if someone else now has the same username.
