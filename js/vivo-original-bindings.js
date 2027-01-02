@@ -3,7 +3,7 @@
 (function(root){
  let current=null,source=null,prefs=null,startSync=null,stopDelivery=null,interval=0,epoch=0,publicBadges=new Map();
  function rememberBadges(username,p){if(!source)return;publicBadges.set(username,{verification:['genuine','partner','face','official'].includes(p.verification)?p.verification:null,organizations:Array.isArray(p.organizations)?p.organizations:[]})}
- function disconnect(){root.AreVCallDeliveryWake=null;root.AreVRefreshPresence=null;root.AreVCachePeerPresence=null;root.__arevOriginalIce=null;root.__arevOriginalIceAt=0;root.__arevOriginalIceSource=null;root.AreVWakeDelivery=null;root.AreVClaimInbox=null;root.AreVNotifyLocalHistory=null;root.AreVOriginalFavorites?.disconnect();root.AreVOriginalStories?.disconnect();root.AreVOriginalGifts?.disconnect();stopDelivery?.();epoch++;stopDelivery=null;publicBadges.clear();clearInterval(interval);interval=0;startSync=null;current?.close();current=null;source=null;prefs?.close();prefs=null}
+ function disconnect(){root.AreVCallDeliveryWake=null;root.AreVRefreshPresence=null;root.AreVCachePeerPresence=null;root.__arevOriginalIce=null;root.__arevOriginalIceAt=0;root.__arevOriginalIceSource=null;root.AreVWakeDelivery=null;root.AreVClaimInbox=null;root.AreVNotifyLocalHistory=null;root.AreVOriginalFavorites?.disconnect();root.AreVOriginalStories?.disconnect();root.AreVOriginalGifts?.disconnect();stopDelivery?.();root.AreVPrimeForeground=null;root.AreVCancelForegroundPrime=null;epoch++;stopDelivery=null;publicBadges.clear();clearInterval(interval);interval=0;startSync=null;current?.close();current=null;source=null;prefs?.close();prefs=null}
  // Migrate only the verified UUID's own history. Persist new encrypted slots before switching the index.
  async function migrateName(from,to,id,ownRename=false){if(from===to)return;const db=users(),owner=me,ownId=db[owner]?.ruid;if(!ownId||!db[from]||db[from].publicId!==id||ownRename!==(from===owner))throw Error('Name identity changed');if(db[to]&&db[to].publicId!==id)throw Error('Username conflicts with local identity');const nextOwner=ownRename?to:owner,kmap=k=>ckey(...k.split('::').map(x=>x===from?to:x)),rewrite=m=>{const x={...m};for(const k of ['from','to'])if(x[k]===from)x[k]=to;if(x.rp?.n===from)x.rp={...x.rp,n:to};if(x.rx&&Object.hasOwn(x.rx,from)){x.rx={...x.rx,[to]:x.rx[from]};delete x.rx[from]}return x};const keys=chatIdx().filter(k=>k.split('::').includes(from)&&k.split('::').includes(owner)),next=new Map();
   for(const k of keys){clearTimeout(MSGQ[k]);delete MSGQ[k];if(MSGWR[messageSlot(owner,k)])await MSGWR[messageSlot(owner,k)].catch(()=>{});const nk=kmap(k),a=msgs(k).map(rewrite),rows=next.get(nk)||(!ownRename&&nk!==k?structuredClone(msgs(nk)):[]);for(const m of a)if(!rows.some(n=>n.id===m.id))rows.push(m);next.set(nk,rows)}
@@ -68,10 +68,34 @@
   // Separate delivery lanes from outgoing retry/status maintenance. A slow
   // media download cannot delay a new call invite or ICE/answer.
   let foregroundSupported=false,receiptEvents=false,foregroundSeq=0,foregroundAt=0,foregroundVisible=null,foregroundWatch=null,foregroundFlight=null,foregroundRetryAt=0;
+  let foregroundBootstrap=null,foregroundWasEarly=false,foregroundPageHidden=false;
+  const foregroundIsVisible=()=>!document.hidden&&!foregroundPageHidden;
   const foregroundTab=crypto.randomUUID().replace(/-/g,'');
   const meta=r=>{if(!active())return;applyPresence(r?.presence);rememberReceipts(r?.statuses)};
   const foregroundTarget=visible=>visible&&(!tabSync||tabSync.isLeader())&&view==='chat'&&chat?users()[peerOf(chat)]?.publicId||null:null;
-  const sendForeground=(visible,force=false,keepalive=false)=>{if(!foregroundSupported||!active()||root.__arevOriginalOffline)return;const watch=foregroundTarget(visible),canWatch=!tabSync||tabSync.isLeader();if(foregroundFlight&&!keepalive&&visible===foregroundVisible)return;if(!keepalive&&visible===foregroundVisible&&watch===foregroundWatch&&Date.now()<foregroundRetryAt)return;const cadence=visible?6000:15000;if(!force&&visible===foregroundVisible&&watch===foregroundWatch&&Date.now()-foregroundAt<cadence)return;const seq=++foregroundSeq,body={ids:[],presence:{tab:foregroundTab,seq,visible},...(canWatch?{watch:watch===profile.id?null:watch}:{})};foregroundAt=Date.now();foregroundVisible=visible;foregroundWatch=watch;const flight=transport.request('/v6/messages/status',body,{keepalive,priority:true}).then(r=>{if(seq===foregroundSeq)foregroundRetryAt=0;meta(r)}).catch(()=>{if(seq===foregroundSeq){foregroundRetryAt=Date.now()+1500;foregroundAt=Date.now()-cadence+1500}}).finally(()=>{if(foregroundFlight!==flight)return;foregroundFlight=null;if(!active()||root.__arevOriginalOffline)return;const nowVisible=!document.hidden;if(nowVisible!==foregroundVisible||foregroundTarget(nowVisible)!==foregroundWatch)void sendForeground(nowVisible)});foregroundFlight=flight;return flight};
+  const sendForeground=(visible,force=false,keepalive=false)=>{
+   visible=!!visible&&foregroundIsVisible();const early=!!root.__arevOriginalOffline;
+   if(!active()||early&&!foregroundBootstrap||!foregroundSupported&&!foregroundBootstrap)return;
+   const watch=early?null:foregroundTarget(visible),canWatch=!early&&(!tabSync||tabSync.isLeader());
+   // On promotion a bootstrap request has no watch and can safely be
+   // superseded immediately. Ordinary watches retain one in-flight request.
+   if(foregroundFlight&&!keepalive&&visible===foregroundVisible&&!(foregroundWasEarly&&!early))return;
+   if(!keepalive&&visible===foregroundVisible&&watch===foregroundWatch&&Date.now()<foregroundRetryAt)return;
+   const cadence=visible?6000:15000;if(!force&&visible===foregroundVisible&&watch===foregroundWatch&&Date.now()-foregroundAt<cadence)return;
+   const seq=++foregroundSeq,body={ids:[],presence:{tab:foregroundTab,seq,visible},...(canWatch?{watch:watch===profile.id?null:watch}:{})};
+   foregroundAt=Date.now();foregroundVisible=visible;foregroundWatch=watch;foregroundWasEarly=early;
+   const req=early?foregroundBootstrap(body,{keepalive}):transport.request('/v6/messages/status',body,{keepalive,priority:true});
+   const flight=req.then(r=>{if(seq===foregroundSeq)foregroundRetryAt=0;if(!early)meta(r)}).catch(()=>{if(seq===foregroundSeq){foregroundRetryAt=Date.now()+1000;foregroundAt=Date.now()-cadence+1000}}).finally(()=>{
+    if(foregroundFlight!==flight)return;foregroundFlight=null;if(!active()||root.__arevOriginalOffline&&!foregroundBootstrap)return;
+    const nowVisible=foregroundIsVisible(),nowWatch=root.__arevOriginalOffline?null:foregroundTarget(nowVisible);
+    if(nowVisible!==foregroundVisible||nowWatch!==foregroundWatch)void sendForeground(nowVisible)
+   });foregroundFlight=flight;return flight
+  };
+  // Only called by auth after the saved device and account key match.
+  // This uses exactly the live tab and sequence, never a second online
+  // lease, and does not create a peer watch or expose local data.
+  root.AreVPrimeForeground=request=>{if(active()&&root.__arevOriginalOffline&&typeof request==='function'){foregroundBootstrap=request;sendForeground(!document.hidden,true,document.hidden)}};
+  root.AreVCancelForegroundPrime=()=>{if(foregroundBootstrap&&root.__arevOriginalOffline){sendForeground(false,true,true);foregroundBootstrap=null}};
   let capabilityFlight=null,capabilityValue=null,capabilityAt=0;
   function readCapabilities(){
    if(capabilityValue&&Date.now()-capabilityAt<10000)return Promise.resolve(capabilityValue);
@@ -79,7 +103,7 @@
    const pending=transport.request('/v6/capabilities',undefined,{priority:true,signal:deliveryController.signal}).then(c=>{
     if(!active())throw Error('Account changed');
     capabilityValue=c;capabilityAt=Date.now();transport.setCapabilities?.(c);
-    foregroundSupported=c?.foregroundPresence===true;receiptEvents=c?.receiptEvents===true;
+    foregroundSupported=c?.foregroundPresence===true;receiptEvents=c?.receiptEvents===true;foregroundBootstrap=null;
     if(root.AreVConnectionInfo)root.AreVConnectionInfo.eventStatus=foregroundSupported&&receiptEvents;
     // The device is already verified. Announce real foreground presence as
     // soon as capabilities are known, before waiting for UI hydration.
@@ -115,28 +139,30 @@
   function startInbox(){if(root.AreVTabSync){tabSync=root.AreVTabSync.create({account:profile.id,active,busy:()=>!!(call||pendingCall||callSetupPending),onRole:onInboxRole,onHistory});root.AreVClaimInbox=()=>tabSync.claim();root.AreVNotifyLocalHistory=k=>tabSync.notify(k);tabSync.start()}else onInboxRole(true,false)}
   stopDelivery=()=>{sendForeground(false,true,true);deliveryController.abort();roleController?.abort();tabSync?.close();tabSync=null;wakeSleep?.()};
   let presenceAt=0;const presenceChecked=new Map(),presenceFlights=new Set();
-  const refreshPresence=()=>{if(!active()||root.__arevOriginalOffline||document.hidden)return;
+  const refreshPresence=()=>{if(!active()||root.__arevOriginalOffline||!foregroundIsVisible())return;
    const db=users(),now=Date.now();let candidates=[];
    if(view==='chat'&&chat){const peer=peerOf(chat),pid=db[peer]?.publicId;if(foregroundSupported&&(!tabSync||tabSync.isLeader())){
      // Never let a previous chat's in-flight watch delay the new header.
      // The current watch supplies the initial status when it is already in flight.
      // The watch response is a small authenticated presence query. Do not
      // trust an old offline snapshot for 30 seconds when event wait stalls.
-     const delay=root.AreVConnectionInfo?.receiveMode==='fallback-poll'?2000:3000;
+     const delay=root.AreVConnectionInfo?.receiveMode==='fallback-poll'?1500:3000;
      const stale=now-(db[peer]?.vivoSeenChecked||0)>=delay;
      sendForeground(true,!!pid&&stale&&now-foregroundAt>=delay);
      // A watch that has stalled must not suppress a bounded direct read of
      // the current peer. Both responses still obey the server's timestamps.
-     if((foregroundFlight&&foregroundWatch===pid&&now-foregroundAt<2500)||!stale)return;
+     if((foregroundFlight&&foregroundWatch===pid&&now-foregroundAt<2000)||!stale)return;
    }candidates=[peer]}
    else if(view==='chats'&&now-presenceAt>=500&&!callTraffic()&&!Object.keys(root.__fast||{}).length){const box=$('#screen')?.getBoundingClientRect();if(!box)return;candidates=[...document.querySelectorAll('#clist .chat[data-chat]')].filter(el=>{const r=el.getBoundingClientRect();return r.bottom>=box.top&&r.top<=box.bottom}).slice(0,16).map(el=>peerOf(el.dataset.chat))}
-   const eligible=[...new Set(candidates)].filter(n=>{const d=db[n],pid=d?.publicId;return n!==owner&&n!==SYSU&&pid&&pid!==profile.id&&!presenceFlights.has(pid)&&now-(presenceChecked.get(pid)||0)>=(view==='chat'?3000:5000)&&now-(d.vivoSeenChecked||0)>=(view==='chat'?3000:d.vivoOnline===true?12000:10000)}).sort((x,y)=>(db[x]?.vivoSeenChecked||0)-(db[y]?.vivoSeenChecked||0));
+   const priorityContacts=new Set(candidates.filter(n=>n!==owner&&n!==SYSU&&db[n]?.publicId&&db[n].publicId!==profile.id).slice(0,2));
+   const eligible=[...new Set(candidates)].filter(n=>{const d=db[n],pid=d?.publicId,fast=view==='chat'||priorityContacts.has(n);return n!==owner&&n!==SYSU&&pid&&pid!==profile.id&&!presenceFlights.has(pid)&&now-(presenceChecked.get(pid)||0)>=(fast?2500:5000)&&now-(d.vivoSeenChecked||0)>=(view==='chat'?2500:fast?3000:d.vivoOnline===true?12000:10000)}).sort((x,y)=>(db[x]?.vivoSeenChecked||0)-(db[y]?.vivoSeenChecked||0));
    // Bounded prefetch: unknown visible conversations first. Successful cache
    // entries need no extra request; failed lookups retry without fake presence.
-   for(const next of eligible.slice(0,Math.max(0,2-presenceFlights.size))){const pid=db[next].publicId;presenceAt=now;presenceChecked.set(pid,now);presenceFlights.add(pid);void transport.byId(pid,view==='chat'?{priority:true}:undefined).then(p=>host.remember(p)).then(()=>{if(!active())return;if(view==='chat'&&chat)chatState();else if(view==='chats')arevPaintListPresence()}).catch(()=>{}).finally(()=>{presenceFlights.delete(pid);if(active()&&view==='chats')setTimeout(refreshPresence,500)})}
+   for(const next of eligible.slice(0,Math.max(0,2-presenceFlights.size))){const pid=db[next].publicId;presenceAt=now;presenceChecked.set(pid,now);presenceFlights.add(pid);void transport.byId(pid,view==='chat'||priorityContacts.has(next)?{priority:true,presence:true}:{presence:true}).then(p=>host.remember(p)).then(()=>{if(!active())return;if(view==='chat'&&chat)chatState();else if(view==='chats')arevPaintListPresence()}).catch(()=>{}).finally(()=>{presenceFlights.delete(pid);if(active()&&view==='chats')setTimeout(refreshPresence,500)})}
   };
   root.AreVRefreshPresence=()=>refreshPresence();
   const wake=()=>{if(!active())return;sendForeground(!document.hidden,true,document.hidden);lastPoll=0;if(view==='chat'&&chat)onHistory(chat);void pump();refreshPresence();if(!waitingMode)wakeSleep?.()};
+  const presenceTimer=setInterval(()=>{if(!active()||!foregroundIsVisible())return;if(root.__arevOriginalOffline){if(foregroundBootstrap)sendForeground(true)}else refreshPresence()},750);deliveryController.signal.addEventListener('abort',()=>clearInterval(presenceTimer),{once:true});
   // Limit competing requests and never put queued messages behind slow
   // status/old call-history requests. One failed chat cannot starve another.
   const textJobs=new Set(),retryAfter=new Map();let recordBusy=false,statusBusy=false,recordAfter=0;
@@ -158,7 +184,7 @@
   root.AreVWakeDelivery=wake;
   startSync=()=>{if(interval)return;interval=setInterval(pump,500);startInbox();void readCapabilities().then(()=>sendForeground(!document.hidden)).catch(()=>{});void pump()};if(!root.__arevOriginalOffline&&!root.__arevOriginalPreview)void readCapabilities().catch(()=>{});if(!deferSync)startSync();
   const wakeEvent=e=>{if(e.type!=='message'||e.data?.type==='arev-vivo-wake')wake()};
-  navigator.serviceWorker?.addEventListener('message',wakeEvent,{signal:deliveryController.signal});document.addEventListener('visibilitychange',wakeEvent,{signal:deliveryController.signal});root.addEventListener('online',wakeEvent,{signal:deliveryController.signal});root.addEventListener('focus',wakeEvent,{signal:deliveryController.signal});root.addEventListener('pagehide',()=>sendForeground(false,true,true),{signal:deliveryController.signal});root.addEventListener('pageshow',()=>sendForeground(!document.hidden,true),{signal:deliveryController.signal});return current
+  navigator.serviceWorker?.addEventListener('message',wakeEvent,{signal:deliveryController.signal});document.addEventListener('visibilitychange',wakeEvent,{signal:deliveryController.signal});root.addEventListener('online',wakeEvent,{signal:deliveryController.signal});root.addEventListener('focus',wakeEvent,{signal:deliveryController.signal});root.addEventListener('pagehide',()=>{foregroundPageHidden=true;sendForeground(false,true,true)},{signal:deliveryController.signal});root.addEventListener('pageshow',()=>{foregroundPageHidden=false;sendForeground(!document.hidden,true)},{signal:deliveryController.signal});return current
  }
  let onLeave=null;
  async function hydrateCurrent(owner){

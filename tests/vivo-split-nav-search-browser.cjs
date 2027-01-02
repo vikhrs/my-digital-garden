@@ -43,12 +43,24 @@ await a.waitForFunction(()=>!$('nav').classList.contains('arev-nav-motion')&&!ar
 await a.evaluate(()=>{window.__dockSnapshotStarts=0;if(typeof document.startViewTransition==='function'){const original=document.startViewTransition.bind(document);document.startViewTransition=(...args)=>{window.__dockSnapshotStarts++;return original(...args)}}});
 await a.locator('nav [data-view=settings]').tap();await a.waitForFunction(()=>view==='settings');
 const content=await a.evaluate(()=>({animations:arevTabFallback.map(x=>({target:x.effect.target.id||x.effect.target.tagName,frames:x.effect.getKeyframes()})),snapshots:window.__dockSnapshotStarts,active:view}));
-assert.equal(content.active,'settings');assert.equal(content.snapshots,0);assert(content.animations.some(x=>x.target==='screen'&&x.frames[0].translate.startsWith('28%')&&x.frames[0].opacity==='0'));
+assert.equal(content.active,'settings');assert.equal(content.snapshots,0);assert(content.animations.some(x=>x.target==='HEADER'&&x.frames[0].translate.startsWith('28%')&&x.frames[0].opacity==='0'));assert(!content.animations.some(x=>x.target==='screen'),'touch scrolling pane must stay in the same compositor layer');
 await a.waitForFunction(()=>!arevTabFallback.length&&!$('nav').classList.contains('arev-nav-motion'));
 await a.locator('nav [data-view=chats]').tap();await a.waitForFunction(()=>view==='chats');
-assert(await a.evaluate(()=>arevTabFallback.some(x=>x.effect.target.id==='screen'&&x.effect.getKeyframes()[0].translate.startsWith('-28%'))));
+assert(await a.evaluate(()=>arevTabFallback.some(x=>x.effect.target.tagName==='HEADER'&&x.effect.getKeyframes()[0].translate.startsWith('-28%'))));
 await a.waitForFunction(()=>!arevTabFallback.length&&!$('nav').classList.contains('arev-nav-motion'));
-console.log('PASS directional slide on actual content, no dock snapshots in either direction');
+console.log('PASS safe header transition and stationary touch content; no dock snapshots');
+// Reproduce text that would otherwise escape a scroll pane with a high
+// z-index. Check the real hit-test order on each frame and after the animation.
+const stack=await a.evaluate(async()=>{
+ const insert=()=>{const el=document.createElement('div');el.id='dock-overpaint-probe';el.textContent='HIGH STACK TEXT';el.style.cssText='position:absolute;inset:0;background:#ff00ff;color:white;z-index:9999;pointer-events:auto;font-size:30px';$('#screen').append(el);return el};
+ const top=()=>{const nav=$('nav'),search=$('#arevNavSearch');return [nav,search].every(e=>{const r=e.getBoundingClientRect(),at=document.elementFromPoint(r.left+r.width*.5,r.top+r.height*.5);return at===e||e.contains(at)})};
+ go('profile');let p=insert();const before=top();p.remove();arevSwitchTab('games');p=insert();const frames=[];const until=performance.now()+430;
+ while(performance.now()<until){await new Promise(requestAnimationFrame);frames.push(top())}p.remove();
+ return {before,frames,after:top(),screenZ:getComputedStyle($('#screen')).zIndex,screenIsolation:getComputedStyle($('#screen')).isolation}
+});
+assert(stack.before&&stack.after&&stack.frames.length>=4&&stack.frames.every(Boolean),JSON.stringify(stack));
+assert.equal(stack.screenZ,'0');assert.equal(stack.screenIsolation,'isolate');console.log('PASS high-z scrolling text remains below both dock controls throughout switching');
+await a.evaluate(()=>go('chats'));await a.waitForFunction(()=>!$('nav').classList.contains('arev-nav-motion')&&Math.abs($('#lgPill').getBoundingClientRect().left-$('nav .nb.on').getBoundingClientRect().left)<1);
 // A tap really animates the whole dock: sample actual rendered button and glass geometry.
 await a.waitForFunction(()=>!$('nav').classList.contains('arev-nav-motion'));
 const animation=await a.evaluate(async()=>{

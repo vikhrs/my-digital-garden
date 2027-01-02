@@ -25,20 +25,21 @@ async function json(path,options={},timeout=25000){
 // Verify the device first, before launching other requests. A slow or
 // connection-limited proxy must not create four simultaneous retry loops.
 // Every original account, profile, key and device check remains mandatory.
-async function verifySavedRoutes(headers,deviceHeaders,valid){
+async function verifySavedRoutes(headers,deviceHeaders,valid,onReady){
  const steps=connectionInfo.verifySteps={};
  const paths=['/auth/me','/profile/me','/v6/device/account','/v6/device/list'];
+ let checkedDevice=null,reported=false;
  const request=async(i,timeout)=>{
   if(!valid())throw Error('Session changed');
   const path=paths[i],started=Date.now();steps[path]='проверяется';
-  try{const value=await json(path,{headers:i===3?deviceHeaders:headers},timeout);if(!valid())throw Error('Session changed');steps[path]='ok '+(Date.now()-started)+' ms';return value}
+  try{const value=await json(path,{headers:i===3?deviceHeaders:headers},timeout);if(!valid())throw Error('Session changed');steps[path]='ok '+(Date.now()-started)+' ms';if(i===3)checkedDevice=value;if(i===2&&checkedDevice&&!reported){reported=true;onReady?.(checkedDevice,value)}return value}
   catch(e){steps[path]=(isDenialCandidate(e)?'denied':e?.name==='AbortError'?'timeout':e?.httpStatus?'HTTP '+e.httpStatus:'network_error');throw e}
  };
  const results=new Array(4);let serial=false;
  const deviceStarted=Date.now();
  try{results[3]=await request(3,10000)}catch(e){if(isDenialCandidate(e)||!valid())throw e;serial=true;results[3]=await request(3,15000)}
  if(Date.now()-deviceStarted>2000)serial=true;
- if(serial){for(let i=0;i<3;i++)results[i]=await request(i,15000);return results}
+ if(serial){for(const i of [2,0,1])results[i]=await request(i,15000);return results}
  const initial=await Promise.allSettled([0,1,2].map(i=>request(i,10000)));
  if(!valid())throw Error('Session changed');
  const denied=initial.find(r=>r.status==='rejected'&&isDenialCandidate(r.reason));if(denied)throw denied.reason;
@@ -241,7 +242,7 @@ function mount(){
    const active=session,appleMobile=/iPad|iPhone|iPod/i.test(navigator.userAgent)||(/Mac/i.test(navigator.platform||'')&&navigator.maxTouchPoints>1);
    if(!options.keepalive&&persistent.due(active.token))await renewAccess(active);
    const receivePath=['/v6/messages/poll','/v6/messages/wait-chat','/v6/messages/wait-call'].includes(path);
-   const perform=()=>json(path,{signal:options.signal,priority:options.priority===true||receivePath?'high':'auto',keepalive:options.keepalive===true,method:body===undefined?'GET':'POST',headers:{Authorization:'Bearer '+active.token,...(deviceToken?{'X-Arev-Device':deviceToken}:{}),...(body===undefined?{}:{'Content-Type':'application/json'})},...(body===undefined?{}:{body:JSON.stringify(body)})},path==='/v6/messages/poll'?6500:path==='/v6/capabilities'?7000:options.signal?25000:(options.priority===true&&path==='/v6/messages/status'&&body?.presence)?7000:(appleMobile&&options.priority===true&&(path==='/v6/profiles/lookup'||path==='/v6/profiles/peer'||path==='/v6/messages/send'&&body?.kind==='message'))?10000:restorePending&&restoreView?7000:25000);
+   const perform=()=>json(path,{signal:options.signal,priority:options.priority===true||receivePath?'high':'auto',keepalive:options.keepalive===true,method:body===undefined?'GET':'POST',headers:{Authorization:'Bearer '+active.token,...(deviceToken?{'X-Arev-Device':deviceToken}:{}),...(body===undefined?{}:{'Content-Type':'application/json'})},...(body===undefined?{}:{body:JSON.stringify(body)})},path==='/v6/messages/poll'?6500:path==='/v6/capabilities'?7000:(path==='/v6/profiles/peer'&&options.presence===true)?3500:(path==='/v6/messages/status'&&body?.presence)?3500:options.signal?25000:(appleMobile&&options.priority===true&&(path==='/v6/profiles/lookup'||path==='/v6/profiles/peer'||path==='/v6/messages/send'&&body?.kind==='message'))?10000:restorePending&&restoreView?7000:25000);
    try{return await perform()}catch(e){
     if(e.httpStatus!==401&&e.code!=='persistent_session_revoked')throw e;
     const before=active.token,after=await renewAccess(active,true);if(after===before)throw e;return perform();
@@ -330,11 +331,11 @@ function mount(){
    if(!options.keepalive&&persistent.due(active.token))await renewAccess(active);
    if(!valid()||!authorized)throw Error('Session changed');
    const receivePath=['/v6/messages/poll','/v6/messages/wait-chat','/v6/messages/wait-call'].includes(path);
-   const perform=()=>json(path,{signal:options.signal,priority:options.priority===true||receivePath?'high':'auto',keepalive:options.keepalive===true,method:body===undefined?'GET':'POST',headers:{Authorization:'Bearer '+active.token,...(deviceToken?{'X-Arev-Device':deviceToken}:{}),...(body===undefined?{}:{'Content-Type':'application/json'})},...(body===undefined?{}:{body:JSON.stringify(body)})});
+   const perform=()=>json(path,{signal:options.signal,priority:options.priority===true||receivePath?'high':'auto',keepalive:options.keepalive===true,method:body===undefined?'GET':'POST',headers:{Authorization:'Bearer '+active.token,...(deviceToken?{'X-Arev-Device':deviceToken}:{}),...(body===undefined?{}:{'Content-Type':'application/json'})},...(body===undefined?{}:{body:JSON.stringify(body)})},path==='/v6/messages/poll'?6500:path==='/v6/capabilities'?7000:(path==='/v6/profiles/peer'&&options.presence===true)?3500:(path==='/v6/messages/status'&&body?.presence)?3500:25000);
    try{return await perform()}catch(e){if(e.httpStatus!==401&&e.code!=='persistent_session_revoked')throw e;const before=active.token,after=await renewAccess(active,true);if(!valid()||!authorized||after===before)throw e;return perform()}
   },store:{get:k=>V.get('vault','original-transport|'+k),put:(k,v)=>V.put('vault','original-transport|'+k,v)}});
   const valid=()=>generation===attempt&&session===active&&B.transport()===transport;
-  const stop=()=>{authorized=false;clearTimeout(retryTimer);window.removeEventListener('online',verify);document.removeEventListener('visibilitychange',visibleVerify);if(window.AreVRetryConnection===verify)window.AreVRetryConnection=null};
+  const stop=()=>{if(!authorized)window.AreVCancelForegroundPrime?.();authorized=false;clearTimeout(retryTimer);window.removeEventListener('online',verify);document.removeEventListener('visibilitychange',visibleVerify);if(window.AreVRetryConnection===verify)window.AreVRetryConnection=null};
   session=active;
   try{await B.enterOffline({profile:p,transport,quiet:true,store:{get:k=>V.get('vault','original-binding|'+p.id+'|'+k),put:(k,v)=>V.put('vault','original-binding|'+p.id+'|'+k,v)},onSignOut:async keep=>{stop();await leaveAuth(p,keep)}})}catch(e){stop();session=null;B.disconnect();throw e}
   if(!valid())return true;
@@ -350,7 +351,14 @@ function mount(){
    try{
     await renewAccess(active);if(!valid()||!window.__arevOriginalOffline)return;
     const headers={Authorization:'Bearer '+active.token},dh={...headers,'X-Arev-Device':local.device.token};
-    const [who,profile,account]=await verifySavedRoutes(headers,dh,()=>valid()&&window.__arevOriginalOffline);
+    const [who,profile,account]=await verifySavedRoutes(headers,dh,()=>valid()&&window.__arevOriginalOffline,(device,account)=>{
+     // The protected device/list endpoint authenticates the bearer and exact
+     // saved device. The account key must match the verified local identity.
+     // Only presence may be reported here; the transport remains unauthorized
+     // until all four original checks complete.
+     if(!valid()||!window.__arevOriginalOffline||device?.current!==local.device.id||!account?.initialized||!V.same(local.publicKey,account.publicKey))return;
+     window.AreVPrimeForeground?.((body,options)=>json('/v6/messages/status',{method:'POST',priority:'high',keepalive:options.keepalive===true,headers:{...dh,'Content-Type':'application/json'},body:JSON.stringify(body)},3500));
+    });
     if(!valid()||!window.__arevOriginalOffline)return;
     if(who?.id!==p.id||profile?.id!==p.id)throw Error('Saved account could not be verified.');
     if(!account?.initialized)throw Error('Account key unavailable.');
@@ -364,7 +372,7 @@ function mount(){
     authorized=true;window.removeEventListener('online',verify);document.removeEventListener('visibilitychange',visibleVerify);clearTimeout(retryTimer);if(window.AreVRetryConnection===verify)window.AreVRetryConnection=null;
     B.resumeOffline(transport);connectionInfo.phase='online';connectionInfo.error='';connectionInfo.path='';void enablePersistence(profile,true);return true;
    }catch(e){
-    authorized=false;connectionInfo.phase='offline';connectionFailure(e);if(!valid()||!window.__arevOriginalOffline)return false;
+    if(valid())window.AreVCancelForegroundPrime?.();authorized=false;connectionInfo.phase='offline';connectionFailure(e);if(!valid()||!window.__arevOriginalOffline)return false;
     if(await confirmDenial(e,active.token,p.id)&&valid()){stop();await B.leave();return}
     if(valid()&&window.__arevOriginalOffline){if(!offlineNotified){offlineNotified=true;toast('Offline. Saved chat history is available.')}clearTimeout(retryTimer);retryTimer=setTimeout(verify,5000)}
    }finally{checking=false}

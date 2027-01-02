@@ -1,0 +1,51 @@
+'use strict';
+const assert=require('node:assert/strict'),http=require('node:http'),path=require('node:path'),fs=require('node:fs/promises'),{chromium}=require('playwright'),fixture=require('./vivo-contract-v6.cjs');
+(async()=>{const identities=[['11111111-1111-4111-8111-111111111111','alice'],['22222222-2222-4222-8222-222222222222','bobby']],f=fixture(identities),base=path.resolve(__dirname,'..'),stats=[];let browser,holdBackground=false;
+const srv=http.createServer(async(req,res)=>{try{
+ const u=new URL(req.url,'http://127.0.0.1');
+ if(u.pathname.startsWith('/fixture/v6/')){
+  const endpoint=u.pathname.slice(8),list=f.routes.get(req.method+' '+endpoint);if(!list){res.writeHead(404);res.end();return}
+  const chunks=[];for await(const c of req)chunks.push(c);
+  const user=req.headers['x-fixture-user'];req.arevUser=user?{id:user,name:user,email:user+'@test.invalid'}:null;req.body=chunks.length?JSON.parse(Buffer.concat(chunks)):{};
+  res.status=function(n){this.statusCode=n;return this};res.set=function(k,v){this.setHeader(k,v);return this};res.json=function(x){this.setHeader('content-type','application/json');this.end(JSON.stringify(x));return this};res.sendStatus=function(n){this.statusCode=n;this.end();return this};stats.push({user,endpoint,time:Date.now()});if(holdBackground&&endpoint==='/v6/settings')await new Promise(r=>setTimeout(r,4000));let i=0;const next=()=>list[i++]?.(req,res,next);next();return;
+ }
+ const file=path.resolve(base,u.pathname==='/'?'index.html':u.pathname.slice(1));if(!file.startsWith(base+path.sep)){res.writeHead(404);res.end();return}
+ const data=await fs.readFile(file);res.setHeader('content-type',file.endsWith('.html')?'text/html; charset=utf-8':file.endsWith('.js')?'text/javascript':file.endsWith('.css')?'text/css':'application/octet-stream');res.end(data)
+ }catch(e){if(!res.headersSent)res.writeHead(404);res.end()}});
+ await new Promise(r=>srv.listen(0,'127.0.0.1',r));const origin='http://127.0.0.1:'+srv.address().port;
+ try{browser=await chromium.launch({executablePath:process.env.AREV_CHROMIUM_PATH||'/tmp/chromium',headless:true,args:['--no-sandbox','--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream','--disable-features=WebRtcHideLocalIpsWithMdns','--allow-loopback-in-peer-connection']});const pages={};
+ for(const [id,username] of identities){const context=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,userAgent:'Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/131 Mobile Safari/537.36',serviceWorkers:'block'}),page=await context.newPage();pages[username]=page;page.on('pageerror',e=>console.log('PAGE ERROR '+username+': '+e.message));await page.route('**/*',route=>route.request().url().startsWith(origin+'/')?route.continue():route.abort());await page.goto(origin+'/');await page.waitForFunction(()=>window.AreVOriginalBindings&&window.AreVOriginalTransport&&typeof go==='function');await page.evaluate(async({id,username})=>{const pair=await crypto.subtle.generateKey({name:'ECDH',namedCurve:'P-256'},true,['deriveBits']),deviceToken=btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(32)))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,''),request=async(p,b,t,options={})=>{const r=await fetch('/fixture'+p,{method:b===undefined?'GET':'POST',headers:{'x-fixture-user':id,...(t?{'x-arev-device':t}:{}),...(b===undefined?{}:{'content-type':'application/json'})},...(b===undefined?{}:{body:JSON.stringify(b)}),signal:options.signal});if(!r.ok)throw Object.assign(Error('HTTP '+r.status),{status:r.status,httpStatus:r.status});return r.status===204?null:await r.json()};const pub=await crypto.subtle.exportKey('jwk',pair.publicKey);await request('/v6/device/first',{publicKey:pub,deviceId:crypto.randomUUID(),deviceToken,label:'Browser fixture'});const profile={id,username},store=new Map(),api=window.AreVOriginalTransport.open({profile,identity:{privateKey:pair.privateKey,publicKey:pub,device:{token:deviceToken}},request,store:{get:k=>store.get(k),put:(k,v)=>store.set(k,v)}});window.fixtureTransport=api;await window.AreVOriginalBindings.enter({profile,transport:api,store:{get:k=>store.get(k),put:(k,v)=>store.set(k,v)}})},{id,username});}
+ const a=pages.alice,b=pages.bobby;
+ for(const [p,own,other] of [[a,'alice','bobby'],[b,'bobby','alice']])await p.evaluate(async({own,other})=>{const peer=await fixtureTransport.lookup(other),db=users();db[other]={peer:true,hash:'peer:',publicId:peer.id,publicName:other,nick:other,t:Date.now()};saveUsers(db);openChat(ckey(own,other));window.__arevOriginalIce=[]},{own,other});
+ await new Promise(r=>setTimeout(r,150));assert(stats.some(x=>x.endpoint==='/v6/messages/wait-chat'));assert(stats.some(x=>x.endpoint==='/v6/messages/wait-call'));assert(!stats.some(x=>x.endpoint==='/v6/messages/poll'));
+
+ // A visible chat list receives text and sends a delivery receipt, not read.
+ await b.evaluate(()=>go('chats'));
+ const send=async value=>{await a.locator('#cIn').fill(value);await a.evaluate(()=>sendMsg())};
+ await send('Unread on list');
+ await b.waitForFunction(()=>msgs(ckey('alice','bobby')).some(m=>m.text==='Unread on list'));
+ await a.waitForFunction(()=>msgs(chat).some(m=>m.text==='Unread on list'&&m.dl));
+ await a.waitForTimeout(500);
+ const receipt=async value=>a.evaluate(value=>{const m=msgs(chat).find(m=>m.text===value),el=document.querySelector('[data-id="'+m.id+'"] .tick');return {delivered:m.dl===true,read:m.rd===true,tick:el?.textContent,label:el?.getAttribute('title')}},value);
+ assert.deepEqual(await receipt('Unread on list'),{delivered:true,read:false,tick:'✓',label:'Delivered, unread'});
+ assert.equal(await b.evaluate(()=>unreadOf(ckey('alice','bobby'))),1);
+ await b.evaluate(()=>openChat(ckey('alice','bobby')));
+ await a.waitForFunction(()=>msgs(chat).some(m=>m.text==='Unread on list'&&m.rd));
+ assert.equal((await receipt('Unread on list')).tick,'✓✓');
+ // A friend profile layer is over the conversation. Receiving a message
+ // under the layer must not count as reading it, even with view==='chat'.
+ await b.evaluate(()=>window.arevShowDirectoryProfile?.('alice',true));
+ await b.locator('.gfL[data-prof]').waitFor();
+ await send('Unread under profile');
+ await b.waitForFunction(()=>msgs(ckey('alice','bobby')).some(m=>m.text==='Unread under profile'));
+ await a.waitForFunction(()=>msgs(chat).some(m=>m.text==='Unread under profile'&&m.dl));
+ await a.waitForTimeout(500);
+ assert.equal((await receipt('Unread under profile')).read,false);
+ assert.equal((await receipt('Unread under profile')).tick,'✓');
+ await b.evaluate(()=>document.querySelector('.gfL[data-prof]')?.remove());
+ await a.waitForFunction(()=>msgs(chat).some(m=>m.text==='Unread under profile'&&m.rd));
+ assert.equal((await receipt('Unread under profile')).tick,'✓✓');
+ console.log('PASS delivery alone shows one tick, list and covering profile do not send read; actual open/visible conversation sends read and shows two ticks');
+
+ }finally{await browser?.close();f.close();srv.closeAllConnections();srv.close()}
+})().catch(e=>{console.error(e);process.exitCode=1});
