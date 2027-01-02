@@ -145,9 +145,11 @@ async function verifyBrowserOutput(html) {
   run('call={video:false}');await run('showWebCallOutputs(call)');assert.equal(rv.sinkId,'upper');
   run('call={video:true}');await run('showWebCallOutputs(call)');assert.equal(rv.sinkId,'lower');
   run('call.webOutputChosen=true');rv.sinkId='two';await run('showWebCallOutputs(call)');assert.equal(rv.sinkId,'two','manual routing must not be overridden');
+  run("call.webSinkTarget='lower'");rv.sinkId='';run('retainCallOutput()');await new Promise(resolve=>setImmediate(resolve));assert.equal(rv.sinkId,'lower','resume must retain explicitly chosen exposed sink');
+  run('call=null');const endReset=run("setWebCallOutput(null,'')");run('call={video:false}');await endReset;assert.equal(rv.sinkId,'lower','previous call reset must not override a new call');
  }
  delete rv.setSinkId;
- run('spkUi(call)');assert.equal(button.hidden,true);
+ run('call.video=true;spkUi(call)');assert.equal(button.hidden,true);
 }
 Promise.all(['index.html','android/app/src/main/assets/www/index.html']
  .map(path=>verifyBrowserOutput(fs.readFileSync(path,'utf8'))))

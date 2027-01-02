@@ -30,7 +30,7 @@ async function run(path) {
  r("ringStart('out');ringStop()");giveDelayedReject(Error());
  await new Promise(resolve=>setImmediate(resolve));
  assert.equal(timers.size,0);assert.equal(log.some(x=>x==='beep'),false);
- assert.match(html,path==='index.html'?/prepareCallAudioSession\(video\);recoverRingAudio\(true\);[\s\S]{0,800}showCall\(u,'out'\);ringStart\('out'\);void ensureRtcConfig\(\);\s*try\{const stream=await getMedia\(video,c\)/:/if\(!window.AndroidHost\)try\{audioCtx\(\)\}catch\(e\)\{\}\s*try\{await getMedia\(video\)/);
+ assert.match(html,path==='index.html'?/prepareCallAudioSession\(video\);recoverRingAudio\(false\);[\s\S]{0,800}showCall\(u,'out'\);ringStart\('out'\);void ensureRtcConfig\(\);\s*try\{const stream=await getMedia\(video,c\)/:/if\(!window.AndroidHost\)try\{audioCtx\(\)\}catch\(e\)\{\}\s*try\{await getMedia\(video\)/);
 
  let level=40, highlights=0;const applied=[];
  const fakeVideo={readyState:2,videoWidth:1280,videoHeight:720};
