@@ -10,7 +10,9 @@ try{
   const caps=await clients[id].api.request('/v6/capabilities');assert(caps.inlinePeer&&caps.recipientKeyCheck);clients[id].api.setCapabilities(caps);
  }
  const a=clients.a.api,b=clients.b.api,c=clients.c.api,peer=await a.byId('b');calls.length=0;
- const cached=await a.recipient('b');assert.equal(cached.id,peer.id);
+ // A previously authenticated peer can be reused after the old 30-second
+ // window only because the server independently checks its name and key.
+ const now=Date.now;let cached;try{const baseline=now();Date.now=()=>baseline+45000;cached=await a.recipient('b')}finally{Date.now=now}assert.equal(cached.id,peer.id);
  await a.deliver(cached,'one-fast-text','Fast encrypted text');
  let received;await b.poll(m=>{received=m});assert.equal(received.text,'Fast encrypted text');assert.equal(received.peer.id,'a');assert(received.peer.compact);
  assert.deepEqual(calls,[['a','/v6/messages/send'],['b','/v6/messages/poll'],['b','/v6/messages/ack']]);

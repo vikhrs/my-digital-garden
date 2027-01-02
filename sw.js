@@ -96,7 +96,7 @@ const offlineResponse=()=>new Response(offlinePage,{status:503,headers:{'Content
 // Cache the immutable public application shell only. Never cache API, auth,
 // chat/media responses, user-specific navigations or cross-origin resources.
 const SHELL_PREFIX='arev-shell:'+app.pathname+':';
-const SHELL_CACHE=SHELL_PREFIX+'300-messenger';
+const SHELL_CACHE=SHELL_PREFIX+'301-messenger';
 const SHELL_URL=new URL('index.html',app).href;
 const SHELL_FILES=[
  "js/locale-complete.js?v=server-notice-269",
@@ -107,7 +107,7 @@ const SHELL_FILES=[
  "js/report.js?v=original-vivo-1",
  "js/signup-consent.js?v=228",
  "js/vivo-persistent-session.js?v=272-atomic-renewal",
- "js/vivo-auth.js?v=278-presence",
+ "js/vivo-auth.js?v=301-delivery",
  "js/about.css?v=150",
  "js/directory.css?v=218-messenger",
  "js/about.js?v=150",
@@ -126,12 +126,12 @@ const SHELL_FILES=[
  "js/full-backup.js?v=original-vivo-1",
  "js/device-auth.js?v=229-messenger",
  "js/directory.js?v=298-profile",
- "js/vivo-device-vault.js?v=275-delivery",
- "js/vivo-transport.js?v=298-profile",
+ "js/vivo-device-vault.js?v=301-delivery",
+ "js/vivo-transport.js?v=301-delivery",
  "js/vivo-original-chat.js?v=275-delivery",
  "js/vivo-original-settings.js?v=285-pins",
  "js/vivo-tab-sync.js?v=272-messenger",
- "js/vivo-original-bindings.js?v=285-pins",
+ "js/vivo-original-bindings.js?v=301-delivery",
  "js/emoji-picker.js?v=272-messenger",
  "js/emoji-data.json?v=18.0",
  "js/vivo-original-gifts.js?v=284-mint",

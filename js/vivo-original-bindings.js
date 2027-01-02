@@ -72,12 +72,27 @@
   const meta=r=>{if(!active())return;applyPresence(r?.presence);rememberReceipts(r?.statuses)};
   const foregroundTarget=visible=>visible&&(!tabSync||tabSync.isLeader())&&view==='chat'&&chat?users()[peerOf(chat)]?.publicId||null:null;
   const sendForeground=(visible,force=false,keepalive=false)=>{if(!foregroundSupported||!active()||root.__arevOriginalOffline)return;const watch=foregroundTarget(visible),canWatch=!tabSync||tabSync.isLeader();if(foregroundFlight&&!keepalive&&visible===foregroundVisible)return;if(!keepalive&&visible===foregroundVisible&&watch===foregroundWatch&&Date.now()<foregroundRetryAt)return;const cadence=visible?6000:15000;if(!force&&visible===foregroundVisible&&watch===foregroundWatch&&Date.now()-foregroundAt<cadence)return;const seq=++foregroundSeq,body={ids:[],presence:{tab:foregroundTab,seq,visible},...(canWatch?{watch:watch===profile.id?null:watch}:{})};foregroundAt=Date.now();foregroundVisible=visible;foregroundWatch=watch;const flight=transport.request('/v6/messages/status',body,{keepalive,priority:true}).then(r=>{if(seq===foregroundSeq)foregroundRetryAt=0;meta(r)}).catch(()=>{if(seq===foregroundSeq){foregroundRetryAt=Date.now()+1500;foregroundAt=Date.now()-cadence+1500}}).finally(()=>{if(foregroundFlight!==flight)return;foregroundFlight=null;if(!active()||root.__arevOriginalOffline)return;const nowVisible=!document.hidden;if(nowVisible!==foregroundVisible||foregroundTarget(nowVisible)!==foregroundWatch)void sendForeground(nowVisible)});foregroundFlight=flight;return flight};
+  let capabilityFlight=null,capabilityValue=null,capabilityAt=0;
+  function readCapabilities(){
+   if(capabilityValue&&Date.now()-capabilityAt<10000)return Promise.resolve(capabilityValue);
+   if(capabilityFlight)return capabilityFlight;
+   const pending=transport.request('/v6/capabilities',undefined,{priority:true,signal:deliveryController.signal}).then(c=>{
+    if(!active())throw Error('Account changed');
+    capabilityValue=c;capabilityAt=Date.now();transport.setCapabilities?.(c);
+    foregroundSupported=c?.foregroundPresence===true;receiptEvents=c?.receiptEvents===true;
+    if(root.AreVConnectionInfo)root.AreVConnectionInfo.eventStatus=foregroundSupported&&receiptEvents;
+    // The device is already verified. Announce real foreground presence as
+    // soon as capabilities are known, before waiting for UI hydration.
+    sendForeground(!document.hidden,true);return c
+   }).finally(()=>{if(capabilityFlight===pending)capabilityFlight=null});
+   capabilityFlight=pending;return pending
+  }
   // Keep the dedicated call and chat wait lanes during negotiation, as
   // in version 241. Only an actual failed request activates short polling.
   const callTraffic=()=>!!(call||pendingCall||callSetupPending);
   const receiveLoop=async(signal,handoff=false)=>{let retryAt=handoff?Date.now()+20000:0,backoff=0;const bridge=current,live=()=>active()&&!signal.aborted;
     while(live()){
-      if(Date.now()>=retryAt){let supported=false;try{const capabilities=await transport.request('/v6/capabilities',undefined,{signal});transport.setCapabilities?.(capabilities);foregroundSupported=capabilities?.foregroundPresence===true;receiptEvents=capabilities?.receiptEvents===true;if(root.AreVConnectionInfo)root.AreVConnectionInfo.eventStatus=foregroundSupported&&receiptEvents;sendForeground(!document.hidden,true);supported=capabilities?.realtimeWait===true}catch(e){if(live())await handleDenial(e)}
+      if(Date.now()>=retryAt){let supported=false;try{const capabilities=await readCapabilities();supported=capabilities?.realtimeWait===true}catch(e){if(live())await handleDenial(e)}
         if(!live())return;
         let cooldown=20000;
         if(supported){if(root.AreVConnectionInfo)root.AreVConnectionInfo.receiveMode='wait';waitingMode=true;const laneController=new AbortController(),abort=()=>laneController.abort();signal.addEventListener('abort',abort,{once:true});
@@ -107,9 +122,12 @@
      // The current watch supplies the initial status when it is already in flight.
      // The watch response is a small authenticated presence query. Do not
      // trust an old offline snapshot for 30 seconds when event wait stalls.
-     const stale=now-(db[peer]?.vivoSeenChecked||0)>=3000;
-     sendForeground(true,!!pid&&stale&&now-foregroundAt>=3000);
-     if((foregroundFlight&&foregroundWatch===pid)||!stale)return;
+     const delay=root.AreVConnectionInfo?.receiveMode==='fallback-poll'?2000:3000;
+     const stale=now-(db[peer]?.vivoSeenChecked||0)>=delay;
+     sendForeground(true,!!pid&&stale&&now-foregroundAt>=delay);
+     // A watch that has stalled must not suppress a bounded direct read of
+     // the current peer. Both responses still obey the server's timestamps.
+     if((foregroundFlight&&foregroundWatch===pid&&now-foregroundAt<2500)||!stale)return;
    }candidates=[peer]}
    else if(view==='chats'&&now-presenceAt>=500&&!callTraffic()&&!Object.keys(root.__fast||{}).length){const box=$('#screen')?.getBoundingClientRect();if(!box)return;candidates=[...document.querySelectorAll('#clist .chat[data-chat]')].filter(el=>{const r=el.getBoundingClientRect();return r.bottom>=box.top&&r.top<=box.bottom}).slice(0,16).map(el=>peerOf(el.dataset.chat))}
    const eligible=[...new Set(candidates)].filter(n=>{const d=db[n],pid=d?.publicId;return n!==owner&&n!==SYSU&&pid&&pid!==profile.id&&!presenceFlights.has(pid)&&now-(presenceChecked.get(pid)||0)>=(view==='chat'?3000:5000)&&now-(d.vivoSeenChecked||0)>=(view==='chat'?3000:d.vivoOnline===true?12000:10000)}).sort((x,y)=>(db[x]?.vivoSeenChecked||0)-(db[y]?.vivoSeenChecked||0));
@@ -124,7 +142,7 @@
   const textJobs=new Set(),retryAfter=new Map();let recordBusy=false,statusBusy=false,recordAfter=0;
   const reportSend=(e)=>root.AreVNoteDiagnostic?.('send',e?(e.code||e.httpStatus||'network_error'):'ok');
   const pump=async()=>{const recent=!!(view==='chat'&&chat&&msgs(chat).some(m=>m.from===owner&&!m.rd&&!m.del&&m.vivoCid&&Date.now()-m.t<15000));const cadence=document.hidden?6000:view==='chat'?(recent?500:1500):2500;if(pending||!active()||root.__arevOriginalOffline||Date.now()-lastPoll<Math.max(cadence,pollBackoff))return;pending=true;lastPoll=Date.now();
-   try{sendForeground(!document.hidden);refreshPresence();if(view==='chat'&&chat&&!document.hidden&&msgs(chat).some(m=>m.from!==owner&&m.s&&!m.r&&m.vivoId))void current.read(chat).catch(()=>{});void root.arevFlushInterruptedCall?.();const leader=!tabSync||tabSync.isLeader();if(leader){void syncJournal().catch(()=>{});void syncBadges().catch(()=>{});if(favorites&&Date.now()-favoritesChecked>2500){favoritesChecked=Date.now();void favorites.sync().catch(()=>{})}if(gifts&&Date.now()-giftChecked>5000){giftChecked=Date.now();void gifts.syncEvents().catch(()=>{})}if(stories&&Date.now()-storyChecked>15000){storyChecked=Date.now();void stories.refresh().catch(()=>{})}}
+   try{sendForeground(!document.hidden);refreshPresence();if(view==='chat'&&chat&&!document.hidden&&msgs(chat).some(m=>m.from!==owner&&m.s&&!m.r&&m.vivoId))void current.read(chat).catch(()=>{});void root.arevFlushInterruptedCall?.();const leader=!tabSync||tabSync.isLeader();if(leader&&!Object.keys(root.__fast||{}).length){void syncJournal().catch(()=>{});void syncBadges().catch(()=>{});if(favorites&&Date.now()-favoritesChecked>2500){favoritesChecked=Date.now();void favorites.sync().catch(()=>{})}if(gifts&&Date.now()-giftChecked>5000){giftChecked=Date.now();void gifts.syncEvents().catch(()=>{})}if(stories&&Date.now()-storyChecked>15000){storyChecked=Date.now();void stories.refresh().catch(()=>{})}}
     pollBackoff=0;const bridge=current,now=Date.now(),keys=chatIdx().filter(k=>k.split('::').includes(owner)&&(leader||!document.hidden&&k===chat));if(keys.includes(chat))keys.splice(keys.indexOf(chat),1),keys.unshift(chat);
     for(const k of keys){for(const m of msgs(k).filter(x=>k!==savedKey&&x.from===owner&&!x.ok&&!x.del&&!x.err&&!x.sch)){
      if(m.mid&&m.kind!=='call'){if(leader&&!mediaRetry&&now-lastMediaRetry>=1500){mediaRetry=true;lastMediaRetry=now;void (async()=>{try{const blob=await idbGet(m.mid);if(active()&&blob)await bridge.media(k,m.id,blob,{kind:m.kind,circle:m.kind==='circle'})}catch(e){await handleDenial(e)}finally{mediaRetry=false}})()}continue}
@@ -138,7 +156,7 @@
    }catch(e){if(active()){pollBackoff=Math.min(30000,Math.max(2000,pollBackoff*2));await handleDenial(e)}}finally{pending=false}
   };
   root.AreVWakeDelivery=wake;
-  startSync=()=>{if(interval)return;interval=setInterval(pump,500);startInbox();void transport.request('/v6/capabilities').then(c=>{if(!active())return;transport.setCapabilities?.(c);foregroundSupported=c?.foregroundPresence===true;receiptEvents=c?.receiptEvents===true;if(root.AreVConnectionInfo)root.AreVConnectionInfo.eventStatus=foregroundSupported&&receiptEvents;sendForeground(!document.hidden,true)}).catch(()=>{});void pump()};if(!deferSync)startSync();
+  startSync=()=>{if(interval)return;interval=setInterval(pump,500);startInbox();void readCapabilities().then(()=>sendForeground(!document.hidden)).catch(()=>{});void pump()};if(!root.__arevOriginalOffline&&!root.__arevOriginalPreview)void readCapabilities().catch(()=>{});if(!deferSync)startSync();
   const wakeEvent=e=>{if(e.type!=='message'||e.data?.type==='arev-vivo-wake')wake()};
   navigator.serviceWorker?.addEventListener('message',wakeEvent,{signal:deliveryController.signal});document.addEventListener('visibilitychange',wakeEvent,{signal:deliveryController.signal});root.addEventListener('online',wakeEvent,{signal:deliveryController.signal});root.addEventListener('focus',wakeEvent,{signal:deliveryController.signal});root.addEventListener('pagehide',()=>sendForeground(false,true,true),{signal:deliveryController.signal});root.addEventListener('pageshow',()=>sendForeground(!document.hidden,true),{signal:deliveryController.signal});return current
  }

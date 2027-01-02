@@ -3,8 +3,9 @@
 // slow background operations. A real encrypted send must reach the fixture
 // even while every passive request remains unresolved.
 const assert=require('node:assert/strict'),{randomBytes}=require('node:crypto'),fixture=require('./vivo-contract-v6.cjs'),T=require('../js/vivo-transport.js');
-Object.defineProperty(globalThis,'navigator',{configurable:true,value:{platform:'MacIntel',userAgent:'Mozilla/5.0 Safari',maxTouchPoints:5}});
-(async()=>{
+async function checkMobile(platform){
+ Object.defineProperty(globalThis,'navigator',{configurable:true,value:platform==='Android'?{platform:'Linux armv8l',userAgent:'Mozilla/5.0 (Linux; Android 13) Chrome/131 Mobile Safari/537.36',maxTouchPoints:5}:{platform:'MacIntel',userAgent:'Mozilla/5.0 Safari',maxTouchPoints:5}});
+
  const f=fixture(),clients={},held=[],started=[];let hold=false,holdSend=false,releaseSend=null,heldPacket=null;const packetLocks=new Map();
  // Match browser cross-tab exclusion; releasing the packet lock before HTTP
  // lets another tab replay the same idempotent ciphertext while one fetch stalls.
@@ -52,6 +53,7 @@ Object.defineProperty(globalThis,'navigator',{configurable:true,value:{platform:
  duplicateTab.close();holdSend=false;
  assert.equal(f.db.prepare("SELECT count(*) n FROM vivo6_messages WHERE sender='a' AND client_id=?").get(second.clientId).n,1);
  hold=false;for(const item of held)item.release();await Promise.allSettled([...background,...waits]);
- console.log('PASS iPad passive requests bounded, both waits independent, urgent peer lookup/text/call bypass, exact-once ciphertext and cancellation preserved');
+ console.log('PASS '+platform+' passive requests bounded, both waits independent, urgent peer lookup/text/call bypass, exact-once ciphertext and cancellation preserved');
  }finally{releaseSend?.();hold=false;for(const item of held)item.release();for(const x of Object.values(clients))x.api.close();f.close()}
-})().catch(e=>{console.error(e);process.exitCode=1});
+}
+checkMobile('iPad').then(()=>checkMobile('Android')).catch(e=>{console.error(e);process.exitCode=1});

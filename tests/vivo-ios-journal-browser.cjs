@@ -6,7 +6,8 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('n
  await new Promise(r=>server.listen(0,'127.0.0.1',r));let browser;
  try{
   browser=await chromium.launch({executablePath:process.env.AREV_CHROMIUM_PATH||'/tmp/chromium',headless:true,args:['--no-sandbox']});
-  const context=await browser.newContext({userAgent:'Mozilla/5.0 (iPad; CPU OS 18_5 like Mac OS X) AppleWebKit/605.1.15 Version/18.5 Mobile/15E148 Safari/604.1',viewport:{width:1024,height:1366},hasTouch:true});
+  for(const [platform,userAgent] of [['iPad','Mozilla/5.0 (iPad; CPU OS 18_5 like Mac OS X) AppleWebKit/605.1.15 Version/18.5 Mobile/15E148 Safari/604.1'],['Android','Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/131 Mobile Safari/537.36']]){
+  const context=await browser.newContext({userAgent,viewport:{width:1024,height:1366},hasTouch:true});
   const page=await context.newPage();await page.goto('http://127.0.0.1:'+server.address().port);
   const probe=await page.evaluate(async()=>{
    const V=AreVVault,u='test-account',jwk=await V.generate();await V.storeIdentity(u,jwk,{id:V.newId(),token:V.newId()});
@@ -34,6 +35,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('n
    return {text:prior?.row.text,chat:prior?.chat,other:other.length,isolated,removed:localStorage.getItem(id)===null};
   },probe.id);
   assert.deepEqual(restored,{text:'secret-iPad-body',chat:'alice::bobby',other:0,isolated:true,removed:true});
-  console.log('PASS iPad saves encrypted text without any IndexedDB transaction; reload recovery, account isolation and retirement preserved');
+  console.log('PASS '+platform+' saves encrypted text without any IndexedDB transaction; reload recovery, account isolation and retirement preserved');await context.close();
+  }
  }finally{await browser?.close();server.closeAllConnections();server.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

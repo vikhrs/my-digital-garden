@@ -240,7 +240,8 @@ function mount(){
    if(prepared&&prepared.device===deviceToken)return prepared.promise;
    const active=session,appleMobile=/iPad|iPhone|iPod/i.test(navigator.userAgent)||(/Mac/i.test(navigator.platform||'')&&navigator.maxTouchPoints>1);
    if(!options.keepalive&&persistent.due(active.token))await renewAccess(active);
-   const perform=()=>json(path,{signal:options.signal,keepalive:options.keepalive===true,method:body===undefined?'GET':'POST',headers:{Authorization:'Bearer '+active.token,...(deviceToken?{'X-Arev-Device':deviceToken}:{}),...(body===undefined?{}:{'Content-Type':'application/json'})},...(body===undefined?{}:{body:JSON.stringify(body)})},options.signal?25000:(options.priority===true&&path==='/v6/messages/status'&&body?.presence)?7000:(appleMobile&&options.priority===true&&(path==='/v6/profiles/lookup'||path==='/v6/profiles/peer'||path==='/v6/messages/send'&&body?.kind==='message'))?10000:restorePending&&restoreView?7000:25000);
+   const receivePath=['/v6/messages/poll','/v6/messages/wait-chat','/v6/messages/wait-call'].includes(path);
+   const perform=()=>json(path,{signal:options.signal,priority:options.priority===true||receivePath?'high':'auto',keepalive:options.keepalive===true,method:body===undefined?'GET':'POST',headers:{Authorization:'Bearer '+active.token,...(deviceToken?{'X-Arev-Device':deviceToken}:{}),...(body===undefined?{}:{'Content-Type':'application/json'})},...(body===undefined?{}:{body:JSON.stringify(body)})},path==='/v6/messages/poll'?6500:path==='/v6/capabilities'?7000:options.signal?25000:(options.priority===true&&path==='/v6/messages/status'&&body?.presence)?7000:(appleMobile&&options.priority===true&&(path==='/v6/profiles/lookup'||path==='/v6/profiles/peer'||path==='/v6/messages/send'&&body?.kind==='message'))?10000:restorePending&&restoreView?7000:25000);
    try{return await perform()}catch(e){
     if(e.httpStatus!==401&&e.code!=='persistent_session_revoked')throw e;
     const before=active.token,after=await renewAccess(active,true);if(after===before)throw e;return perform();
@@ -328,7 +329,8 @@ function mount(){
    if(!authorized||!valid())throw Error('Offline. Connect to ArevChat to synchronize.');
    if(!options.keepalive&&persistent.due(active.token))await renewAccess(active);
    if(!valid()||!authorized)throw Error('Session changed');
-   const perform=()=>json(path,{signal:options.signal,keepalive:options.keepalive===true,method:body===undefined?'GET':'POST',headers:{Authorization:'Bearer '+active.token,...(deviceToken?{'X-Arev-Device':deviceToken}:{}),...(body===undefined?{}:{'Content-Type':'application/json'})},...(body===undefined?{}:{body:JSON.stringify(body)})});
+   const receivePath=['/v6/messages/poll','/v6/messages/wait-chat','/v6/messages/wait-call'].includes(path);
+   const perform=()=>json(path,{signal:options.signal,priority:options.priority===true||receivePath?'high':'auto',keepalive:options.keepalive===true,method:body===undefined?'GET':'POST',headers:{Authorization:'Bearer '+active.token,...(deviceToken?{'X-Arev-Device':deviceToken}:{}),...(body===undefined?{}:{'Content-Type':'application/json'})},...(body===undefined?{}:{body:JSON.stringify(body)})});
    try{return await perform()}catch(e){if(e.httpStatus!==401&&e.code!=='persistent_session_revoked')throw e;const before=active.token,after=await renewAccess(active,true);if(!valid()||!authorized||after===before)throw e;return perform()}
   },store:{get:k=>V.get('vault','original-transport|'+k),put:(k,v)=>V.put('vault','original-transport|'+k,v)}});
   const valid=()=>generation===attempt&&session===active&&B.transport()===transport;

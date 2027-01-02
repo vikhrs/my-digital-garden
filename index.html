@@ -888,21 +888,21 @@ if(typeof window.AndroidHost?.launchShellRendered==='function'){
     <div id="vivoConsentStatus" class="sub" role="status" aria-live="polite"></div>
   </div>
   </section>
-  <script defer src="js/vivo-device-vault.js?v=275-delivery"></script>
-  <script defer src="js/vivo-transport.js?v=298-profile"></script>
+  <script defer src="js/vivo-device-vault.js?v=301-delivery"></script>
+  <script defer src="js/vivo-transport.js?v=301-delivery"></script>
   <script defer src="js/vivo-original-chat.js?v=275-delivery"></script>
   <script defer src="js/vivo-original-settings.js?v=285-pins"></script>
   <script defer src="js/vivo-original-gifts.js?v=284-mint"></script>
   <script defer src="js/vivo-original-stories.js?v=original-vivo-1"></script>
   <script defer src="js/vivo-original-favorites.js?v=215-local-history"></script>
   <script defer src="js/vivo-tab-sync.js?v=272-messenger"></script>
-  <script defer src="js/vivo-original-bindings.js?v=285-pins"></script>
+  <script defer src="js/vivo-original-bindings.js?v=301-delivery"></script>
   <script defer src="js/emoji-picker.js?v=272-messenger"></script>
   <script defer src="js/vivo-original-backup.js?v=212-chat-data"></script>
   <script defer src="js/vivo-original-backup-ui.js?v=231-messenger"></script>
   <script defer src="js/vivo-original-push.js?v=original-vivo-1"></script>
   <script defer src="js/vivo-persistent-session.js?v=272-atomic-renewal"></script>
-  <script defer src="js/vivo-auth.js?v=278-presence"></script>
+  <script defer src="js/vivo-auth.js?v=301-delivery"></script>
 </div>
 <div class="card hidden" id="pageReg" inert style="display:none!important">
   <div class="logo">ArevChat</div><div class="sub" data-t="register"></div>
@@ -1338,25 +1338,22 @@ setInterval(()=>{if(view==='chat'&&chat&&!document.hidden&&!document.querySelect
 document.addEventListener('pointerdown',e=>{const b=e.target.closest?.('[data-chat],.arev-chat-head-profile[data-id]');if(!b)return;const u=b.dataset.id||(b.dataset.chat&&peerOf(b.dataset.chat));if(u&&users()[u]?.publicId)arevPrefetchPeerGifts(u,users()[u].publicId)},{capture:true,passive:true});
 // The four nav views share #screen. Reset its scroll only on explicit navigation, not on live redraws.
 function resetSectionScroll(){const sc=$('#screen');if(!sc)return;try{sc.scrollTo({top:0,left:0,behavior:'instant'})}catch(_){}if(sc.scrollTop)sc.scrollTop=0;if(sc.scrollLeft)sc.scrollLeft=0}
-function go(v){document.querySelectorAll('.gfL[data-directory-preview]').forEach(d=>d.remove());if(!arevTabApplying)arevStopTabTransition();if(!arevRestoringView)document.documentElement.classList.remove('arev-route-wait');window.arevCancelRecordGesture?.();arevResetBack();if(view==='chat')cancelCircleRequest();closeScheduledCapture();try{drfSave()}catch(e){}try{localStorage.gView=v;localStorage.removeItem('gChat')}catch(e){}resetSectionScroll();view=v;chat=null;resetChatUI();window.__navBeforeSwitch?.(v);$$('.nb').forEach(b=>b.classList.toggle('on',b.dataset.view===v));try{window.__navSync&&window.__navSync()}catch(e){}render();resetSectionScroll();saveArevRoute();requestAnimationFrame(()=>{if(view!==v)return;try{window.__navSync?.()}catch(e){}if(v!=='chats')try{drfPaint()}catch(e){} })}
-// A tab tap switches actual content once. Only the two visual snapshots move;
- // the live dock stays interactive, with no duplicate DOM, IDs or listeners.
-let arevTabTransition=null,arevTabSerial=0,arevTabFallback=[],arevTabApplying=false;
-function arevTabClearFallback(){for(const a of arevTabFallback)a.cancel();arevTabFallback=[]}
-function arevStopTabTransition(){arevTabClearFallback();if(arevTabTransition){arevTabSerial++;arevTabTransition.skipTransition();arevTabTransition=null}const doc=document.documentElement;doc.classList.remove('arev-tab-changing');doc.style.removeProperty('--arev-tab-enter');doc.style.removeProperty('--arev-tab-exit')}
+function go(v){document.querySelectorAll('.gfL[data-directory-preview]').forEach(d=>d.remove());arevStopTabTransition();if(!arevRestoringView)document.documentElement.classList.remove('arev-route-wait');window.arevCancelRecordGesture?.();arevResetBack();if(view==='chat')cancelCircleRequest();closeScheduledCapture();try{drfSave()}catch(e){}try{localStorage.gView=v;localStorage.removeItem('gChat')}catch(e){}resetSectionScroll();view=v;chat=null;resetChatUI();window.__navBeforeSwitch?.(v);$$('.nb').forEach(b=>b.classList.toggle('on',b.dataset.view===v));try{window.__navSync&&window.__navSync()}catch(e){}render();resetSectionScroll();saveArevRoute();requestAnimationFrame(()=>{if(view!==v)return;try{window.__navSync?.()}catch(e){}if(v!=='chats')try{drfPaint()}catch(e){} })}
+// Animate only live screen content. Never capture the dock in a document
+// view transition: mobile compositors can briefly draw text through that
+// snapshot even when its CSS background is opaque.
+let arevTabFallback=[];
+function arevStopTabTransition(){for(const a of arevTabFallback)a.cancel();arevTabFallback=[]}
 function arevSwitchTab(v){
- const doc=document.documentElement,nav=document.querySelector('nav'),items=[...nav.querySelectorAll('.nb')].map(e=>e.dataset.view),from=view,a=items.indexOf(from),b=items.indexOf(v);
- if(a<0||b<0||a===b||arevRestoringView||doc.classList.contains('arev-route-restoring')||matchMedia('(prefers-reduced-motion: reduce)').matches||document.hidden){arevStopTabTransition();go(v);return}
- const dir=(b>a?1:-1)*(doc.dir==='rtl'?-1:1),token=++arevTabSerial,owner=me;
- arevTabClearFallback();
- const fallback=()=>{if(token!==arevTabSerial||view!==from||me!==owner)return;go(v);for(const el of [$('#screen'),document.querySelector('#app>header')]){if(!el?.animate)continue;const motion=el.animate([{opacity:0,translate:(dir*28)+'% 0'},{opacity:1,translate:'0 0'}],{duration:280,easing:'cubic-bezier(.2,.72,.24,1)'});arevTabFallback.push(motion);motion.finished.catch(()=>{}).finally(()=>{arevTabFallback=arevTabFallback.filter(x=>x!==motion)})}};
- if(arevTabTransition){arevTabTransition.skipTransition();arevTabTransition=null;doc.classList.remove('arev-tab-changing');fallback();return}
- if(typeof document.startViewTransition!=='function'){fallback();return}
- doc.classList.add('arev-tab-changing');doc.style.setProperty('--arev-tab-enter',dir*30+'%');doc.style.setProperty('--arev-tab-exit',-dir*30+'%');
- let applied=false,t;
- try{t=document.startViewTransition(()=>{if(token!==arevTabSerial||view!==from||me!==owner)return;applied=true;arevTabApplying=true;try{go(v)}finally{arevTabApplying=false}});arevTabTransition=t}
- catch(e){doc.classList.remove('arev-tab-changing');fallback();return}
- t.ready.catch(()=>{});t.updateCallbackDone.catch(()=>{if(!applied)fallback()});t.finished.catch(()=>{}).finally(()=>{if(arevTabTransition===t){arevTabTransition=null;doc.classList.remove('arev-tab-changing');doc.style.removeProperty('--arev-tab-enter');doc.style.removeProperty('--arev-tab-exit')}});
+ const doc=document.documentElement,nav=document.querySelector('nav'),items=[...nav.querySelectorAll('.nb')].map(e=>e.dataset.view),a=items.indexOf(view),b=items.indexOf(v);
+ const animate=a>=0&&b>=0&&a!==b&&!arevRestoringView&&!doc.classList.contains('arev-route-restoring')&&!matchMedia('(prefers-reduced-motion: reduce)').matches&&!document.hidden;
+ const dir=(b>a?1:-1)*(doc.dir==='rtl'?-1:1);
+ go(v);if(!animate)return;
+ for(const el of [$('#screen'),document.querySelector('#app>header')]){
+  if(!el?.animate)continue;
+  const motion=el.animate([{opacity:0,translate:(dir*28)+'% 0'},{opacity:1,translate:'0 0'}],{duration:280,easing:'cubic-bezier(.2,.72,.24,1)'});
+  arevTabFallback.push(motion);motion.finished.catch(()=>{}).finally(()=>{arevTabFallback=arevTabFallback.filter(x=>x!==motion)})
+ }
 }
 const grads=['#ff6b6b,#7c5cff','#00e5ff,#2b5cff','#ffb347,#ff5d7a','#7cf29a,#0ea5a5','#b06bff,#ff5da2','#37c8ff,#1c2b7a'];
 const gr=id=>grads[[...String(id)].reduce((a,c)=>a+c.charCodeAt(0),0)%grads.length];
@@ -1775,7 +1772,7 @@ async function sendMsg(){
  if(arevTextCommits.has(scope))return false;
  arevTextCommits.add(scope);const nid=uid();window.__txHold=Date.now();window.__fast[nid]=1;
  const draftKey=arevDraftCommitKey(k,owner,profileId),pendingDraft={raw,trimmed:v,editEpoch:arevDraftEdits.get(draftKey)||0};arevPendingDrafts.set(draftKey,pendingDraft);
- let added=false,durable=false,cleared=false,handedOff=false;window.AreVNoteDiagnostic?.('send','local_saving');
+ let added=false,durable=false,cleared=false,handedOff=false;const localStarted=Date.now();window.AreVNoteDiagnostic?.('send','local_saving');
  try{
   // Empty the visible textarea on the actual tap, before local-history work.
   // Keep the persisted draft until the encrypted journal has committed.
@@ -1801,7 +1798,7 @@ async function sendMsg(){
    if(!journaled){clearTimeout(MSGQ[k]);delete MSGQ[k];if(!await persistMsgs(k))throw Error('Local message was not saved')}
    else {queueMsgSave(k);window.AreVNotifyLocalHistory?.(k)}
   }
-  durable=true;
+  durable=true;if(window.AreVConnectionInfo)window.AreVConnectionInfo.sendLocalMs=Date.now()-localStarted;
   if(sameAccount()&&arevPendingDrafts.get(draftKey)===pendingDraft&&(arevDraftEdits.get(draftKey)||0)===pendingDraft.editEpoch&&(drfAll()[k]===raw||drfAll()[k]===v))try{drfWrite(k,'')}catch(e){}
   if(!sameOwner())return true;
   window.arevSentSound?.arm(owner,to,nid);
@@ -8228,7 +8225,7 @@ html body #auth:has(>#pageLogin.vivo-flat-login:not(.hidden):not([hidden])){padd
 (()=>{if(new URLSearchParams(location.search).get('diag')!=='1')return;
  const trigger=document.createElement('button');trigger.id='arevDiagTrigger';trigger.type='button';trigger.textContent='Связь';trigger.setAttribute('aria-label','Проверка связи');trigger.style.cssText='position:fixed;z-index:2147483644;inset:10px 10px auto auto;padding:8px 13px;border-radius:20px;background:var(--card);color:var(--text);border:1px solid var(--line);font:inherit;box-shadow:0 2px 12px #0005';
  const open=()=>{if(document.getElementById('arevDiag'))return;trigger.hidden=true;const d=document.createElement('dialog');d.id='arevDiag';d.style.cssText='position:fixed;inset:0;margin:auto;width:min(400px,calc(100% - 24px));max-height:85dvh;overflow:auto;border-radius:20px;border:1px solid var(--line);background:var(--card);color:var(--text);padding:22px;font:inherit';d.innerHTML='<h2 style="margin:0 0 14px">Проверка связи</h2><p class="sub">Сверните окно, отправьте сообщение или позвоните, затем нажмите «Связь» для просмотра результата.</p><div id="arevDiagBody" style="line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere"></div><button type="button" class="btn" id="arevDiagRetry">Повторить подключение</button><button type="button" class="btn ghost" id="arevDiagClose">Свернуть и проверить сообщение</button>';
- document.body.append(d);let rtcStatsText='',rtcStatsBusy=false;const stats=async()=>{const pc=call?.pc;if(!pc||rtcStatsBusy){if(!pc)rtcStatsText='';return}rtcStatsBusy=true;try{const rows=[...(await pc.getStats()).values()];if(call?.pc!==pc)return;const types=kind=>['host','srflx','prflx','relay'].map(t=>t+':'+rows.filter(r=>r.type===kind&&r.candidateType===t).length).join(' ');const good=rows.filter(r=>r.type==='candidate-pair'&&r.state==='succeeded').length,packets=rows.filter(r=>r.type==='inbound-rtp').reduce((n,r)=>n+(Number(r.packetsReceived)||0),0);rtcStatsText='Локальные: '+types('local-candidate')+'; удалённые: '+types('remote-candidate')+'; рабочие пары: '+good+'; медиапакеты: '+packets;const v=call?.videoLinkStats;if(v){const fmt=(n,unit)=>Number.isFinite(n)?n+' '+unit:'нет данных';rtcStatsText+='; очередь отправки видео: '+fmt(v.queueMs,'мс')+'; видеобуфер приёма: '+fmt(v.bufferMs,'мс')+'; RTT: '+fmt(v.rtt,'мс')+'; доступно на исходящий поток: '+fmt(v.rate,'кбит/с')}}catch(e){}finally{rtcStatsBusy=false}};const age=t=>t?Math.max(0,Math.round((Date.now()-t)/1000))+' с назад':'ещё нет';const paint=()=>{const info=window.AreVConnectionInfo||{},phase=window.AreVOriginalBindings?.active()?(window.__arevOriginalOffline?'Локально: подключение':'Устройство проверено'):'Сессия не активна';const prior=window.AreVReadDiagnostic?.()||{};d.querySelector('#arevDiagBody').textContent=['Версия 300','Аккаунт: '+(typeof me==='string'&&me?'@'+me:'нет')+' · '+phase,'Сеть браузера: '+(navigator.onLine?'доступна':'нет сети'),'Последний ответ API: '+age(info.lastOk),'Проверка: '+(info.phase||'загрузка'),'Ошибка API: '+(info.error||'нет')+(info.path?' · '+info.path:''),...(info.verifySteps?['Проверка входа: '+Object.entries(info.verifySteps).map(([k,v])=>k.replace('/v6/','')+' '+v).join(' · ')]:[]),'Кнопка отправки: '+(info.composerGesture||'касание ещё не получено'),'Отправка: '+(info.send||prior.send||'ещё нет')+' ('+age(info.sendAt||prior.sendAt)+')','Звонок: '+(info.call||prior.call||'ещё нет')+' ('+age(info.callAt||prior.callAt)+')','Сервер событий: '+(info.eventStatus===true?'подключён':info.eventStatus===false?'требуется обновление':'проверяется'),'WebRTC: '+(call?.pc?call.pc.connectionState+' / '+call.pc.iceConnectionState+' · ICE '+(call.iceOutSeen?.size||0)+' собрано / '+(call.iceAcked?.size||0)+' принято сервером / '+(call.iceSeen?.size||0)+' принято устройством / '+(call.iceRejected||0)+' ошибок':'нет активного звонка'),...(rtcStatsText?[rtcStatsText]:[]),'Ретранслятор звонка (TURN): '+(Array.isArray(window.__arevOriginalIce)?(window.__arevOriginalIce.some(x=>[x.urls].flat().some(u=>/^turns?:/.test(u)))?'настроен':'не настроен'):'не проверен'),'Канал приёма: '+(info.receiver==='leader'?'общий канал активен':info.receiver==='shared'?'вкладка синхронизируется':'ещё нет')+(info.receiveMode?' · '+info.receiveMode:''),'Приём сообщений: '+age(Math.max(info.recv_chat||0,info.recv_all||0)),'Приём звонков: '+age(Math.max(info.recv_call||0,info.recv_all||0))].join('\n')};
+ document.body.append(d);let rtcStatsText='',rtcStatsBusy=false;const stats=async()=>{const pc=call?.pc;if(!pc||rtcStatsBusy){if(!pc)rtcStatsText='';return}rtcStatsBusy=true;try{const rows=[...(await pc.getStats()).values()];if(call?.pc!==pc)return;const types=kind=>['host','srflx','prflx','relay'].map(t=>t+':'+rows.filter(r=>r.type===kind&&r.candidateType===t).length).join(' ');const good=rows.filter(r=>r.type==='candidate-pair'&&r.state==='succeeded').length,packets=rows.filter(r=>r.type==='inbound-rtp').reduce((n,r)=>n+(Number(r.packetsReceived)||0),0);rtcStatsText='Локальные: '+types('local-candidate')+'; удалённые: '+types('remote-candidate')+'; рабочие пары: '+good+'; медиапакеты: '+packets;const v=call?.videoLinkStats;if(v){const fmt=(n,unit)=>Number.isFinite(n)?n+' '+unit:'нет данных';rtcStatsText+='; очередь отправки видео: '+fmt(v.queueMs,'мс')+'; видеобуфер приёма: '+fmt(v.bufferMs,'мс')+'; RTT: '+fmt(v.rtt,'мс')+'; доступно на исходящий поток: '+fmt(v.rate,'кбит/с')}}catch(e){}finally{rtcStatsBusy=false}};const age=t=>t?Math.max(0,Math.round((Date.now()-t)/1000))+' с назад':'ещё нет';const paint=()=>{const info=window.AreVConnectionInfo||{},phase=window.AreVOriginalBindings?.active()?(window.__arevOriginalOffline?'Локально: подключение':'Устройство проверено'):'Сессия не активна';const prior=window.AreVReadDiagnostic?.()||{};d.querySelector('#arevDiagBody').textContent=['Версия 301','Аккаунт: '+(typeof me==='string'&&me?'@'+me:'нет')+' · '+phase,'Сеть браузера: '+(navigator.onLine?'доступна':'нет сети'),'Последний ответ API: '+age(info.lastOk),'Проверка: '+(info.phase||'загрузка'),'Ошибка API: '+(info.error||'нет')+(info.path?' · '+info.path:''),...(info.verifySteps?['Проверка входа: '+Object.entries(info.verifySteps).map(([k,v])=>k.replace('/v6/','')+' '+v).join(' · ')]:[]),'Кнопка отправки: '+(info.composerGesture||'касание ещё не получено'),'Отправка: '+(info.send||prior.send||'ещё нет')+' ('+age(info.sendAt||prior.sendAt)+')',...[[info.sendLocalMs,'Сохранение на устройстве'],[info.sendHttpMs,'Ответ API отправки'],[info.recvLocalMs,'Сохранение полученного'],[info.presenceHttpMs,'Ответ статуса сети']].filter(([ms])=>Number.isFinite(ms)).map(([ms,label])=>label+': '+ms+' мс'),'Звонок: '+(info.call||prior.call||'ещё нет')+' ('+age(info.callAt||prior.callAt)+')','Сервер событий: '+(info.eventStatus===true?'подключён':info.eventStatus===false?'требуется обновление':'проверяется'),'WebRTC: '+(call?.pc?call.pc.connectionState+' / '+call.pc.iceConnectionState+' · ICE '+(call.iceOutSeen?.size||0)+' собрано / '+(call.iceAcked?.size||0)+' принято сервером / '+(call.iceSeen?.size||0)+' принято устройством / '+(call.iceRejected||0)+' ошибок':'нет активного звонка'),...(rtcStatsText?[rtcStatsText]:[]),'Ретранслятор звонка (TURN): '+(Array.isArray(window.__arevOriginalIce)?(window.__arevOriginalIce.some(x=>[x.urls].flat().some(u=>/^turns?:/.test(u)))?'настроен':'не настроен'):'не проверен'),'Канал приёма: '+(info.receiver==='leader'?'общий канал активен':info.receiver==='shared'?'вкладка синхронизируется':'ещё нет')+(info.receiveMode?' · '+info.receiveMode:''),'Приём сообщений: '+age(Math.max(info.recv_chat||0,info.recv_all||0)),'Приём звонков: '+age(Math.max(info.recv_call||0,info.recv_all||0))].join('\n')};
  let timer=setInterval(()=>{paint();void stats()},750);paint();void stats();d.querySelector('#arevDiagRetry').onclick=async()=>{try{if(window.AreVRetryConnection)await window.AreVRetryConnection();else await window.AreVOriginalBindings?.transport()?.request('/v6/capabilities');window.AreVWakeDelivery?.()}catch(e){}paint()};d.querySelector('#arevDiagClose').onclick=()=>d.close();d.addEventListener('close',()=>{clearInterval(timer);d.remove();trigger.hidden=false},{once:true});try{d.showModal()}catch(e){d.setAttribute('open','')}};trigger.onclick=open;document.body.append(trigger);setTimeout(open,2600)
 })();
 </script>
@@ -8351,33 +8348,9 @@ html:is([data-theme],:root) body #app #arevNavDock nav .nb.on{flex:1 1 0!importa
 html:is([data-theme],:root) body #app #arevNavDock nav .nb.on svg{width:var(--nav-icon-size)!important;height:var(--nav-icon-size)!important}
 html:is([data-theme],:root) body #app #arevNavDock nav .nb .arev-nav-label{display:none!important;white-space:nowrap;flex:none;font-size:clamp(11.7px,3.78vw,14.89px)!important;font-weight:700;line-height:1.15;pointer-events:none}
 html:is([data-theme],:root) body #app #arevNavDock nav .nb.on .arev-nav-label{display:none!important}
-/* Keep the dock above the entire moving screen, including content behind it. */
-html.arev-tab-changing{view-transition-name:none}
-html.arev-tab-changing #app>#screen{view-transition-name:arev-tab-screen}
-html.arev-tab-changing #app>header{view-transition-name:arev-tab-header}
-/* Keep the two rounded controls separate: each transition image has its own
-   solid backing, including when a mobile compositor drops backdrop effects. */
-html.arev-tab-changing #app>#arevNavDock>nav{view-transition-name:arev-tab-glass}
-html.arev-tab-changing #app>#arevNavDock>#arevNavSearch{view-transition-name:arev-tab-search}
-html.arev-tab-changing::view-transition{pointer-events:none}
-html.arev-tab-changing::view-transition-group(arev-tab-screen),
-html.arev-tab-changing::view-transition-group(arev-tab-header){animation-duration:280ms;overflow:clip}
-html.arev-tab-changing::view-transition-image-pair(arev-tab-screen){isolation:auto}
-html.arev-tab-changing::view-transition-group(arev-tab-glass),
-html.arev-tab-changing::view-transition-group(arev-tab-search){animation:none;z-index:10;pointer-events:none;opacity:1;mix-blend-mode:normal;background:var(--arev-dock-surface);backdrop-filter:none;-webkit-backdrop-filter:none}
-html.arev-tab-changing::view-transition-group(arev-tab-glass){border-radius:999px}
-html.arev-tab-changing::view-transition-group(arev-tab-search){border-radius:calc(clamp(46.81px,15vw,59.57px) * .28 * .94)}
-html.arev-tab-changing::view-transition-old(arev-tab-glass),
-html.arev-tab-changing::view-transition-old(arev-tab-search){animation:none;opacity:0}
-html.arev-tab-changing::view-transition-new(arev-tab-glass),
-html.arev-tab-changing::view-transition-new(arev-tab-search){animation:none;opacity:1;mix-blend-mode:normal}
-html.arev-tab-changing::view-transition-old(arev-tab-screen),
-html.arev-tab-changing::view-transition-old(arev-tab-header){animation:arev-tab-exit 280ms cubic-bezier(.2,.72,.24,1) both;mix-blend-mode:normal}
-html.arev-tab-changing::view-transition-new(arev-tab-screen),
-html.arev-tab-changing::view-transition-new(arev-tab-header){animation:arev-tab-enter 280ms cubic-bezier(.2,.72,.24,1) both;mix-blend-mode:normal}
-@keyframes arev-tab-enter{from{opacity:0;transform:translateX(var(--arev-tab-enter,30%))}to{opacity:1;transform:translateX(0)}}
-@keyframes arev-tab-exit{from{opacity:1;transform:translateX(0)}to{opacity:0;transform:translateX(var(--arev-tab-exit,-30%))}}
-@media(prefers-reduced-motion:reduce){html.arev-tab-changing::view-transition-old(*),html.arev-tab-changing::view-transition-new(*){animation:none!important}}
+/* Keep the real dock in its own stacking context, above the animated
+   screen. The dock itself never fades or participates in a page snapshot. */
+html body #app #arevNavDock{isolation:isolate;opacity:1;mix-blend-mode:normal}
 html:is([data-theme],:root) body #app #arevNavDock nav #lgPill:not(.drag){transition:transform .46s cubic-bezier(.2,.8,.2,1),width .46s cubic-bezier(.2,.8,.2,1),opacity .18s}
 html:is([data-theme],:root) body #app #arevNavDock nav.arev-nav-motion #lgPill{transition:none!important}
 html.arev-route-restoring body #app #arevNavDock nav #lgPill{transition:none!important}
@@ -8385,13 +8358,11 @@ html.arev-route-restoring body #app #arevNavDock nav #lgPill{transition:none!imp
 /* The unread count follows the same centered chat icon for every selection. */
 html[data-theme] body #app #arevNavDock nav .nb[data-view="chats"][data-badge]::after{inset-inline-start:calc(50% + 6px)!important;inset-inline-end:auto!important}
 
-html:is([data-theme],:root) body #app #arevNavDock #arevNavSearch{box-sizing:border-box;display:grid;place-items:center;flex:0 0 var(--nav-search-size);width:var(--nav-search-size);height:var(--nav-search-size);min-width:0;padding:0!important;margin:0!important;border-radius:calc(var(--nav-search-size) * .28)!important;cursor:pointer;pointer-events:auto;touch-action:manipulation;color:var(--ar-muted,var(--dim))!important;background:linear-gradient(180deg,color-mix(in srgb,var(--ar-surface-top,var(--card)) 85%,transparent),color-mix(in srgb,var(--ar-header,var(--card)) 92%,transparent))!important;border:1px solid var(--ar-festive-border,var(--lg-edge))!important;box-shadow:var(--ar-depth),var(--ar-edge)!important;-webkit-backdrop-filter:var(--lg-filter);backdrop-filter:var(--lg-filter);-webkit-tap-highlight-color:transparent}
-/* The chassis is opaque in every frame, not just almost opaque. The
-   glass indicator retains its translucent colored highlight and motion,
-   but the outer controls no longer depend on a live backdrop to stay solid. */
-html{--arev-dock-surface:linear-gradient(180deg,var(--ar-surface-top,var(--card)),var(--ar-header,var(--card)))}
+html:is([data-theme],:root) body #app #arevNavDock #arevNavSearch{box-sizing:border-box;display:grid;place-items:center;flex:0 0 var(--nav-search-size);width:var(--nav-search-size);height:var(--nav-search-size);min-width:0;padding:0!important;margin:0!important;border-radius:calc(var(--nav-search-size) * .28)!important;cursor:pointer;pointer-events:auto;touch-action:manipulation;color:var(--ar-muted,var(--dim))!important;border:1px solid var(--ar-festive-border,var(--lg-edge))!important;box-shadow:var(--ar-depth),var(--ar-edge)!important;-webkit-backdrop-filter:var(--lg-filter);backdrop-filter:var(--lg-filter);-webkit-tap-highlight-color:transparent}
+/* One flat, opaque color from the selected appearance. Only the sliding
+   indicator has a glass effect; the outer bar and search button are solid. */
 html:is([data-theme],:root) body #app #arevNavDock nav,
-html:is([data-theme],:root) body #app #arevNavDock #arevNavSearch{background:var(--arev-dock-surface)!important;opacity:1!important;mix-blend-mode:normal!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+html:is([data-theme],:root) body #app #arevNavDock #arevNavSearch{background:var(--ar-surface-top,var(--card))!important;opacity:1!important;mix-blend-mode:normal!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
 html:is([data-theme],:root) body #app #arevNavDock #arevNavSearch svg{width:var(--nav-icon-size);height:var(--nav-icon-size);pointer-events:none}
 html:is([data-theme],:root) body #app #arevNavDock #arevNavSearch.on{color:var(--ar-nav-safe,var(--a))!important;border-color:color-mix(in srgb,var(--ar-nav-safe,var(--a)) 60%,transparent)!important}
 html:is([data-theme],:root) body #app #arevNavDock #arevNavSearch:focus-visible{outline:2px solid var(--ar-nav-safe,var(--a));outline-offset:2px}

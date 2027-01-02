@@ -22,6 +22,7 @@
   // Only the passive lane is bounded; an explicit send (including its verified
   // recipient lookup) and call signaling continue without waiting for it.
   const nav=root.navigator,appleMobile=/iPad|iPhone|iPod/i.test(nav?.userAgent||'')||(/Mac/i.test(nav?.platform||'')&&nav?.maxTouchPoints>1);
+  const mobileClient=appleMobile||/Android/i.test(nav?.userAgent||'');
   const passiveQueue=[];let passiveActive=0;
   function pumpPassive(){
    if(closed)return;
@@ -34,9 +35,12 @@
     if(signal?.aborted)return item.cancel();if(passiveQueue.length>=48)return reject(Object.assign(Error('Request queue busy'),{code:'local_request_busy'}));signal?.addEventListener('abort',item.cancel,{once:true});item.urgent=urgent;const at=urgent?passiveQueue.findIndex(x=>!x.urgent):-1;if(at>=0)passiveQueue.splice(at,0,item);else passiveQueue.push(item);pumpPassive()})
   }
   async function req(path,body,options={}){assertActive();if(!/^\/v6\/[a-z0-9/-]+$/.test(path))throw Error('Unsupported request');
-   const run=async()=>{assertActive();const r=await request(path,body,token,options);assertActive();return r};
-   const interactive=options.priority===true||options.keepalive===true||['/v6/messages/wait-call','/v6/messages/wait-chat','/v6/messages/poll','/v6/call/config'].includes(path);
-   return appleMobile&&!interactive?passive(run,options.signal,['/v6/messages/ack','/v6/messages/read'].includes(path)):run()
+   const receipt=['/v6/messages/ack','/v6/messages/read','/v6/messages/status'].includes(path);
+   const run=async()=>{assertActive();const started=Date.now();const r=await request(path,body,token,receipt?{...options,priority:true}:options);assertActive();
+    const info=root.AreVConnectionInfo;if(info){if(path==='/v6/messages/send'&&body?.kind==='message')info.sendHttpMs=Date.now()-started;else if(path==='/v6/messages/status'&&body?.presence)info.presenceHttpMs=Date.now()-started}
+    return r};
+   const interactive=receipt||options.priority===true||options.keepalive===true||['/v6/messages/wait-call','/v6/messages/wait-chat','/v6/messages/poll','/v6/call/config'].includes(path);
+   return mobileClient&&!interactive?passive(run,options.signal,['/v6/messages/ack','/v6/messages/read'].includes(path)):run()
   }
   async function peer(p,fresh=false){assertActive();if(!p?.id||p.id===id||!namePattern.test(p.username))throw Error('Invalid peer');const sig=fingerprint(p.publicKey),key=id+'|peer|'+p.id,old=await store.get(key);if(old&&old!==sig)throw Object.assign(Error('Peer key changed; verification required'),{code:'peer_key_changed'});if(!old)await store.put(key,sig);assertActive();const existing=cache.get(p.id);if(existing&&existing.sig!==sig)throw Object.assign(Error('Peer key changed; verification required'),{code:'peer_key_changed'});const verifiedAt=fresh?Date.now():existing?.verifiedAt||0;cache.set(p.id,{sig,profile:p,key:existing?.key,verifiedAt});const local={id:p.id,username:p.username,name:p.name||p.username,publicKey:publicKey(p.publicKey),compact:true,verifiedAt};if(fastPeer&&(fresh&&Date.now()-(existing?.verifiedAt||0)>10000||!existing||existing.profile.username!==local.username||existing.profile.name!==local.name||!await store.get(id+'|peer-profile|'+p.id)))await store.put(id+'|peer-profile|'+p.id,local);assertActive();return p}
   // At most one read-only directory prefetch. The result is session-local,
@@ -57,10 +61,10 @@
    let p;if(use){directoryPrepared=null;p=await row.promise}else p=await req('/v6/profiles/lookup',{username},options);
    assertActive();if(p?.username!==username||options?.expectedId&&p.id!==options.expectedId)throw Error('Unexpected profile identity');return peer(p,true)
   }
-  async function search(prefix){prefix=normalizeName(prefix);if(!searchPattern.test(prefix))return [];const r=await req('/v6/profiles/search',{prefix});if(!Array.isArray(r.profiles))throw Error('Invalid search response');const out=[],seen=new Set();for(const p of r.profiles.slice(0,24)){if(!p?.id||p.id===id||!namePattern.test(p.username)||!p.username.includes(prefix)||seen.has(p.username))continue;try{publicKey(p.publicKey)}catch{continue}seen.add(p.username);out.push(p)}assertActive();Object.defineProperties(out,{refine:{value:r.refine===true},directoryVersion:{value:typeof r.refine==='boolean'?2:1}});return out}
+  async function search(prefix){prefix=normalizeName(prefix);if(!searchPattern.test(prefix))return [];const r=await req('/v6/profiles/search',{prefix},{priority:true});if(!Array.isArray(r.profiles))throw Error('Invalid search response');const out=[],seen=new Set();for(const p of r.profiles.slice(0,24)){if(!p?.id||p.id===id||!namePattern.test(p.username)||!p.username.includes(prefix)||seen.has(p.username))continue;try{publicKey(p.publicKey)}catch{continue}seen.add(p.username);out.push(p)}assertActive();Object.defineProperties(out,{refine:{value:r.refine===true},directoryVersion:{value:typeof r.refine==='boolean'?2:1}});return out}
   async function byId(pid,options){const data=await req('/v6/profiles/peer',{id:pid},options);if(data?.id!==pid)throw Error('Unexpected profile identity');return peer(data,true)}
 
-  async function recipient(pid){assertActive();if(fastPeer){const cached=cache.get(pid),p=cached?.profile||await store.get(id+'|peer-profile|'+pid),at=cached?.verifiedAt||p?.verifiedAt||0;if(p?.id===pid&&namePattern.test(p.username)&&at<=Date.now()&&Date.now()-at<30000&&await store.get(id+'|peer|'+pid)===fingerprint(p.publicKey)){assertActive();return p}}return byId(pid,{priority:true})}
+  async function recipient(pid){assertActive();if(fastPeer){const cached=cache.get(pid),p=cached?.profile||await store.get(id+'|peer-profile|'+pid),at=cached?.verifiedAt||p?.verifiedAt||0;if(p?.id===pid&&namePattern.test(p.username)&&at<=Date.now()&&Date.now()-at<120000&&await store.get(id+'|peer|'+pid)===fingerprint(p.publicKey)){assertActive();return p}}return byId(pid,{priority:true})}
   async function keyFor(p){await peer(p);const c=cache.get(p.id);if(!c.key)c.key=derive(identity.privateKey,p.publicKey,id,p.id);return c.key}
   // Compare public identity fingerprints, not encryption secrets. Both clients
   // independently hash the same account-ID/key pairs in canonical order.
@@ -138,8 +142,8 @@
     if(background&&(receiptQueue.has(key)||receiptDone.has(key))){failedIncoming.delete(key);continue}if(reporting&&previous?.retryAt>Date.now()){pending++;continue}
     try{
      if(!m?.id||!m.clientId||!m.from||m.to!==id||m.from===id)throw Error('Unrelated message rejected');
-     const inline=r.peers&&Object.hasOwn(r.peers,m.from)?r.peers[m.from]:null;if(inline&&inline.id!==m.from)throw Error('Unexpected profile identity');const p=inline?await peer(inline,true):await byId(m.from,{priority:true}),text=await decrypt(await keyFor(p),m);assertActive();
-     await onMessage({...m,peer:p,text});assertActive();
+     const localStarted=Date.now(),inline=r.peers&&Object.hasOwn(r.peers,m.from)?r.peers[m.from]:null;if(inline&&inline.id!==m.from)throw Error('Unexpected profile identity');const p=inline?await peer(inline,true):await byId(m.from,{priority:true}),text=await decrypt(await keyFor(p),m);assertActive();
+     await onMessage({...m,peer:p,text});assertActive();if(root.AreVConnectionInfo&&m.kind==='message')root.AreVConnectionInfo.recvLocalMs=Date.now()-localStarted;
      if(background&&queueReceipt(m.id,options.onAckError)){failedIncoming.delete(key);count++;continue}
      // The default API still waits for confirmed ACKs. Even in this mode,
      // acknowledge a bounded batch concurrently, after local storage.

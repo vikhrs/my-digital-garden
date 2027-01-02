@@ -75,19 +75,19 @@ async function clearStagedOriginal(user,expected){const k=await wrapping(user),r
 // whole-chat history lock. Account-scoped wrapping key and authenticated AAD.
 const historyJournalPrefix=user=>'original-history-journal|'+user+'|';
 const localHistoryPrefix=user=>'arev-sealed-journal-v1|'+user+'|';
-const appleJournal=()=>/iPad|iPhone|iPod/i.test(navigator.userAgent||'')||(/Mac/i.test(navigator.platform||'')&&navigator.maxTouchPoints>1);
+const mobileJournal=()=>/Android|iPad|iPhone|iPod/i.test(navigator.userAgent||'')||(/Mac/i.test(navigator.platform||'')&&navigator.maxTouchPoints>1);
 function localJournalRows(user){
  const rows=[],prefix=localHistoryPrefix(user);
  try{for(let i=0;i<localStorage.length;i++){const id=localStorage.key(i);if(id?.startsWith(prefix)){const raw=localStorage.getItem(id);if(raw)try{rows.push([id,JSON.parse(raw)])}catch{}}}}catch{}
  return rows
 }
-// The active iOS account already has its non-exportable wrapping key in
+// The active mobile account already has its non-exportable wrapping key in
 // memory. Use a bounded, immutable AES-GCM journal in localStorage for the
 // small text commit instead of waiting on the occupied IndexedDB store.
 // Only authenticated ciphertext is written; the key never enters storage.
 async function writeHistoryJournal(user,chat,row){
  const key=journalKeys.get(user)||await wrapping(user);
- if(appleJournal()){
+ if(mobileJournal()){
   const id=localHistoryPrefix(user)+newId();
   try{
    const value=await seal(key,id,{chat,row}),raw=JSON.stringify(value);
