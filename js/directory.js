@@ -12,6 +12,7 @@
   'Enter a username':['Մուտքագրիր օգտանունը','Εισαγάγετε όνομα χρήστη','أدخل اسم مستخدم'],
   'Refine the username (up to 24 results shown).':['Մանրամասնիր օգտանունը (ցուցադրվում է մինչև 24 արդյունք)։','Πληκτρολογήστε περισσότερους χαρακτήρες (έως 24 αποτελέσματα).','حدّد اسم المستخدم بدقة أكبر (تُعرض حتى 24 نتيجة).'],
   'Retry':['Կրկնել','Επανάληψη','إعادة المحاولة'],
+  'Checking profile…':['Ստուգվում է պրոֆիլը…','Επαλήθευση προφίλ…','جارٍ التحقق من الملف الشخصي…'],
   'Profile unavailable':['Պրոֆիլն անհասանելի է','Το προφίλ δεν είναι διαθέσιμο','الملف الشخصي غير متاح'],
   'User not found':['Օգտատերը չի գտնվել','Ο χρήστης δεν βρέθηκε','لم يتم العثور على المستخدم'],
   'Could not open profile. Check your connection.':['Չհաջողվեց բացել պրոֆիլը։ Ստուգիր կապը։','Δεν ήταν δυνατό το άνοιγμα του προφίλ. Ελέγξτε τη σύνδεσή σας.','تعذّر فتح الملف الشخصي. تحقق من اتصالك.'],
@@ -29,12 +30,12 @@
  }
  let query=null;
  const valid=(u,profile,pid)=>username.test(u)&&!(pid?window.arevAccount.local(u,profile,pid):regBad(u)||window.arevAccount.local(u,profile,pid));
- async function lookup(q,{exact=false,signal,transport=activeTransport()}={}){
+ async function lookup(q,{exact=false,signal,transport=activeTransport(),priority=false}={}){
   if(!(exact?username:searchTerm).test(q))return [];
   if(!transport)throw Error('Sign in to ArevChat first');
   let data;
   try{
-   data=exact?[await wait(transport.lookup(q),signal)]:await wait(transport.search(q),signal);
+   data=exact?[await wait(transport.lookup(q,{priority}),signal)]:await wait(transport.search(q),signal);
    // Older Vivo installs only search prefixes. A full valid nickname can
    // still be verified through their exact lookup until updated.
    if(!exact&&!data.length&&data.directoryVersion!==2&&username.test(q))try{data=[await wait(transport.lookup(q),signal)]}catch(e){if(code(e)!==404)throw e}
@@ -121,7 +122,7 @@
  window.addEventListener('online',visibleRecheck);
  document.addEventListener('visibilitychange',visibleRecheck);
  document.addEventListener('focusin',e=>{if(e.target.id==='pIn')visibleRecheck()});
- function remember(d){
+ function remember(d,full=false){
   const db=users(),u=d.user,old=db[u];if(!valid(u,old,d.pid))return false;
   // Do not redirect messages/chat history tied to an existing identity
   // if someone else now has the same username.
@@ -129,6 +130,10 @@
   if(old&&!old.peer&&!d.local&&old.ruid!==d.pid)return false;
   if(!old)db[u]={nick:d.nick,peer:true,hash:'peer:',publicName:u,publicId:d.pid||'',t:Date.now()};
   else if(old.peer){old.publicId=d.pid||old.publicId;old.publicName=u;old.nick=d.nick}
+  if(full&&d.profile?.id===d.pid&&d.profile.username===u&&db[u]?.publicId===d.pid){
+   const p=d.profile,record=db[u];Object.assign(record,{nick:p.name||u,bio:p.bio||'',avatar:p.avatar||'',bd:p.birthday||'',loc:p.location||'',pbg:p.cover||'',uid:p.uid||record.uid||'',uidCanonical:!!p.uid,reg:Date.parse(p.createdAt)||record.reg||0});
+   window.AreVOriginalBindings?.rememberBadges?.(u,p);
+  }
   if(d.pid&&db[u]?.publicId===d.pid)window.arevAccount.mark?.(u,db[u],'');
   saveUsers(db);if(d.profile?.id===d.pid&&db[u]?.publicId===d.pid)window.AreVCachePeerPresence?.(d.profile);return true;
  }
@@ -152,19 +157,25 @@
   const state=query,d=state?.rows.find(row=>row.user===u);
   if(u===SYSU&&valid(u,users()[u])){openPerson(u);return}
   if(!d||!current(state)||!valid(u,users()[u],d.pid)||button.getAttribute('aria-busy')==='true')return;
-  const seq=++pickSeq,tr=state.transport,live=()=>seq===pickSeq&&current(state);
+  // Search results are authenticated but may become stale. Paint safe, already
+  // visible identity fields immediately, then keep the real verification.
+  if(users()[u]?.publicId&&users()[u].publicId!==d.pid){toast(locale('Профиль изменился. Проверь контакт.','The profile has changed. Check the contact.'));return}
+  const seq=++pickSeq,tr=state.transport;
+  let preview=null,shown=false;
+  const live=()=>seq===pickSeq&&current(state)&&(!preview||preview.isConnected);
   const ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),8000);
-  state.selecting=true;button.setAttribute('aria-busy','true');window.arevPrefetchPeerGifts?.(u,d.pid);
+  state.selecting=true;button.setAttribute('aria-busy','true');
   try{
-   // Only the chosen profile is looked up and its encryption key pinned.
-   // A selected result may not have stale or changed identity.
-   const rows=await lookup(u,{exact:true,signal:ctl.signal,transport:tr});
+   preview=window.arevOpenDirectoryPreview?.(d,locale('Проверяем профиль…','Checking profile…'))||null;
+   window.arevPrefetchPeerGifts?.(u,d.pid);
+   const rows=await lookup(u,{exact:true,signal:ctl.signal,transport:tr,priority:true});
    if(!live())return;
    const hit=rows[0];if(!hit){toast(locale('Пользователь не найден','User not found'));return}
-   if(hit.pid!==d.pid||!remember(hit)){toast(locale('Профиль изменился. Проверь контакт.','The profile has changed. Check the contact.'));return}
-   openPerson(u);
+   if(hit.pid!==d.pid||!remember(hit,true)){toast(locale('Профиль изменился. Проверь контакт.','The profile has changed. Check the contact.'));return}
+   if(preview){shown=!!window.arevCompleteDirectoryPreview?.(preview,u,d.pid);if(!shown)toast(locale('Профиль недоступен','Profile unavailable'))}
+   else openPerson(u);
   }catch(e){if(live())toast(locale('Не удалось проверить профиль. Попробуй ещё раз.','Could not verify the profile. Try again.'))}
-  finally{state.selecting=false;clearTimeout(timer);button.removeAttribute('aria-busy')}
+  finally{if(!shown&&preview?.isConnected)preview.remove();state.selecting=false;clearTimeout(timer);button.removeAttribute('aria-busy')}
  }
  // Empty input takes the normal chat-list path; invalidate its old query too.
  for(const name of ['input','search'])document.addEventListener(name,e=>{if(e.target.id==='pIn'&&query&&norm(e.target.value)!==query.q)stopQuery()},true);
